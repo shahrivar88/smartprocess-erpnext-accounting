@@ -651,19 +651,6 @@ test("Balance mode fields are Persian, separate from the Receipt grid and hide R
 	assert.ok(!field(conversionMeta, "off_balance_conversion").hidden);
 	assert.equal(conversionMeta.field_order[conversionMeta.field_order.indexOf("payer_conversion_html") + 1], "balance_conversion_section");
 	assert.ok(spBalanceForm.TABLE_FIELDS.includes("receiver_conversion_html"));
-	assert.ok(spBalanceForm.DUPLICATE_FIELDS.includes("fill_max_convertible"));
-	assert.ok(!spBalanceForm.DUPLICATE_FIELDS.includes("target_party_type"));
-	assert.deepEqual(spBalanceForm.DESTINATION_FIELDS, ["target_party_type", "target_party", "target_account"]);
-	assert.equal(spBalanceForm.CONVERSION_TABLE.length, 6);
-	assert.deepEqual(
-		spBalanceForm.CONVERSION_TABLE.map(([fieldname]) => fieldname),
-		["conversion_amount", "target_rate", "target_amount", "target_party_type", "target_party", "target_account"],
-	);
-	assert.deepEqual(
-		spBalanceForm.CONVERSION_TABLE.map(([, label]) => label),
-		["مبلغ تبدیل", "نرخ", "مبلغ ارز مقصد", "نوع طرف مقصد", "طرف مقصد", "حساب مقصد"],
-	);
-	assert.deepEqual(spBalanceForm.CUSTOM_FIELDS, ["conversion_amount", "target_rate", "target_amount"]);
 	assert.deepEqual(spBalanceForm.OFF_BALANCE_SIDE_LABELS, { Debit: "مقصد بدهکار", Credit: "مقصد بستانکار" });
 	assert.equal(spBalanceForm.MESSAGES.destinationNature, "ماهیت حساب مقصد");
 	assert.equal(conversionMeta.field_order[0], "naming_series");
@@ -1175,21 +1162,30 @@ test("Conversion inputs group thousands live through the shared Receipt helper; 
 	}
 });
 
-test("a reopened Receipt-mode Conversion asks the server for the foreign-side note", async () => {
+test("a reopened Receipt-mode Conversion asks the server for the skipped-side note", async () => {
 	const frm = form({ target_currency: "USD", legs: [{ doctype: LEG, name: "saved-1", ...serverLeg("Receiver") }] });
 	responses.get_company_currency = "IRR";
-	responses.get_conversion_legs = { legs: [serverLeg("Receiver")], titles: {}, foreign_sides: 1 };
+	responses.get_side_skip_counts = { foreign_sides: 1, expense_sides: 0 };
 	await spConversionForm.refresh(frm);
-	const call = calls.xcall.find((entry) => entry.method.endsWith("get_conversion_legs"));
-	assert.deepEqual(call.args, { source_receipt: "SP-REC-1", target_currency: "USD" });
+	const call = calls.xcall.find((entry) => entry.method.endsWith("get_side_skip_counts"));
+	assert.deepEqual(call.args, { source_receipt: "SP-REC-1" });
 	assert.equal(frm.tableProperties["source_receipt:description"], spConversionForm.MESSAGES.foreignSides);
-	responses.get_conversion_legs = { legs: [serverLeg("Receiver")], titles: {}, foreign_sides: 0 };
+	responses.get_side_skip_counts = { foreign_sides: 0, expense_sides: 1 };
+	await spConversionForm.refresh(frm);
+	assert.equal(frm.tableProperties["source_receipt:description"], spConversionForm.MESSAGES.expenseSides);
+	responses.get_side_skip_counts = { foreign_sides: 1, expense_sides: 1 };
+	await spConversionForm.refresh(frm);
+	assert.equal(
+		frm.tableProperties["source_receipt:description"],
+		`${spConversionForm.MESSAGES.foreignSides} ${spConversionForm.MESSAGES.expenseSides}`,
+	);
+	responses.get_side_skip_counts = { foreign_sides: 0, expense_sides: 0 };
 	await spConversionForm.refresh(frm);
 	assert.equal(frm.tableProperties["source_receipt:description"], "");
 	assert.deepEqual([calls.confirm.length, calls.alerts.length], [0, 0]);
 	calls.xcall = [];
 	await spConversionForm.refresh(balanceForm());
-	assert.ok(!calls.xcall.some((entry) => entry.method.endsWith("get_conversion_legs")));
+	assert.ok(!calls.xcall.some((entry) => entry.method.endsWith("get_side_skip_counts")));
 });
 
 test("the standard legs grid is visible in both modes and keeps source fields read-only", () => {

@@ -21,6 +21,7 @@ from smartprocess_erpnext_accounting.smartprocess_accounting.conversion_consumpt
 	SourceConsumption,
 	source_consumption,
 )
+from smartprocess_erpnext_accounting.smartprocess_accounting.posting import FLOW_OPERATIONS
 from smartprocess_erpnext_accounting.smartprocess_accounting.receipt_conversion_source import (
 	PAYER,
 	POSTING_DOCTYPE,
@@ -227,7 +228,7 @@ def _posting_rows(key: LedgerKey, postings: list[str]) -> dict[str, PostingRows]
 				filters={
 					"name": ["in", list(set(receipts.values()))],
 					"company": key.company,
-					"operation_type": ["in", ("Receipt", "Payment", "Transfer")],
+					"operation_type": ["in", FLOW_OPERATIONS],
 				},
 				pluck="name",
 			)

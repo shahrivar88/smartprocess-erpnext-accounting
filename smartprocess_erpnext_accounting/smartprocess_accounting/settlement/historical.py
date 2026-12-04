@@ -8,6 +8,7 @@ from __future__ import annotations
 import frappe
 from frappe.utils import flt
 
+from smartprocess_erpnext_accounting.smartprocess_accounting.posting import FLOW_OPERATIONS
 from smartprocess_erpnext_accounting.smartprocess_accounting.settlement.engine import LINK_FIELD
 from smartprocess_erpnext_accounting.smartprocess_accounting.settlement.payment_entry_builder import (
 	REMARK_PREFIX,
@@ -33,7 +34,7 @@ def list_unallocatable_credits(filters: dict | None = None) -> list[dict]:
 		return []
 	documents = frappe.get_all(
 		SOURCE,
-		filters={"name": ["in", list(posted)], "docstatus": 1, "operation_type": ["in", ("Receipt", "Payment", "Transfer")]},
+		filters={"name": ["in", list(posted)], "docstatus": 1, "operation_type": ["in", FLOW_OPERATIONS]},
 		fields=["name", "company", "operation_type", "posting_date"],
 	)
 	if filters.get("company"):

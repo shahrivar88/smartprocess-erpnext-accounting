@@ -10,7 +10,7 @@ DocType: `SmartProcess Receipt Conversion`. Primary code under `smartprocess_acc
 - User picks `source_receipt` (label «سند مبدأ») and `target_currency`. The source may be a submitted **Receipt**, **Payment** or **Transfer**; drafts and cancelled documents are rejected.
 - Server loads convertible Receiver/Payer legs (`get_conversion_legs`). Receiver is the Pair debit side, Payer the credit side, for all three operations.
 - UI: one standard Frappe Grid (`legs` child table) with row numbers, checkbox, Add/Delete in Draft, row details and column settings.
-- One source row side may appear on several Legs: the sum of its conversion amounts is checked against the remaining amount.
+- One source row side may appear on several Legs: the sum of its conversion amounts is checked against the remaining amount. The main row and fee are identified by the Pair side amount and party, not by account name; a Payment fee is excluded from the payer capacity.
 - Submit locks the source document, consumes remaining amounts, posts GL/PLE with `against_voucher` on the source posting.
 - Common rate option exists only in From Document mode.
 
@@ -21,7 +21,7 @@ DocType: `SmartProcess Receipt Conversion`. Primary code under `smartprocess_acc
 - Direction of posting follows the balance side / allocated source legs (not free user choice).
 - Amount must be `> 0` and `<= max_convertible`.
 - FIFO allocation over eligible open items (`_allocate` in `balance_conversion.py`).
-- Eligible sources today: SmartProcess **Receipt**, **Payment** and **Transfer** posting units with a clear single source row (`balance_conversion_sources.py`).
+- Eligible sources today: SmartProcess **Receipt**, **Payment** and **Transfer** posting units with a clear single source row (`balance_conversion_sources.py`). Expense and Income sides are excluded from source conversion.
 - **Not eligible (max contribution 0):** standard Journal Entry, native Payment Entry without a SmartProcess posting unit, ambiguous multi-row postings, opposite-side open amounts.
 
 ### 3. From Balance — off-balance (`off_balance_conversion = 1`)

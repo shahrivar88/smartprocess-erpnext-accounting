@@ -548,11 +548,14 @@ msgstr "ارز {0} غیرفعال است."
 msgid "Conversion Amount {0} for this source row exceeds the remaining amount {1}."
 msgstr "«مبلغ این تبدیل» ({0}) برای این ردیف مبدأ از مانده قابل تبدیل ({1}) بیشتر است."
 
-msgid "Source row {0} needs exactly one active {1} ledger line; found {2}."
-msgstr "ردیف مبدأ {0} باید دقیقاً یک خط فعال {1} در دفتر کل داشته باشد؛ {2} خط یافت شد."
+msgid "Source row {0} needs exactly one active {1} ledger line matching the Pair row; found {2}."
+msgstr "ردیف مبدأ {0} باید دقیقاً یک خط فعال {1} منطبق با ردیف Pair داشته باشد؛ {2} خط یافت شد."
 
 msgid "Only SmartProcess Receipt, Payment and Transfer postings can be converted for now."
 msgstr "فعلاً فقط ثبت‌های SmartProcess از نوع رسید، پرداخت و انتقال قابل تبدیل‌اند."
 
 msgid "Set a default Cost Center for Company {0} before posting to a Profit and Loss Account."
 msgstr "پیش از ثبت روی حساب سود و زیان، Cost Center پیش‌فرض شرکت {0} را تنظیم کنید."
+
+msgid "Document {0} has only Expense or Income sides; those accounts are not convertible."
+msgstr "سند {0} فقط سمت هزینه یا درآمد دارد؛ این حساب‌ها قابل تبدیل نیستند."

@@ -3,37 +3,8 @@ const spBalanceForm = {
 	MODE: "Balance",
 	DELAY: 0,
 	SOURCE_FIELDS: ["source_party_type", "source_party", "source_account"],
-	NUMBER_FIELDS: ["conversion_amount", "target_rate"],
-	SOURCE_TABLE: [
-		["as_of_balance", "مانده حساب"],
-		["balance_side", "ماهیت مانده"],
-	],
-	// The second table holds the six approved columns. Amount/rate/target get their
-	// own controls; the native destination Links are moved into the cells so their
-	// queries, model wiring and Awesomplete stay Frappe-native.
-	CONVERSION_TABLE: [
-		["conversion_amount", "مبلغ تبدیل", "16%"],
-		["target_rate", "نرخ", "14%"],
-		["target_amount", "مبلغ ارز مقصد", "16%"],
-		["target_party_type", "نوع طرف مقصد", "16%"],
-		["target_party", "طرف مقصد", "18%"],
-		["target_account", "حساب مقصد", "20%"],
-	],
-	CUSTOM_FIELDS: ["conversion_amount", "target_rate", "target_amount"],
 	DESTINATION_FIELDS: ["target_party_type", "target_party", "target_account"],
 	TABLE_FIELDS: ["receiver_conversion_section", "receiver_conversion_html", "payer_conversion_section", "payer_conversion_html"],
-	DUPLICATE_FIELDS: [
-		"as_of_balance",
-		"balance_side",
-		"max_convertible",
-		"conversion_amount",
-		"fill_max_convertible",
-		"target_rate",
-		"target_amount",
-		"column_break_balance_source",
-		"column_break_balance_conversion",
-		"balance_conversion_section",
-	],
 	MODE_LABELS: { Receipt: "از سند", Balance: "از مانده حساب" },
 	BALANCE_SIDE_LABELS: { Debit: "بدهکار", Credit: "بستانکار" },
 	OFF_BALANCE_SIDE_LABELS: { Debit: "مقصد بدهکار", Credit: "مقصد بستانکار" },
@@ -115,7 +86,6 @@ const spBalanceForm = {
 
 	modeChanged(frm) {
 		this.applyLayout(frm);
-		spConversionSides.teardown(frm);
 		if (!this.isBalance(frm)) {
 			const locked = frm.doc.docstatus > 0;
 			frm.set_df_property(spConversionLegs.TABLE, "read_only", locked ? 1 : 0);

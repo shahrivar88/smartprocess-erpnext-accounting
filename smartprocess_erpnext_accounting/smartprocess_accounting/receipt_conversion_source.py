@@ -15,6 +15,8 @@ import frappe
 from frappe import _
 from frappe.utils import cint
 
+from smartprocess_erpnext_accounting.smartprocess_accounting.posting import FLOW_OPERATIONS
+
 RECEIPT_DOCTYPE = "SmartProcess Accounting Document"
 PAIR_DOCTYPE = "SmartProcess Accounting Pair"
 POSTING_DOCTYPE = "SmartProcess Accounting Posting"
@@ -23,7 +25,8 @@ LEG_DOCTYPE = "SmartProcess Receipt Conversion Leg"
 RECEIPT_MODE = "Receipt"
 BALANCE_MODE = "Balance"
 OFF_BALANCE_PAIR = "off-balance"
-SOURCE_OPERATIONS = ("Receipt", "Payment", "Transfer")
+# Expense and Income accounts do not hold a convertible balance.
+SOURCE_SKIP_ROOT_TYPES = ("Income", "Expense")
 
 RECEIVER = "Receiver"
 PAYER = "Payer"
@@ -45,6 +48,7 @@ class SourceLeg:
 	party_type: str | None
 	party: str | None
 	original_amount: Decimal
+	account_root_type: str | None = None
 
 	@property
 	def gl_side(self) -> str:
@@ -63,7 +67,7 @@ def load_source_receipt(name: str) -> frappe._dict:
 	receipt = frappe.db.get_value(
 		RECEIPT_DOCTYPE, name, ["name", "company", "operation_type", "docstatus"], as_dict=True
 	)
-	if not receipt or receipt.operation_type not in SOURCE_OPERATIONS:
+	if not receipt or receipt.operation_type not in FLOW_OPERATIONS:
 		frappe.throw(_("{0} is not a Receipt, Payment or Transfer document.").format(name))
 	if cint(receipt.docstatus) != 1:
 		frappe.throw(_("Source document {0} must be submitted.").format(name))
@@ -92,7 +96,21 @@ def load_source_leg(receipt: str, pair: str, side: str) -> SourceLeg:
 	pair_row = frappe.db.get_value(
 		PAIR_DOCTYPE,
 		pair,
-		["parent", "parenttype", "parentfield", "idx", "debit_account", "credit_account"],
+		[
+			"parent",
+			"parenttype",
+			"parentfield",
+			"idx",
+			"debit_account",
+			"credit_account",
+			"debit_company_amount",
+			"credit_company_amount",
+			"debit_party_type",
+			"debit_party",
+			"credit_party_type",
+			"credit_party",
+			"payment_fee",
+		],
 		as_dict=True,
 	)
 	if not (
@@ -103,10 +121,31 @@ def load_source_leg(receipt: str, pair: str, side: str) -> SourceLeg:
 	):
 		frappe.throw(_("Source Pair {0} does not belong to document {1}.").format(pair, receipt))
 	gl_side = SOURCE_GL_SIDE[side]
-	# A Payment fee adds a second debit line to the same Pair; only the Pair's own
-	# account is the source side, never the fee/expense row.
-	entry = _source_gl_entry(pair, gl_side, pair_row.idx, pair_row.get(f"{gl_side}_account"))
+	# A Payment fee adds a second debit line to the same Pair. Identify the main
+	# row by the Pair's own side amount and party, not by the account name, so the
+	# fee remains outside the convertible amount even when both accounts are equal.
+	entry = _source_gl_entry(
+		pair,
+		gl_side,
+		pair_row.idx,
+		pair_row.get(f"{gl_side}_account"),
+		pair_row.get(f"{gl_side}_company_amount"),
+		pair_row.get(f"{gl_side}_party_type") or None,
+		pair_row.get(f"{gl_side}_party") or None,
+		bool(pair_row.get("payment_fee")),
+	)
 	_validate_posting(entry, receipt)
+	original_amount = Decimal(str(entry[SOURCE_GL_SIDE[side]]))
+	if side == PAYER and pair_row.get("payment_fee"):
+		# The Payment fee is part of the payer's bank credit but is not a
+		# convertible source amount. Remove its company-currency equivalent.
+		operation_type = frappe.db.get_value(RECEIPT_DOCTYPE, receipt, "operation_type")
+		if operation_type == "Payment":
+			fee_base = _amount(pair_row.get("credit_company_amount")) - _amount(
+				pair_row.get("debit_company_amount")
+			)
+			if fee_base > 0:
+				original_amount = max(original_amount - fee_base, Decimal("0"))
 	return SourceLeg(
 		receipt=receipt,
 		posting=entry.voucher_no,
@@ -119,7 +158,8 @@ def load_source_leg(receipt: str, pair: str, side: str) -> SourceLeg:
 		account_currency=entry.account_currency,
 		party_type=entry.party_type or None,
 		party=entry.party or None,
-		original_amount=Decimal(str(entry[SOURCE_GL_SIDE[side]])),
+		original_amount=original_amount,
+		account_root_type=frappe.get_cached_value("Account", entry.account, "root_type"),
 	)
 
 
@@ -173,7 +213,16 @@ def _consuming_active_conversions(receipt: str) -> list[str]:
 	)
 
 
-def _source_gl_entry(pair: str, gl_side: str, pair_index, account: str | None = None) -> frappe._dict:
+def _source_gl_entry(
+	pair: str,
+	gl_side: str,
+	pair_index,
+	account: str | None = None,
+	expected_amount=None,
+	party_type: str | None = None,
+	party: str | None = None,
+	has_fee: bool = False,
+) -> frappe._dict:
 	filters = {
 		"voucher_type": POSTING_DOCTYPE,
 		"voucher_detail_no": pair,
@@ -197,13 +246,31 @@ def _source_gl_entry(pair: str, gl_side: str, pair_index, account: str | None = 
 			"credit",
 		],
 	)
+	if len(entries) > 1 and expected_amount not in (None, ""):
+		expected = _amount(expected_amount)
+		entries = [entry for entry in entries if _amount(entry.get(gl_side)) == expected]
+	if len(entries) > 1 and (party_type or party):
+		entries = [
+			entry
+			for entry in entries
+			if (entry.party_type or None) == party_type and (entry.party or None) == party
+		]
+	if len(entries) > 1 and has_fee:
+		# The main row and fee can be identical in account and amount. Either line
+		# carries the same source amount, so one line is enough; the fee is never
+		# added to the source capacity.
+		entries = entries[:1]
 	if len(entries) != 1:
 		frappe.throw(
-			_("Source row {0} needs exactly one active {1} ledger line; found {2}.").format(
+			_("Source row {0} needs exactly one active {1} ledger line matching the Pair row; found {2}.").format(
 				pair_index, _(gl_side), len(entries)
 			)
 		)
 	return entries[0]
+
+
+def _amount(value) -> Decimal:
+	return Decimal(str(value or 0)).quantize(Decimal("0.000000001"))
 
 
 def _validate_posting(entry: frappe._dict, receipt: str) -> None:

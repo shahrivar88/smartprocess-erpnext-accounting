@@ -222,7 +222,7 @@ class TestConversionSourceOperations(ConversionFixtures):
 		draft = make_receipt_conversion(doc.name, self.target)
 		legs = {leg.source_side: leg for leg in draft.legs}
 		self.assertEqual(Decimal(str(legs["Receiver"].original_amount)), HUNDRED_M)
-		self.assertEqual(Decimal(str(legs["Payer"].original_amount)), HUNDRED_M + Decimal("5"))
+		self.assertEqual(Decimal(str(legs["Payer"].original_amount)), HUNDRED_M)
 		self.assertNotIn("Bank Charges - SPV2", {leg.source_account for leg in draft.legs})
 		receiver = legs["Receiver"]
 		receiver.update(
@@ -244,6 +244,60 @@ class TestConversionSourceOperations(ConversionFixtures):
 			next(leg for leg in self.legs(conversion) if leg.source_side == "Receiver"),
 			(self.receivable, "credit", str(HUNDRED_M)),
 			(self.target_receivable, "debit", "1111"),
+		)
+
+	def test_payment_with_the_same_row_and_fee_account_is_still_safe(self):
+		settings = frappe.get_single("SmartProcess Accounting Settings")
+		settings.payment_fee_account = EXPENSE
+		settings.save()
+		frappe.clear_document_cache("SmartProcess Accounting Settings", "SmartProcess Accounting Settings")
+		doc = frappe.get_doc(
+			{
+				"doctype": DOCUMENT,
+				"operation_type": "Payment",
+				"company": self.company,
+				"posting_date": nowdate(),
+				"general_reference": frappe.generate_hash(length=10),
+				"receipt_payer_currency": self.base,
+				"receipt_credit_currency": self.base,
+				"receipt_receiver_kind": "سایر حساب‌ها",
+				"receipt_payer_account": "Earnest Money - SPV2",
+				"operational_pairs": [
+					{
+						"receipt_recipient_type": "Account",
+						"debit_account": EXPENSE,
+						"debit_amount": str(HUNDRED_M),
+						"payment_fee": "5",
+					}
+				],
+			}
+		)
+		doc.insert()
+		doc.submit()
+		pair = frappe.get_all(
+			"SmartProcess Accounting Pair",
+			filters={"parent": doc.name, "parentfield": "operational_pairs"},
+			pluck="name",
+		)[0]
+		from smartprocess_erpnext_accounting.smartprocess_accounting.receipt_conversion_source import (
+			load_source_leg,
+		)
+
+		main = load_source_leg(doc.name, pair, "Receiver")
+		self.assertEqual(main.original_amount, HUNDRED_M)
+		self.assertEqual(main.account, EXPENSE)
+		draft = make_receipt_conversion(doc.name, self.target)
+		self.assertEqual([leg.source_side for leg in draft.legs], ["Payer"])
+		self.assertEqual(Decimal(str(draft.legs[0].original_amount)), HUNDRED_M)
+		result = get_conversion_legs(doc.name, self.target)
+		self.assertEqual(result["expense_sides"], 1)
+		self.assertEqual(result["foreign_sides"], 0)
+		conversion = self.convert_payer(doc, str(HUNDRED_M))
+		self.assertPair(
+			conversion,
+			next(leg for leg in self.legs(conversion) if leg.source_side == "Payer"),
+			("Earnest Money - SPV2", "debit", str(HUNDRED_M)),
+			(self.target_receivable, "credit", "1111"),
 		)
 
 	def test_payment_receiver_side_reverses_the_row_debit(self):
@@ -431,6 +485,91 @@ class TestConversionSourceOperations(ConversionFixtures):
 		self.assertEqual(picture.side, "credit")
 		self.assertGreater(picture.max_convertible, 0)
 		self.assertIn(posting, {source.item.voucher_no for source in picture.eligible()})
+
+	def test_transfer_conversion_blocks_source_cancel_and_cancel_restores_it(self):
+		transfer = self.transfer()
+		conversion = self.convert_payer(transfer, "50000000")
+		with self.assertRaisesRegex(frappe.ValidationError, "Cancel every linked Conversion"):
+			frappe.get_doc(DOCUMENT, transfer.name).cancel()
+		conversion.cancel()
+		frappe.get_doc(DOCUMENT, transfer.name).cancel()
+		self.assertEqual(frappe.db.get_value(DOCUMENT, transfer.name, "docstatus"), 2)
+
+	def test_split_conversion_cancel_restores_the_source_capacity(self):
+		receipt = self.submitted_receipt()
+		base = make_receipt_conversion(receipt.name, self.target)
+		payer = next(leg for leg in base.legs if leg.source_side == "Payer")
+		doc = make_receipt_conversion(receipt.name, self.target)
+		doc.legs = []
+		for amount in ("40000000", "60000000"):
+			row = payer.as_dict(no_default_fields=True, no_child_table_fields=True, no_private_properties=True)
+			row.update(
+				{
+					"conversion_amount": amount,
+					"target_rate": "90000",
+					"target_party_type": "Customer",
+					"target_party": self.target_customer,
+					"target_account": self.target_receivable,
+				}
+			)
+			doc.append("legs", row)
+		conversion = doc.insert()
+		conversion.submit()
+		self.assertEqual(
+			{leg.source_side: Decimal(str(leg.remaining_amount)) for leg in make_receipt_conversion(receipt.name, self.target).legs}["Payer"],
+			0,
+		)
+		conversion.cancel()
+		self.assertEqual(
+			{leg.source_side: Decimal(str(leg.remaining_amount)) for leg in make_receipt_conversion(receipt.name, self.target).legs}["Payer"],
+			HUNDRED_M,
+		)
+
+	def test_two_drafts_share_one_source_capacity(self):
+		transfer = self.transfer()
+		first = self.convert_payer(transfer, "60000000", submit=False)
+		second = self.convert_payer(transfer, "60000000", submit=False)
+		first.submit()
+		with self.assertRaisesRegex(frappe.ValidationError, "exceeds the remaining"):
+			frappe.get_doc("SmartProcess Receipt Conversion", second.name).submit()
+
+	def test_transfer_uses_the_common_rate(self):
+		transfer = self.transfer()
+		doc = make_receipt_conversion(transfer.name, self.target)
+		receiver, payer = self.legs(doc)
+		receiver.update({"conversion_amount": "40000000", "target_account": self.target_receiver})
+		payer.update(
+			{
+				"conversion_amount": "30000000",
+				"target_party_type": "Customer",
+				"target_party": self.target_customer,
+				"target_account": self.target_receivable,
+			}
+		)
+		doc.update({"use_common_rate": 1, "common_target_rate": "90000"})
+		doc.insert()
+		doc.submit()
+		conversion = frappe.get_doc("SmartProcess Receipt Conversion", doc.name)
+		self.assertEqual({Decimal(str(leg.target_rate)) for leg in self.legs(conversion)}, {Decimal("90000")})
+		self.assertEqual(len(self.gl(conversion)), 4)
+
+	def test_balance_conversion_from_a_transfer_posting(self):
+		transfer = self.transfer()
+		doc = frappe.get_doc(self.balance_values(self.customer))
+		doc.update({"conversion_amount": "50000000", "target_rate": "90000"})
+		doc.insert()
+		doc.submit()
+		self.assertGreater(Decimal(str(doc.max_convertible)), 0)
+		rows = self.gl(doc)
+		self.assertEqual(len(rows), 2)
+		by_account = {row.account: row for row in rows}
+		source = by_account[self.receivable]
+		self.assertEqual(Decimal(str(source.debit)), Decimal("50000000"))
+		self.assertEqual(Decimal(str(source.credit)), Decimal("0"))
+		self.assertEqual(source.against_voucher, frappe.get_value("SmartProcess Accounting Posting", {"source_document": transfer.name, "docstatus": 1}, "name"))
+		self.assertIn(self.target_receivable, by_account)
+		doc.cancel()
+		self.assertFalse([row for row in self.gl(doc) if not row.get("is_cancelled")])
 
 	def test_get_conversion_legs_accepts_all_three_operations(self):
 		for document in (self.submitted_receipt(), self.payment(), self.transfer()):

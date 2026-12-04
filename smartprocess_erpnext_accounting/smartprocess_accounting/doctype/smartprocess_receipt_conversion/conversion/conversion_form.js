@@ -20,6 +20,8 @@ const spConversionForm = {
 		noLegs: "این سند سمتی به ارز پایه شرکت برای تبدیل ندارد.",
 		foreignSides:
 			"این سند سمت ارزی هم دارد. فقط ردیف‌های با ارز پایه شرکت برای تبدیل در این مرحله نمایش داده می‌شوند.",
+		expenseSides:
+			"ردیف‌های هزینه و درآمد قابل تبدیل نیستند و کنار گذاشته شدند؛ فقط حساب‌های ترازنامه‌ای برای تبدیل نمایش داده می‌شوند.",
 		allZero: "حداقل یک ردیف باید «مبلغ این تبدیل» بزرگ‌تر از صفر داشته باشد.",
 		restore: "بازگرداندن ردیف‌های سند",
 		restoreNone: "ردیفی برای بازگرداندن نیست.",
@@ -39,12 +41,10 @@ const spConversionForm = {
 				loadRequest: 0,
 				previewRequest: 0,
 				noteRequest: 0,
-				sourceRequest: 0,
 				numberSettings: null,
 				// After the first successful load, an empty table means the user omitted
 				// every row. Refresh must not fetch the Receipt sides again.
 				loaded: false,
-				sources: [],
 			};
 		}
 		return frm.__sp_conversion;
@@ -66,7 +66,6 @@ const spConversionForm = {
 				filters: { party_type: row.target_party_type, company: doc.company, currency: doc.target_currency },
 			};
 		});
-		spConversionSides.setup(frm);
 	},
 
 	async refresh(frm) {
@@ -90,11 +89,7 @@ const spConversionForm = {
 		if (this.rows(frm).length) {
 			// A reopened Draft already has the user's omitted set; do not rebuild legs.
 			state.loaded = true;
-			if (this.canLoad(frm)) {
-				await this.loadSources(frm);
-			} else {
-				await this.loadReceiptNote(frm);
-			}
+			await this.loadReceiptNote(frm);
 		} else if (this.canLoad(frm) && !state.loaded) {
 			await this.loadLegs(frm);
 		}
@@ -121,16 +116,10 @@ const spConversionForm = {
 			frappe.msgprint(this.MESSAGES.noLegs);
 			return;
 		}
-		for (const fieldname of spConversionLegs.SOURCE_FIELDS) {
-			row[fieldname] = source[fieldname];
-		}
+		this.applySourceFields(row, source);
 		row.target_currency = frm.doc.target_currency || "";
 		row.conversion_amount = 0;
-		row.target_rate = null;
-		row.target_amount = null;
-		row.target_party_type = "";
-		row.target_party = "";
-		row.target_account = "";
+		Object.assign(row, spConversionLegs.clearedTargets());
 		if (spCommonRate.isOn(frm.doc) && spCommonRate.hasRate(frm.doc)) {
 			row.target_rate = frm.doc[spCommonRate.FIELD];
 		}
@@ -142,7 +131,7 @@ const spConversionForm = {
 		return { live: this.LIVE_FIELDS, state: this.state(frm) };
 	},
 
-	// A reopened Conversion asks the server again whether its Receipt has foreign sides.
+	// A reopened Conversion asks the server again which sides were left out.
 	async loadReceiptNote(frm) {
 		const state = this.state(frm);
 		const receipt = frm.doc.source_receipt;
@@ -150,12 +139,26 @@ const spConversionForm = {
 			return;
 		}
 		const request = ++state.noteRequest;
-		const count = await frappe.xcall(spConversionLegs.method("receipt_conversion_api.get_foreign_side_count"), {
+		const counts = await frappe.xcall(spConversionLegs.method("receipt_conversion_api.get_side_skip_counts"), {
 			source_receipt: receipt,
 		});
 		if (request === state.noteRequest && state.doc === frm.doc && frm.doc.source_receipt === receipt) {
-			this.showReceiptNote(frm, count > 0 ? this.MESSAGES.foreignSides : "");
+			this.showReceiptNote(frm, this.sourceNote(counts));
 		}
+	},
+
+	sourceNote(response) {
+		if (response?.error) {
+			return response.error;
+		}
+		const notes = [];
+		if (Number(response?.foreign_sides) > 0) {
+			notes.push(this.MESSAGES.foreignSides);
+		}
+		if (Number(response?.expense_sides) > 0) {
+			notes.push(this.MESSAGES.expenseSides);
+		}
+		return notes.join(" ");
 	},
 
 	canLoad(frm) {
@@ -257,9 +260,8 @@ const spConversionForm = {
 		if (request !== state.loadRequest || frm.docname !== docname) {
 			return;
 		}
-		this.showReceiptNote(frm, response?.error || (response?.foreign_sides > 0 ? this.MESSAGES.foreignSides : ""));
+		this.showReceiptNote(frm, this.sourceNote(response));
 		await this.adoptCompany(frm, state, response?.company);
-		this.rememberSources(frm, response);
 		const existing = this.rows(frm);
 		const rows = spConversionLegs.mergeLegs(existing, response?.legs, frm.doc.target_currency);
 		if (!response?.error) {
@@ -298,8 +300,7 @@ const spConversionForm = {
 		if (frm.docname !== docname || !this.canLoad(frm)) {
 			return;
 		}
-		this.showReceiptNote(frm, response?.error || (response?.foreign_sides > 0 ? this.MESSAGES.foreignSides : ""));
-		this.rememberSources(frm, response);
+		this.showReceiptNote(frm, this.sourceNote(response));
 		const server = (response?.legs || []).find((leg) => spConversionLegs.key(leg) === sourceKey);
 		const remaining = Number(server?.remaining_amount) || 0;
 		let row = (cdn && this.rows(frm).find((leg) => leg.name === cdn)) || this.rows(frm).find((leg) => spConversionLegs.key(leg) === sourceKey);
@@ -328,27 +329,6 @@ const spConversionForm = {
 		this.refreshLegs(frm);
 		await spCommonRate.apply(frm);
 		this.schedulePreview(frm);
-	},
-
-	async loadSources(frm) {
-		const state = this.state(frm);
-		const docname = frm.docname;
-		const request = ++state.sourceRequest;
-		const response = await frappe.xcall(spConversionLegs.method("receipt_conversion_api.get_conversion_legs"), {
-			source_receipt: frm.doc.source_receipt,
-			target_currency: frm.doc.target_currency || null,
-		});
-		if (request !== state.sourceRequest || frm.docname !== docname) {
-			return;
-		}
-		this.showReceiptNote(frm, response?.error || (response?.foreign_sides > 0 ? this.MESSAGES.foreignSides : ""));
-		this.rememberSources(frm, response);
-		spConversionSides.refresh(frm);
-	},
-
-	rememberSources(frm, response) {
-		this.state(frm).sources = response?.error ? [] : response?.legs || [];
-		this.rememberTitles(response?.titles);
 	},
 
 	applySourceFields(row, server) {
@@ -479,26 +459,8 @@ const spConversionForm = {
 		});
 	},
 
-	rememberTitles(titles) {
-		for (const [partyType, parties] of Object.entries(titles || {})) {
-			for (const [party, title] of Object.entries(parties || {})) {
-				frappe.utils.add_link_title(partyType, party, title);
-			}
-		}
-	},
-
-	titleOf(partyType, party) {
-		return frappe.utils.get_link_title(partyType, party);
-	},
-
-	isReceiptRow(row) {
-		return spConversionSides.isReceiptMode(row?.parent && frappe.get_doc(spConversionLegs.CONVERSION, row.parent));
-	},
-
 	refreshTargetCell(frm, cdn) {
-		for (const grid of [frm.fields_dict[spConversionLegs.TABLE]?.grid, ...spConversionSides.grids(frm)]) {
-			grid?.grid_rows_by_docname?.[cdn]?.refresh_field("target_account");
-		}
+		frm.fields_dict[spConversionLegs.TABLE]?.grid?.grid_rows_by_docname?.[cdn]?.refresh_field("target_account");
 	},
 
 	formatters() {
@@ -507,7 +469,6 @@ const spConversionForm = {
 		}
 		const legs = spConversionLegs;
 		const escape = (text) => frappe.utils.escape_html(text);
-		const titleOf = (partyType, party) => this.titleOf(partyType, party);
 		this._formatters = {
 			source_side: (value) => escape(legs.sideLabel(value)),
 			// The grid keeps the Account only; the Party is in the row details.

@@ -133,22 +133,6 @@ const spConversionLegs = {
 		return this.SIDE_LABELS[side] || side || "";
 	},
 
-	partyAccountLabel(account, partyType, party, titleOf) {
-		if (!party) {
-			return account || "";
-		}
-		const title = titleOf(partyType, party) || party;
-		return account ? `${title} · ${account}` : title;
-	},
-	// The grid identity cell keeps the Account first, because it is the wider and
-	// more important value; the Party title follows and the row details show both.
-	accountPartyLabel(account, partyType, party, titleOf) {
-		if (!party) {
-			return account || "";
-		}
-		const title = titleOf(partyType, party) || party;
-		return account ? `${account} · ${title}` : title;
-	},
 };
 
 if (typeof module === "object" && module.exports) {

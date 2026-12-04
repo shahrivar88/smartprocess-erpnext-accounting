@@ -19,6 +19,7 @@ from smartprocess_erpnext_accounting.smartprocess_accounting.receipt_conversion_
 	LEG_DOCTYPE,
 	PAYER,
 	RECEIVER,
+	SOURCE_SKIP_ROOT_TYPES,
 	load_source_leg,
 	load_source_receipt,
 	receipt_pair_names,
@@ -43,6 +44,13 @@ def make_receipt_conversion(source_receipt: str, target_currency: str | None = N
 	company_currency = get_company_currency(receipt.company)
 	sources = list(_company_currency_sources(receipt.name, company_currency))
 	if not sources:
+		counts = source_side_counts(receipt.name, company_currency)
+		if counts["expense"]:
+			frappe.throw(
+				_("Document {0} has only Expense or Income sides; those accounts are not convertible.").format(
+					receipt.name
+				)
+			)
 		frappe.throw(
 			_("Document {0} has no Company-currency ({1}) side to convert.").format(receipt.name, company_currency)
 		)
@@ -112,12 +120,13 @@ def get_conversion_legs(source_receipt: str, target_currency: str | None = None)
 		leg.as_dict(no_default_fields=True, no_child_table_fields=True, no_private_properties=True)
 		for leg in doc.legs
 	]
-	every_side = 2 * len(receipt_pair_names(doc.source_receipt))
+	counts = source_side_counts(doc.source_receipt, get_company_currency(doc.company))
 	return {
 		"company": doc.company,
 		"legs": legs,
 		"titles": _party_titles(legs),
-		"foreign_sides": every_side - len(legs),
+		"foreign_sides": counts["foreign"],
+		"expense_sides": counts["expense"],
 	}
 
 
@@ -131,11 +140,23 @@ def get_foreign_side_count(source_receipt: str) -> int:
 	try:
 		receipt = load_source_receipt(source_receipt)
 		company_currency = get_company_currency(receipt.company)
-		sides = [load_source_leg(receipt.name, pair, side) for pair in receipt_pair_names(receipt.name) for side in (RECEIVER, PAYER)]
+		return source_side_counts(receipt.name, company_currency)["foreign"]
 	except frappe.ValidationError:
 		frappe.clear_messages()
 		return 0
-	return sum(1 for source in sides if source.account_currency != company_currency)
+
+
+@frappe.whitelist(methods=["POST"])
+def get_side_skip_counts(source_receipt: str) -> dict:
+	"""Foreign-currency and Profit-and-Loss sides left out of Conversion."""
+	try:
+		receipt = load_source_receipt(source_receipt)
+		company_currency = get_company_currency(receipt.company)
+		counts = source_side_counts(receipt.name, company_currency)
+		return {"foreign_sides": counts["foreign"], "expense_sides": counts["expense"]}
+	except frappe.ValidationError:
+		frappe.clear_messages()
+		return {"foreign_sides": 0, "expense_sides": 0}
 
 
 @frappe.whitelist(methods=["POST"])
@@ -199,11 +220,23 @@ def get_target_suggestion(
 	return None
 
 
+def source_side_counts(receipt: str, company_currency: str) -> dict[str, int]:
+	counts = {"foreign": 0, "expense": 0}
+	for pair in receipt_pair_names(receipt):
+		for side in (RECEIVER, PAYER):
+			source = load_source_leg(receipt, pair, side)
+			if source.account_currency != company_currency:
+				counts["foreign"] += 1
+			elif source.account_root_type in SOURCE_SKIP_ROOT_TYPES:
+				counts["expense"] += 1
+	return counts
+
+
 def _company_currency_sources(receipt: str, company_currency: str):
 	for pair in receipt_pair_names(receipt):
 		for side in (RECEIVER, PAYER):
 			source = load_source_leg(receipt, pair, side)
-			if source.account_currency == company_currency:
+			if source.account_currency == company_currency and source.account_root_type not in SOURCE_SKIP_ROOT_TYPES:
 				yield source
 
 
