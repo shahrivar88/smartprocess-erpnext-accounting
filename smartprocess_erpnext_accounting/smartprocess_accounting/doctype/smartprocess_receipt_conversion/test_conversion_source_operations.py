@@ -571,6 +571,101 @@ class TestConversionSourceOperations(ConversionFixtures):
 		doc.cancel()
 		self.assertFalse([row for row in self.gl(doc) if not row.get("is_cancelled")])
 
+	def test_legacy_single_target_balance_header_is_mirrored(self):
+		transfer = self.transfer()
+		values = self.balance_values(self.customer)
+		values.update({"conversion_amount": "50000000", "target_rate": "90000"})
+		doc = frappe.get_doc(values)
+		doc.insert()
+		doc.submit()
+		stored = frappe.get_doc("SmartProcess Receipt Conversion", doc.name)
+		self.assertEqual(len(stored.balance_targets), 1)
+		self.assertEqual(Decimal(str(stored.balance_targets[0].conversion_amount)), Decimal("50000000"))
+		self.assertEqual(len(stored.legs), 1)
+		self.assertEqual(Decimal(str(stored.target_amount)), Decimal("556"))
+		self.assertEqual(Decimal(str(stored.balance_remaining)), Decimal("50000000"))
+
+	def test_balance_multi_target_posts_each_destination(self):
+		self.transfer()
+		values = self.balance_values(self.customer)
+		for field in ("conversion_amount", "target_rate", "target_party_type", "target_party", "target_account"):
+			values[field] = None
+		values["balance_targets"] = [
+			{
+				"conversion_amount": "30000000",
+				"target_rate": "90000",
+				"target_party_type": "Customer",
+				"target_party": self.target_customer,
+				"target_account": self.target_receivable,
+			},
+			{
+				"conversion_amount": "20000000",
+				"target_rate": "92000",
+				"target_account": self.target_receiver,
+			},
+		]
+		doc = frappe.get_doc(values)
+		doc.insert()
+		doc.submit()
+		stored = frappe.get_doc("SmartProcess Receipt Conversion", doc.name)
+		self.assertEqual(len(stored.balance_targets), 2)
+		self.assertEqual(Decimal(str(stored.conversion_amount)), Decimal("50000000"))
+		self.assertEqual(Decimal(str(stored.balance_remaining)), Decimal("50000000"))
+		self.assertEqual(len(stored.legs), 2)
+		self.assertEqual({leg.balance_target_idx for leg in stored.legs}, {1, 2})
+		self.assertEqual(
+			{leg.target_account for leg in stored.legs},
+			{self.target_receivable, self.target_receiver},
+		)
+		self.assertEqual(len(self.gl(stored)), 4)
+		self.assertEqual(
+			sum((Decimal(str(leg.target_amount)) for leg in stored.legs), Decimal("0")),
+			Decimal(str(stored.target_amount)),
+		)
+		stored.cancel()
+		self.assertEqual(self.gl(stored), [])
+
+	def test_balance_multi_target_over_capacity_is_rejected(self):
+		self.transfer()
+		values = self.balance_values(self.customer)
+		for field in ("conversion_amount", "target_rate", "target_party_type", "target_party", "target_account"):
+			values[field] = None
+		values["balance_targets"] = [
+			{"conversion_amount": "60000000", "target_rate": "90000", "target_account": self.target_receiver},
+			{"conversion_amount": "50000000", "target_rate": "90000", "target_account": self.target_receiver},
+		]
+		with self.assertRaisesRegex(frappe.ValidationError, "exceeds the maximum convertible"):
+			frappe.get_doc(values).insert()
+
+	def test_balance_off_balance_multi_target_posts_without_consuming(self):
+		transfer = self.transfer()
+		values = self.balance_values(self.customer)
+		for field in ("conversion_amount", "target_rate", "target_party_type", "target_party", "target_account"):
+			values[field] = None
+		values.update({"off_balance_conversion": 1, "off_balance_side": "Debit"})
+		values["balance_targets"] = [
+			{"conversion_amount": "20000000", "target_rate": "90000", "target_account": self.target_receiver},
+			{"conversion_amount": "30000000", "target_rate": "92000", "target_account": self.target_receiver},
+		]
+		doc = frappe.get_doc(values)
+		doc.insert()
+		doc.submit()
+		stored = frappe.get_doc("SmartProcess Receipt Conversion", doc.name)
+		self.assertEqual({leg.source_pair for leg in stored.legs}, {"off-balance"})
+		self.assertEqual(len(stored.legs), 2)
+		self.assertEqual(len(self.gl(stored)), 4)
+		self.assertTrue(
+			all(
+				row.against_voucher_type != "SmartProcess Accounting Posting"
+				for row in frappe.get_all(
+					"Payment Ledger Entry",
+					filters={"voucher_no": stored.name, "delinked": 0},
+					fields=["against_voucher_type"],
+				)
+			)
+		)
+		stored.cancel()
+
 	def test_get_conversion_legs_accepts_all_three_operations(self):
 		for document in (self.submitted_receipt(), self.payment(), self.transfer()):
 			with self.subTest(document.operation_type):

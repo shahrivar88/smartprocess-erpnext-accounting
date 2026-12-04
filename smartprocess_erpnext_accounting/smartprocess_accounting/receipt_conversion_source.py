@@ -244,6 +244,7 @@ def _source_gl_entry(
 			"party",
 			"debit",
 			"credit",
+			"remarks",
 		],
 	)
 	if len(entries) > 1 and expected_amount not in (None, ""):
@@ -256,10 +257,10 @@ def _source_gl_entry(
 			if (entry.party_type or None) == party_type and (entry.party or None) == party
 		]
 	if len(entries) > 1 and has_fee:
-		# The main row and fee can be identical in account and amount. Either line
-		# carries the same source amount, so one line is enough; the fee is never
-		# added to the source capacity.
-		entries = entries[:1]
+		# The main row and fee can be identical in account and amount. The fee line
+		# carries the posting role marker, so it is removed explicitly; never pick
+		# an arbitrary ledger line or add the fee to the source capacity.
+		entries = [entry for entry in entries if (entry.get("remarks") or None) != _("Payment Fee")]
 	if len(entries) != 1:
 		frappe.throw(
 			_("Source row {0} needs exactly one active {1} ledger line matching the Pair row; found {2}.").format(

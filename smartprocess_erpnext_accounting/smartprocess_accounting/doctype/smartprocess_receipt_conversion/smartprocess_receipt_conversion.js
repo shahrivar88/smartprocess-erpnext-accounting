@@ -47,7 +47,7 @@ frappe.ui.form.on("SmartProcess Receipt Conversion", {
 		spBalanceForm.scheduleSummary(frm);
 	},
 	posting_date(frm) {
-		spBalanceForm.scheduleSummary(frm);
+		spBalanceForm.postingDateChanged(frm);
 	},
 	source_party_type(frm) {
 		return spBalanceForm.sourcePartyTypeChanged(frm);
@@ -56,7 +56,7 @@ frappe.ui.form.on("SmartProcess Receipt Conversion", {
 		return spBalanceForm.sourcePartyChanged(frm);
 	},
 	source_account(frm) {
-		spBalanceForm.scheduleSummary(frm);
+		spBalanceForm.sourceAccountChanged(frm);
 	},
 	conversion_amount(frm) {
 		spBalanceForm.schedulePreview(frm);
@@ -71,7 +71,7 @@ frappe.ui.form.on("SmartProcess Receipt Conversion", {
 		return spBalanceForm.targetPartyTypeChanged(frm);
 	},
 	target_party(frm) {
-		return spBalanceForm.targetPartyChanged(frm);
+		return spBalanceForm.targetPartyChanged(frm, null, null);
 	},
 	off_balance_conversion(frm) {
 		return spBalanceForm.offBalanceChanged(frm);
@@ -102,5 +102,29 @@ frappe.ui.form.on("SmartProcess Receipt Conversion Leg", {
 	},
 	target_account(frm, cdt, cdn) {
 		return spConversionForm.accountChanged(frm, cdt, cdn);
+	},
+});
+
+frappe.ui.form.on("SmartProcess Balance Conversion Target", {
+	balance_targets_add(frm, cdt, cdn) {
+		return spBalanceForm.targetRowAdded(frm, cdt, cdn);
+	},
+	balance_targets_remove(frm) {
+		spBalanceForm.targetRowRemoved(frm);
+	},
+	conversion_amount(frm) {
+		spBalanceForm.targetAmountChanged(frm);
+	},
+	target_rate(frm) {
+		spBalanceForm.targetAmountChanged(frm);
+	},
+	target_party_type(frm, cdt, cdn) {
+		return spBalanceForm.targetPartyTypeChanged(frm, cdt, cdn);
+	},
+	target_party(frm, cdt, cdn) {
+		return spBalanceForm.targetPartyChanged(frm, cdt, cdn);
+	},
+	target_account(frm) {
+		spBalanceForm.targetAmountChanged(frm);
 	},
 });

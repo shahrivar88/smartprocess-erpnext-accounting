@@ -1,21 +1,38 @@
-// Balance Conversion form: the server returns the balance, the maximum and the Target Amount.
+// Balance Conversion: one source header, a standard destination Grid and server-side audit Legs.
 const spBalanceForm = {
 	MODE: "Balance",
 	DELAY: 0,
+	TARGET_TABLE: "balance_targets",
 	SOURCE_FIELDS: ["source_party_type", "source_party", "source_account"],
-	DESTINATION_FIELDS: ["target_party_type", "target_party", "target_account"],
-	TABLE_FIELDS: ["receiver_conversion_section", "receiver_conversion_html", "payer_conversion_section", "payer_conversion_html"],
+	LEGACY_FIELDS: [
+		"conversion_amount",
+		"target_rate",
+		"target_amount",
+		"target_party_type",
+		"target_party",
+		"target_account",
+		"balance_conversion_section",
+		"balance_target_section",
+		"column_break_balance_conversion",
+		"column_break_balance_target",
+	],
+	SUMMARY_FIELDS: ["as_of_balance", "balance_side", "max_convertible", "balance_total_amount", "balance_remaining", "balance_target_total"],
+	TARGET_FIELDS: ["conversion_amount", "target_rate", "target_amount", "target_party_type", "target_party", "target_account"],
 	MODE_LABELS: { Receipt: "از سند", Balance: "از مانده حساب" },
 	BALANCE_SIDE_LABELS: { Debit: "بدهکار", Credit: "بستانکار" },
 	OFF_BALANCE_SIDE_LABELS: { Debit: "مقصد بدهکار", Credit: "مقصد بستانکار" },
 	MESSAGES: {
 		legsLabel: "تخصیص‌های داخلی (فقط برای حسابرسی)",
+		targetsLabel: "ردیف‌های تبدیل",
 		currencyKept: "ارز پیشنهادی این طرف حساب {0} است. ارز مقصد انتخاب‌شده ({1}) تغییر نکرد.",
 		partial:
 			"بخشی از مانده حساب از اسنادی است که فعلاً قابل تبدیل نیستند (مثل اسناد استاندارد ERPNext یا سند ثبت مبهم). فقط سقف معتبر سرور قابل ثبت است.",
 		overBalance: "مبلغ این تبدیل از مانده قابل‌تبدیل بیشتر است. در حالت «تبدیل خارج از مانده» ثبت مجاز است و اسناد قبلی مصرف نمی‌شوند.",
 		invalidRate: "نرخ باید بزرگ‌تر از صفر باشد.",
 		destinationNature: "ماهیت حساب مقصد",
+		noCapacity: "ظرفیت قابل استفادهٔ این منبع صفر است.",
+		emptyTarget: "حداقل یک ردیف مقصد با مبلغ و نرخ معتبر لازم است.",
+		legacyTarget: "ردیف ذخیره‌شده نسخه قبل",
 	},
 
 	isBalance(frm) {
@@ -24,7 +41,16 @@ const spBalanceForm = {
 
 	state(frm) {
 		if (frm.__sp_balance?.doc !== frm.doc) {
-			frm.__sp_balance = { doc: frm.doc, timer: null, summaryRequest: 0, previewRequest: 0, prefilling: false };
+			frm.__sp_balance = {
+				doc: frm.doc,
+				mode: frm.doc.conversion_mode,
+				summaryTimer: null,
+				timer: null,
+				summaryRequest: 0,
+				previewRequest: 0,
+				prefilling: false,
+				targetsSeeded: false,
+			};
 		}
 		return frm.__sp_balance;
 	},
@@ -41,42 +67,79 @@ const spBalanceForm = {
 			filters: { party_type: partyType, company: frm.doc.company, currency },
 		});
 		frm.set_query("source_party_type", partyTypes);
-		frm.set_query("target_party_type", partyTypes);
 		frm.set_query("source_party", (doc) => parties(doc.source_party_type, this.companyCurrency(frm)));
-		frm.set_query("target_party", (doc) => parties(doc.target_party_type, doc.target_currency));
 		frm.set_query("source_account", (doc) => ({
 			filters: legs.accountFilters(doc.company, this.companyCurrency(frm), doc.source_party_type, doc.source_party),
 		}));
-		frm.set_query("target_account", (doc) => ({
-			filters: legs.accountFilters(doc.company, doc.target_currency, doc.target_party_type, doc.target_party),
-		}));
+		frm.set_query("target_party_type", this.TARGET_TABLE, partyTypes);
+		frm.set_query("target_party", this.TARGET_TABLE, (doc, cdt, cdn) => {
+			const row = frappe.get_doc(cdt, cdn);
+			return parties(row.target_party_type, doc.target_currency);
+		});
+		frm.set_query("target_account", this.TARGET_TABLE, (doc, cdt, cdn) => {
+			const row = frappe.get_doc(cdt, cdn);
+			return {
+				filters: legs.accountFilters(doc.company, doc.target_currency, row.target_party_type, row.target_party),
+			};
+		});
 	},
 
-	refresh(frm) {
+	async refresh(frm) {
 		this.applyLayout(frm);
 		frm.set_df_property("conversion_mode", "options", this.selectOptions(this.MODE_LABELS));
+		frm.refresh_field("conversion_mode");
 		frm.set_df_property("balance_side", "options", [{ value: "", label: "" }, ...this.selectOptions(this.BALANCE_SIDE_LABELS)]);
 		frm.set_df_property("off_balance_side", "label", this.MESSAGES.destinationNature);
 		frm.set_df_property("off_balance_side", "options", [{ value: "", label: "" }, ...this.selectOptions(this.OFF_BALANCE_SIDE_LABELS)]);
 		frm.fields_dict.off_balance_side?.$wrapper?.find(".control-label").text(this.MESSAGES.destinationNature);
 		if (!this.isBalance(frm)) {
+			this.renderLegacy(frm);
 			return;
 		}
 		frm.set_df_property(spConversionLegs.TABLE, "label", this.MESSAGES.legsLabel);
-		frm.set_df_property(spConversionLegs.TABLE, "read_only", 1);
-		frm.set_df_property(spConversionLegs.TABLE, "cannot_add_rows", true);
-		frm.set_df_property(spConversionLegs.TABLE, "cannot_delete_rows", true);
-		this.showDifference(frm);
+		frm.set_df_property(this.TARGET_TABLE, "label", this.MESSAGES.targetsLabel);
+		this.ensureTargetRow(frm);
+		this.loadTargetCurrencies(frm);
+		this.refreshTotals(frm);
+		this.renderLegacy(frm);
 		if (frm.doc.docstatus === 0) {
-			return this.loadSummary(frm);
+			await this.loadSummary(frm);
 		}
 	},
 
-	// The retired two custom tables stay in the schema for old data but are hidden;
-	// Balance mode now uses the ordinary header fields and the standard legs grid.
 	applyLayout(frm) {
-		for (const fieldname of this.TABLE_FIELDS) {
+		const balance = this.isBalance(frm);
+		for (const fieldname of this.LEGACY_FIELDS) {
 			frm.set_df_property(fieldname, "hidden", 1);
+		}
+		for (const fieldname of this.SUMMARY_FIELDS) {
+			frm.set_df_property(fieldname, "hidden", balance ? 0 : 1);
+			frm.refresh_field(fieldname);
+		}
+		frm.set_df_property("fill_max_convertible", "hidden", balance && frm.doc.docstatus === 0 ? 0 : 1);
+		frm.set_df_property("balance_targets_section", "hidden", balance ? 0 : 1);
+		frm.set_df_property(this.TARGET_TABLE, "hidden", balance ? 0 : 1);
+		frm.set_df_property("balance_legacy_html", "hidden", 1);
+		const locked = frm.doc.docstatus > 0;
+		frm.set_df_property("legs_section", "hidden", balance && !locked ? 1 : 0);
+		if (balance) {
+			frm.set_df_property(this.TARGET_TABLE, "read_only", locked ? 1 : 0);
+			frm.set_df_property(this.TARGET_TABLE, "cannot_add_rows", locked);
+			frm.set_df_property(this.TARGET_TABLE, "cannot_delete_rows", locked);
+			frm.set_df_property(spConversionLegs.TABLE, "read_only", 1);
+			frm.set_df_property(spConversionLegs.TABLE, "cannot_add_rows", true);
+			frm.set_df_property(spConversionLegs.TABLE, "cannot_delete_rows", true);
+			frm.set_df_property(spConversionLegs.TABLE, "hidden", locked ? 0 : 1);
+			frm.set_df_property(spConversionLegs.TABLE, "label", this.MESSAGES.legsLabel);
+		} else {
+			frm.set_df_property(this.TARGET_TABLE, "read_only", 1);
+			frm.set_df_property(this.TARGET_TABLE, "cannot_add_rows", true);
+			frm.set_df_property(this.TARGET_TABLE, "cannot_delete_rows", true);
+			frm.set_df_property(spConversionLegs.TABLE, "read_only", locked ? 1 : 0);
+			frm.set_df_property(spConversionLegs.TABLE, "cannot_add_rows", locked);
+			frm.set_df_property(spConversionLegs.TABLE, "cannot_delete_rows", locked);
+			frm.set_df_property(spConversionLegs.TABLE, "hidden", 0);
+			frm.set_df_property(spConversionLegs.TABLE, "label", "ردیف‌های تبدیل");
 		}
 	},
 
@@ -84,19 +147,110 @@ const spBalanceForm = {
 		return Object.entries(labels).map(([value, label]) => ({ value, label }));
 	},
 
-	modeChanged(frm) {
-		this.applyLayout(frm);
-		if (!this.isBalance(frm)) {
-			const locked = frm.doc.docstatus > 0;
-			frm.set_df_property(spConversionLegs.TABLE, "read_only", locked ? 1 : 0);
-			frm.set_df_property(spConversionLegs.TABLE, "cannot_add_rows", locked);
-			frm.set_df_property(spConversionLegs.TABLE, "cannot_delete_rows", locked);
-			spConversionSides.refresh(frm);
+	targetRows(frm) {
+		return frm.doc[this.TARGET_TABLE] || [];
+	},
+
+	hasTargetInput(row) {
+		return (this.TARGET_FIELDS || []).some((field) => row[field] !== null && row[field] !== undefined && row[field] !== "" && Number(row[field]) !== 0);
+	},
+
+	activeTargets(frm) {
+		return this.targetRows(frm).filter((row) => Number(row.conversion_amount) > 0);
+	},
+
+	loadTargetCurrencies(frm) {
+		for (const row of this.targetRows(frm)) {
+			row.company_currency = this.companyCurrency(frm);
+			row.target_currency = frm.doc.target_currency || "";
+		}
+	},
+
+	ensureTargetRow(frm) {
+		const state = this.state(frm);
+		if (!this.isBalance(frm) || frm.doc.docstatus !== 0 || this.targetRows(frm).length) {
 			return;
 		}
-		frm.doc.source_receipt = null;
-		frm.clear_table(spConversionLegs.TABLE);
-		return this.refresh(frm);
+		const legacy = Boolean(frm.doc.target_account);
+		const rows = this.targetRows(frm);
+		if (!rows.length && legacy) {
+			frm.add_child(this.TARGET_TABLE, {
+				conversion_amount: frm.doc.conversion_amount,
+				target_rate: frm.doc.target_rate,
+				target_party_type: frm.doc.target_party_type,
+				target_party: frm.doc.target_party,
+				target_account: frm.doc.target_account,
+				company_currency: this.companyCurrency(frm),
+				target_currency: frm.doc.target_currency || "",
+			});
+			state.targetsSeeded = true;
+		} else if (!rows.length && !state.targetsSeeded) {
+			state.targetsSeeded = true;
+			frm.add_child(this.TARGET_TABLE, {
+				company_currency: this.companyCurrency(frm),
+				target_currency: frm.doc.target_currency || "",
+			});
+		}
+		frm.refresh_field(this.TARGET_TABLE);
+	},
+
+	targetRowAdded(frm, cdt, cdn) {
+		const row = frappe.get_doc(cdt, cdn);
+		row.company_currency = this.companyCurrency(frm);
+		row.target_currency = frm.doc.target_currency || "";
+		row.target_amount = 0;
+		this.refreshTotals(frm);
+		this.schedulePreview(frm);
+	},
+
+	targetRowRemoved(frm) {
+		this.refreshTotals(frm);
+		this.schedulePreview(frm);
+		this.renderLegacy(frm);
+	},
+
+	refreshTotals(frm) {
+		const total = this.targetRows(frm).reduce((sum, row) => sum + (Number(row.conversion_amount) || 0), 0);
+		const targetTotal = this.targetRows(frm).reduce((sum, row) => sum + (Number(row.target_amount) || 0), 0);
+		const off = Number(frm.doc.off_balance_conversion);
+		const max = Number(frm.doc.max_convertible);
+		const remaining = off ? null : Math.max((Number.isFinite(max) ? max : 0) - total, 0);
+		this.setNumberField(frm, "balance_total_amount", total);
+		this.setNumberField(frm, "balance_target_total", targetTotal);
+		this.setNumberField(frm, "balance_remaining", remaining);
+		this.showDifference(frm);
+	},
+
+	setNumberField(frm, fieldname, value) {
+		const next = value === null || value === undefined ? null : String(value);
+		if ((frm.doc[fieldname] ?? null) !== next) {
+			frm.doc[fieldname] = next;
+			frm.refresh_field(fieldname);
+		}
+	},
+
+	async modeChanged(frm) {
+		const state = this.state(frm);
+		if (frm.doc.docstatus !== 0) {
+			return;
+		}
+		const next = frm.doc.conversion_mode;
+		if (next === state.mode) {
+			return;
+		}
+		state.mode = next;
+		state.summaryRequest++;
+		state.previewRequest++;
+		clearTimeout(state.summaryTimer);
+		clearTimeout(state.timer);
+		this.applyLayout(frm);
+		if (next === this.MODE) {
+			this.ensureTargetRow(frm);
+			await this.refresh(frm);
+			return;
+		}
+		await spConversionForm.refresh(frm);
+		spConversionSides.refresh(frm);
 	},
 
 	async sourcePartyTypeChanged(frm) {
@@ -106,41 +260,61 @@ const spBalanceForm = {
 		this.scheduleSummary(frm);
 	},
 
-	// Prefills the native Party Account mapping only into an empty Account.
 	async sourcePartyChanged(frm) {
 		const doc = frm.doc;
 		if (doc.source_party && !doc.source_account && this.companyCurrency(frm)) {
 			const account = await this.partyAccount(frm, doc.source_party_type, doc.source_party, this.companyCurrency(frm));
 			if (account && !frm.doc.source_account) {
-				return frm.set_value("source_account", account);
+				await frm.set_value("source_account", account);
 			}
 		}
 		this.scheduleSummary(frm);
 	},
 
-	async targetPartyTypeChanged(frm) {
-		if (!this.state(frm).prefilling && frm.doc.target_party) {
-			await frm.set_value("target_party", "");
+	sourceAccountChanged(frm) {
+		this.scheduleSummary(frm);
+	},
+
+	postingDateChanged(frm) {
+		this.scheduleSummary(frm);
+	},
+
+	async targetPartyTypeChanged(frm, cdt, cdn) {
+		if (!cdt || !cdn) {
+			return;
+		}
+		this.schedulePreview(frm);
+		const row = frappe.get_doc(cdt, cdn);
+		if (row.target_party) {
+			await frappe.model.set_value(cdt, cdn, "target_party", "");
 		}
 	},
 
-	async targetPartyChanged(frm) {
-		if (this.state(frm).prefilling || !frm.doc.target_party) {
+	async targetPartyChanged(frm, cdt, cdn) {
+		if (!cdt || !cdn) {
 			return;
 		}
-		await this.suggestTargetCurrency(frm, frm.doc.target_party_type, frm.doc.target_party);
-		const doc = frm.doc;
-		if (!doc.target_party || doc.target_account || !doc.target_currency) {
+		const row = frappe.get_doc(cdt, cdn);
+		if (this.state(frm).prefilling || !row.target_party) {
+			this.schedulePreview(frm);
 			return;
 		}
-		const account = await this.partyAccount(frm, doc.target_party_type, doc.target_party, doc.target_currency);
-		if (account && !frm.doc.target_account) {
-			await frm.set_value("target_account", account);
+		await this.suggestTargetCurrency(frm, row.target_party_type, row.target_party);
+		if (row.target_party && !row.target_account && frm.doc.target_currency) {
+			const account = await this.partyAccount(frm, row.target_party_type, row.target_party, frm.doc.target_currency);
+			if (account && !row.target_account) {
+				await frappe.model.set_value(cdt, cdn, "target_account", account);
+			}
 		}
+		this.schedulePreview(frm);
 	},
 
-	// A Party with a default currency fills only an empty Target Currency. A chosen
-	// currency is kept; the user only gets a note. The rate is never touched.
+	targetAmountChanged(frm) {
+		this.schedulePreview(frm);
+		this.refreshTotals(frm);
+	},
+
+	// A Party with a default currency fills only an empty Target Currency.
 	async suggestTargetCurrency(frm, partyType, party) {
 		if (!partyType || !frm.doc.company) {
 			return;
@@ -150,7 +324,7 @@ const spBalanceForm = {
 			{ party_type: partyType, party, company: frm.doc.company },
 			"GET",
 		);
-		if (!currency || frm.doc.target_party !== party || currency === this.companyCurrency(frm)) {
+		if (!currency || currency === this.companyCurrency(frm)) {
 			return;
 		}
 		if (!frm.doc.target_currency) {
@@ -170,31 +344,45 @@ const spBalanceForm = {
 	},
 
 	currencyChanged(frm) {
+		this.loadTargetCurrencies(frm);
 		this.schedulePreview(frm);
 		this.scheduleSummary(frm);
 	},
 
 	async fillMax(frm) {
-		if (frm.doc.docstatus !== 0) {
+		if (frm.doc.docstatus !== 0 || !this.isBalance(frm)) {
 			return;
 		}
 		if (frm.doc.company && this.SOURCE_FIELDS.every((fieldname) => frm.doc[fieldname])) {
 			await this.loadSummary(frm);
 		}
-		const balance = Math.abs(Number(frm.doc.as_of_balance) || 0);
 		const offBalance = Number(frm.doc.off_balance_conversion);
-		if (offBalance && this.OFF_BALANCE_SIDE_LABELS[frm.doc.balance_side]) {
-			await frm.set_value("off_balance_side", frm.doc.balance_side);
-			frm.refresh_field("off_balance_side");
-		}
-		if (!offBalance && balance > Number(frm.doc.max_convertible || 0)) {
+		const balance = Math.abs(Number(frm.doc.as_of_balance) || 0);
+		const maximum = Number(frm.doc.max_convertible || 0);
+		if (!offBalance && balance > maximum) {
 			frappe.show_alert({ message: this.MESSAGES.partial, indicator: "orange" });
 		}
-		await frm.set_value("conversion_amount", balance);
-		this.refreshConversionValue(frm, "conversion_amount");
-		this.showDifference(frm);
+		const base = offBalance ? balance : maximum;
+		if (offBalance && this.OFF_BALANCE_SIDE_LABELS[frm.doc.balance_side]) {
+			await frm.set_value("off_balance_side", frm.doc.balance_side);
+		}
+		const rows = this.targetRows(frm);
+		const selected = frm.fields_dict[this.TARGET_TABLE]?.grid?.get_selected_children?.()[0] || rows[0];
+		if (!selected) {
+			frappe.show_alert({ message: this.MESSAGES.emptyTarget, indicator: "orange" });
+			return;
+		}
+		const used = rows
+			.filter((row) => row.name !== selected.name)
+			.reduce((sum, row) => sum + (Number(row.conversion_amount) || 0), 0);
+		const available = Math.max(base - used, 0);
+		if (available <= 0) {
+			frappe.show_alert({ message: this.MESSAGES.noCapacity, indicator: "blue" });
+			return;
+		}
+		await frappe.model.set_value(selected.doctype, selected.name, "conversion_amount", available);
+		this.refreshTotals(frm);
 		await this.preview(frm);
-		this.refreshConversionValue(frm, "target_amount");
 	},
 
 	async loadSummary(frm) {
@@ -205,7 +393,8 @@ const spBalanceForm = {
 		}
 		const request = ++state.summaryRequest;
 		if (!doc.company || !this.SOURCE_FIELDS.every((fieldname) => doc[fieldname])) {
-			return this.showSummary(frm, null);
+			this.showSummary(frm, null);
+			return;
 		}
 		const summary = await frappe.xcall(spConversionLegs.method("balance_conversion_api.get_balance_summary"), {
 			company: doc.company,
@@ -215,16 +404,17 @@ const spBalanceForm = {
 			posting_date: doc.posting_date || null,
 			target_currency: doc.target_currency || null,
 		});
-		if (request !== state.summaryRequest || state.doc !== frm.doc) {
+		if (request !== state.summaryRequest || state.doc !== frm.doc || !this.isBalance(frm)) {
 			return;
 		}
-		await this.showSummary(frm, summary);
+		this.showSummary(frm, summary);
 		if (summary?.suggestion) {
 			await this.prefill(frm, summary.suggestion);
 		}
+		this.refreshTotals(frm);
 	},
 
-	async showSummary(frm, summary) {
+	showSummary(frm, summary) {
 		const values = this.summaryValues(summary);
 		for (const [fieldname, value] of Object.entries(values)) {
 			if ((frm.doc[fieldname] ?? null) !== value) {
@@ -234,7 +424,6 @@ const spBalanceForm = {
 		}
 		frm.set_df_property("source_account", "description", summary?.error ? frappe.utils.escape_html(summary.error) : "");
 		this.showDifference(frm);
-		this.refreshConversionValue(frm, "max_convertible");
 	},
 
 	summaryValues(summary) {
@@ -248,11 +437,9 @@ const spBalanceForm = {
 		};
 	},
 
-	// The balance and the convertible maximum may differ; the form always says so.
 	showDifference(frm) {
 		if (Number(frm.doc.off_balance_conversion)) {
-			const over = Number(frm.doc.conversion_amount) > Number(frm.doc.max_convertible || 0);
-			frm.set_df_property("max_convertible", "description", over ? this.MESSAGES.overBalance : "");
+			frm.set_df_property("max_convertible", "description", this.MESSAGES.overBalance);
 			return;
 		}
 		const differs = this.differs(frm.doc.as_of_balance, frm.doc.max_convertible);
@@ -263,22 +450,25 @@ const spBalanceForm = {
 		return balance !== null && balance !== undefined && maximum !== null && maximum !== undefined && Number(balance) !== Number(maximum);
 	},
 
-	// A suggestion fills only an empty target and stays editable.
+	// A suggestion fills only an empty destination row.
 	async prefill(frm, suggestion) {
 		const state = this.state(frm);
-		if (frm.doc.target_account || frm.doc.target_party || !suggestion?.target_account) {
+		if (!suggestion?.target_account || state.prefilling) {
 			return;
+		}
+		let row = this.targetRows(frm).find((entry) => !entry.target_account && !entry.target_party);
+		if (!row) {
+			row = frm.add_child(this.TARGET_TABLE, {
+				company_currency: this.companyCurrency(frm),
+				target_currency: frm.doc.target_currency || "",
+			});
+			frm.refresh_field(this.TARGET_TABLE);
 		}
 		state.prefilling = true;
 		try {
-			await frm.set_value({
-				target_party_type: suggestion.target_party_type || "",
-				target_party: suggestion.target_party || "",
-				target_account: suggestion.target_account,
-			});
-			for (const fieldname of this.DESTINATION_FIELDS) {
-				frm.refresh_field(fieldname);
-			}
+			await frappe.model.set_value(row.doctype, row.name, "target_party_type", suggestion.target_party_type || "");
+			await frappe.model.set_value(row.doctype, row.name, "target_party", suggestion.target_party || "");
+			await frappe.model.set_value(row.doctype, row.name, "target_account", suggestion.target_account);
 		} finally {
 			state.prefilling = false;
 		}
@@ -296,34 +486,39 @@ const spBalanceForm = {
 		state.summaryTimer = setTimeout(() => this.loadSummary(frm), this.DELAY);
 	},
 
-	// Only target_amount is written; target_rate is never touched. The server share is the truth.
 	async preview(frm) {
 		const state = this.state(frm);
 		const doc = frm.doc;
 		if (!this.isBalance(frm) || doc.docstatus !== 0 || !doc.company || !doc.target_currency) {
 			return;
 		}
-		const rate = Number(doc.target_rate);
-		if (doc.target_rate !== null && doc.target_rate !== "" && doc.target_rate !== undefined && !(rate > 0)) {
-			frm.set_df_property("target_rate", "description", this.MESSAGES.invalidRate);
+		const candidates = this.activeTargets(frm);
+		if (candidates.some((row) => !(Number(row.target_rate) > 0))) {
+			frm.set_df_property(this.TARGET_TABLE, "description", this.MESSAGES.invalidRate);
 			frappe.show_alert({ message: this.MESSAGES.invalidRate, indicator: "orange" });
 			return;
 		}
-		frm.set_df_property("target_rate", "description", "");
+		frm.set_df_property(this.TARGET_TABLE, "description", "");
+		const rows = candidates.filter((row) => Number(row.target_rate) > 0);
+		if (!rows.length) {
+			return;
+		}
 		const request = ++state.previewRequest;
 		const amounts = await frappe.xcall(spConversionLegs.method("receipt_conversion_api.preview_target_amounts"), {
 			company: doc.company,
 			target_currency: doc.target_currency,
-			legs: [{ name: "total", conversion_amount: doc.conversion_amount, target_rate: doc.target_rate }],
+			legs: spConversionLegs.previewPayload(rows),
 		});
-		if (request !== state.previewRequest || state.doc !== frm.doc) {
+		if (request !== state.previewRequest || state.doc !== frm.doc || !this.isBalance(frm)) {
 			return;
 		}
-		const value = spConversionLegs.previewValue(amounts?.total);
-		if ((frm.doc.target_amount ?? null) !== value) {
-			frm.doc.target_amount = value;
-			this.refreshConversionValue(frm, "target_amount");
+		for (const row of rows) {
+			const value = spConversionLegs.previewValue(amounts?.[row.name]);
+			if ((row.target_amount ?? null) !== value) {
+				await frappe.model.set_value(row.doctype, row.name, "target_amount", value);
+			}
 		}
+		this.refreshTotals(frm);
 	},
 
 	refreshConversionValue(frm, fieldname) {
@@ -335,7 +530,35 @@ const spBalanceForm = {
 			frm.doc.off_balance_side = "";
 			frm.refresh_field("off_balance_side");
 		}
-		this.showDifference(frm);
+		this.refreshTotals(frm);
+	},
+
+	renderLegacy(frm) {
+		const wrapper = frm.fields_dict.balance_legacy_html?.$wrapper;
+		if (!wrapper) {
+			return;
+		}
+		const rows = this.targetRows(frm);
+		const show = this.isBalance(frm) && frm.doc.docstatus > 0 && !rows.length && (frm.doc.target_amount || frm.doc.target_account);
+		frm.set_df_property("balance_legacy_html", "hidden", show ? 0 : 1);
+		if (!show) {
+			wrapper.hide();
+			wrapper.empty();
+			return;
+		}
+		const escape = (value) => frappe.utils.escape_html(value ?? "");
+		const cells = [
+			["مبلغ تبدیل", frm.doc.conversion_amount],
+			["نرخ", frm.doc.target_rate],
+			["مبلغ ارز مقصد", frm.doc.target_amount],
+			["نوع طرف مقصد", frm.doc.target_party_type],
+			["طرف مقصد", frm.doc.target_party],
+			["حساب مقصد", frm.doc.target_account],
+		]
+			.map(([label, value]) => `<th>${escape(label)}</th><td>${escape(value)}</td>`)
+			.join("");
+		wrapper.show();
+		wrapper.html(`<div dir="rtl" class="sp-balance-legacy"><div class="text-muted small">${escape(this.MESSAGES.legacyTarget)}</div><table class="table table-bordered table-sm small"><tbody><tr>${cells}</tr></tbody></table></div>`);
 	},
 };
 

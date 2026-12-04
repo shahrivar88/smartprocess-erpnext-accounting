@@ -142,7 +142,7 @@ const spConversionForm = {
 		const counts = await frappe.xcall(spConversionLegs.method("receipt_conversion_api.get_side_skip_counts"), {
 			source_receipt: receipt,
 		});
-		if (request === state.noteRequest && state.doc === frm.doc && frm.doc.source_receipt === receipt) {
+		if (request === state.noteRequest && state.doc === frm.doc && frm.doc.source_receipt === receipt && spConversionSides.isReceiptMode(frm.doc)) {
 			this.showReceiptNote(frm, this.sourceNote(counts));
 		}
 	},
@@ -257,7 +257,7 @@ const spConversionForm = {
 			source_receipt: frm.doc.source_receipt,
 			target_currency: frm.doc.target_currency || null,
 		});
-		if (request !== state.loadRequest || frm.docname !== docname) {
+		if (request !== state.loadRequest || frm.docname !== docname || !spConversionSides.isReceiptMode(frm.doc)) {
 			return;
 		}
 		this.showReceiptNote(frm, this.sourceNote(response));
@@ -297,7 +297,7 @@ const spConversionForm = {
 			source_receipt: frm.doc.source_receipt,
 			target_currency: frm.doc.target_currency || null,
 		});
-		if (frm.docname !== docname || !this.canLoad(frm)) {
+		if (frm.docname !== docname || !this.canLoad(frm) || !spConversionSides.isReceiptMode(frm.doc)) {
 			return;
 		}
 		this.showReceiptNote(frm, this.sourceNote(response));
@@ -430,7 +430,7 @@ const spConversionForm = {
 			target_currency: frm.doc.target_currency,
 			legs: spConversionLegs.previewPayload(rows),
 		});
-		if (request !== state.previewRequest || state.doc !== frm.doc) {
+		if (request !== state.previewRequest || state.doc !== frm.doc || !spConversionSides.isReceiptMode(frm.doc)) {
 			return;
 		}
 		for (const row of this.rows(frm)) {
