@@ -64,7 +64,7 @@ def resolve_receipt_conversion(gl, context):
 		summary=[
 			item("شماره سند", doc.name, "link", RECEIPT_CONVERSION),
 			item("حالت تبدیل", CONVERSION_MODE_LABELS.get(doc.conversion_mode, doc.conversion_mode)),
-			item("رسید مبدا", doc.get("source_receipt"), "link", ACCOUNTING_DOCUMENT),
+			item("سند مبدأ", doc.get("source_receipt"), "link", ACCOUNTING_DOCUMENT),
 			item("تاریخ ثبت", doc.posting_date, "date"),
 			item("شرکت", doc.company),
 			item("ارز مبدا", doc.get("source_currency")),
@@ -78,7 +78,7 @@ def resolve_receipt_conversion(gl, context):
 			gl_section(gl, voucher_lines(RECEIPT_CONVERSION, doc.name)),
 		],
 		related=[
-			link(ACCOUNTING_DOCUMENT, doc.get("source_receipt"), "رسید مبدا"),
+			link(ACCOUNTING_DOCUMENT, doc.get("source_receipt"), "سند مبدأ"),
 			*source_links(current),
 		],
 		technical=[

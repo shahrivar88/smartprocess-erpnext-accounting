@@ -1,7 +1,7 @@
 """Read-only source picture of a Party balance for the Balance Conversion (phase 1).
 
 Nothing posts here. The Party balance comes from GL, its open items from the
-Payment Ledger. An open item can be consumed only when it is a SmartProcess Receipt
+Payment Ledger. An open item can be consumed only when it is a SmartProcess Receipt, Payment or Transfer
 posting unit on the net balance side whose open amount maps to exactly one source
 key ``(source_posting, source_pair, source_side)``. Everything else still counts in
 the balance but never in the maximum convertible amount.
@@ -83,7 +83,7 @@ class BalanceSources:
 
 	@property
 	def source_side(self) -> str | None:
-		"""Receipt side of the consumable rows: a credit balance comes from Payer rows."""
+		"""Source side of the consumable rows: a credit balance comes from Payer rows."""
 		return {"credit": PAYER, "debit": RECEIVER}.get(self.side)
 
 	def eligible(self) -> list[BalanceSource]:
@@ -96,7 +96,7 @@ def balance_conversion_sources(
 	"""Balance, maximum convertible amount and every open item with its eligibility.
 
 	``lock`` turns every ledger read into a locking read, so a Submit sees the latest
-	committed ledger after it has locked the source Receipts.
+	committed ledger after it has locked the source documents.
 	"""
 	key = LedgerKey(company, account, party_type, party, _phase_one_date(posting_date), lock)
 	account_type, places = _validate_source(key)
@@ -209,7 +209,7 @@ def _open_items_now(key: LedgerKey, account_type: str, places: int) -> dict:
 
 
 def _posting_rows(key: LedgerKey, postings: list[str]) -> dict[str, PostingRows]:
-	"""Active Party lines of each submitted Receipt or Payment posting unit."""
+	"""Active Party lines of each submitted Receipt, Payment or Transfer posting unit."""
 	if not postings:
 		return {}
 	receipts = dict(
@@ -224,7 +224,11 @@ def _posting_rows(key: LedgerKey, postings: list[str]) -> dict[str, PostingRows]
 		kept = set(
 			frappe.get_all(
 				RECEIPT_DOCTYPE,
-				filters={"name": ["in", list(set(receipts.values()))], "operation_type": ["in", ("Receipt", "Payment")]},
+				filters={
+					"name": ["in", list(set(receipts.values()))],
+					"company": key.company,
+					"operation_type": ["in", ("Receipt", "Payment", "Transfer")],
+				},
 				pluck="name",
 			)
 		)
@@ -245,7 +249,7 @@ def _classify(
 	key: LedgerKey, item: OpenItem, balance: Decimal, posting: PostingRows | None, current_amount: Decimal
 ) -> BalanceSource:
 	if item.voucher_type != POSTING_DOCTYPE or posting is None:
-		return _not_eligible(item, _("Only SmartProcess Receipt and Payment postings can be converted for now."))
+		return _not_eligible(item, _("Only SmartProcess Receipt, Payment and Transfer postings can be converted for now."))
 	if _side(item.amount) != _side(balance):
 		return _not_eligible(item, _("Open amount is on the opposite side of the net balance."))
 	rows = posting.rows if posting else []

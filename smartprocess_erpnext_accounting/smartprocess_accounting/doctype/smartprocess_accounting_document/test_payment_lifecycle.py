@@ -76,7 +76,7 @@ class TestPaymentLifecycle(AccountingFixtureTestCase):
 		party = {(row.party_type, row.party) for row in self.gl(postings) if row.account == receivable}
 		self.assertEqual(party, {("Customer", customer)})
 		with source_strings():
-			with self.assertRaisesRegex(frappe.ValidationError, "source Receipt"):
+			with self.assertRaisesRegex(frappe.ValidationError, "source document"):
 				frappe.get_doc(POSTING, postings[0]).cancel()
 		self.cancel_and_assert_reversed(doc, postings)
 

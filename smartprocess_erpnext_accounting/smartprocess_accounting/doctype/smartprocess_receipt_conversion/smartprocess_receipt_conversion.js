@@ -82,6 +82,9 @@ frappe.ui.form.on("SmartProcess Receipt Conversion", {
 });
 
 frappe.ui.form.on("SmartProcess Receipt Conversion Leg", {
+	legs_add(frm, cdt, cdn) {
+		return spConversionForm.legsAdded(frm, cdt, cdn);
+	},
 	fill_remaining(frm, cdt, cdn) {
 		return spConversionForm.fillRemaining(frm, cdt, cdn);
 	},

@@ -33,7 +33,7 @@ def list_unallocatable_credits(filters: dict | None = None) -> list[dict]:
 		return []
 	documents = frappe.get_all(
 		SOURCE,
-		filters={"name": ["in", list(posted)], "docstatus": 1, "operation_type": ["in", ("Receipt", "Payment")]},
+		filters={"name": ["in", list(posted)], "docstatus": 1, "operation_type": ["in", ("Receipt", "Payment", "Transfer")]},
 		fields=["name", "company", "operation_type", "posting_date"],
 	)
 	if filters.get("company"):

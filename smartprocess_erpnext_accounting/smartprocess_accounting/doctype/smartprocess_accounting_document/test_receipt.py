@@ -604,7 +604,7 @@ class TestReceiptUX(V2IntegrationTestCase):
 		unit_name = self.posting_units(doc)[0].name
 		with source_strings():
 			with self.assertRaisesRegex(
-				frappe.ValidationError, "Posting units can only be cancelled from their source Receipt"
+				frappe.ValidationError, "Posting units can only be cancelled from their source document"
 			):
 				frappe.get_doc("SmartProcess Accounting Posting", unit_name).cancel()
 		self.assertEqual(frappe.db.get_value(doc.doctype, doc.name, "docstatus"), 1)

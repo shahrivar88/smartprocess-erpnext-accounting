@@ -1,9 +1,10 @@
 """One remaining amount per conversion source, shared by every Conversion mode.
 
-A source is one posted Receipt Pair side, keyed by ``(source_posting, source_pair,
-source_side)``. Every Conversion stores that key on its Leg rows: a Receipt-linked
-Conversion has one Leg per side of its Receipt, and a Balance Conversion will have
-one Leg per allocated source. Consumption is counted per key from the posted ledger,
+A source is one posted Receipt, Payment or Transfer Pair side, keyed by
+``(source_posting, source_pair, source_side)``. Every Conversion stores that key
+on its Leg rows: a source-linked Conversion has one Leg per offered side, and a
+Balance Conversion has one Leg per allocated source. One source key may appear on
+several Legs when its amount is split across several target rows. Consumption is counted per key from the posted ledger,
 never from the Conversion header, so a source drawn by both modes has one remaining
 amount and can never be converted twice.
 """
@@ -41,7 +42,7 @@ def source_consumption(source: SourceLeg, *, lock: bool = False) -> SourceConsum
 	consumption = SourceConsumption(source.original_amount, converted_amount(source, lock=lock))
 	if consumption.converted < 0 or consumption.remaining < 0:
 		frappe.throw(
-			_("Receipt row {0} {1}: converted amount {2} is outside the source amount {3}. The ledger needs review.").format(
+			_("Source row {0} {1}: converted amount {2} is outside the source amount {3}. The ledger needs review.").format(
 				source.pair_index, _(source.side), decimal_text(consumption.converted), decimal_text(consumption.original)
 			)
 		)

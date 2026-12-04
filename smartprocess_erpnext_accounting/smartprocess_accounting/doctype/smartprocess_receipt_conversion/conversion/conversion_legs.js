@@ -1,11 +1,11 @@
-// Receipt Conversion client helpers. Pure functions: amounts are calculated on the server only.
+// Conversion client helpers. Pure functions: amounts are calculated on the server only.
 const spConversionLegs = {
 	API: "smartprocess_erpnext_accounting.smartprocess_accounting",
 	CONVERSION: "SmartProcess Receipt Conversion",
 	LEG: "SmartProcess Receipt Conversion Leg",
 	TABLE: "legs",
-	// The server still checks every chosen Receipt before it offers any row.
-	RECEIPT_FILTERS: { operation_type: "Receipt", docstatus: 1 },
+	// Only submitted Receipts, Payments and Transfers are sources; the server checks each one.
+	SOURCE_FILTERS: { operation_type: ["in", ["Receipt", "Payment", "Transfer"]], docstatus: 1 },
 	PARTY_TYPES: ["Customer", "Supplier", "Employee", "SmartProcess Financial Intermediary", "Shareholder"],
 	PARTY_ACCOUNT_TYPES: {
 		Customer: "Receivable",
@@ -60,19 +60,30 @@ const spConversionLegs = {
 		});
 	},
 
-	// Fresh server legs for the selected currency. Only the Conversion Amount of
-	// a still-offered side carries over; targets, rates and amounts start again.
+	// Fresh server legs for the selected currency. Every existing row keeps its
+	// own Conversion Amount, so one source side may stay split across rows; the
+	// targets start again because they belong to the new currency.
 	mergeLegs(existing, fresh, targetCurrency) {
-		const amounts = new Map((existing || []).map((leg) => [this.key(leg), leg.conversion_amount]));
-		return (fresh || []).map((leg) => {
-			const row = { target_currency: targetCurrency || "", conversion_amount: amounts.get(this.key(leg)) || 0 };
-			for (const fieldname of [...this.SOURCE_FIELDS, ...this.SUGGESTION_FIELDS]) {
-				if (leg[fieldname] !== null && leg[fieldname] !== undefined) {
-					row[fieldname] = leg[fieldname];
-				}
+		if (!existing?.length) {
+			return (fresh || []).map((leg) => this.rowFrom(leg, targetCurrency, 0));
+		}
+		const sources = new Map((fresh || []).map((leg) => [this.key(leg), leg]));
+		return existing
+			.map((current) => {
+				const source = sources.get(this.key(current));
+				return source ? this.rowFrom(source, targetCurrency, current.conversion_amount) : null;
+			})
+			.filter(Boolean);
+	},
+
+	rowFrom(source, targetCurrency, conversionAmount) {
+		const row = { target_currency: targetCurrency || "", conversion_amount: conversionAmount || 0 };
+		for (const fieldname of [...this.SOURCE_FIELDS, ...this.SUGGESTION_FIELDS]) {
+			if (source[fieldname] !== null && source[fieldname] !== undefined) {
+				row[fieldname] = source[fieldname];
 			}
-			return row;
-		});
+		}
+		return row;
 	},
 
 	// Rates and user-edited targets count as input; prefilled suggestions do not.
@@ -128,6 +139,15 @@ const spConversionLegs = {
 		}
 		const title = titleOf(partyType, party) || party;
 		return account ? `${title} · ${account}` : title;
+	},
+	// The grid identity cell keeps the Account first, because it is the wider and
+	// more important value; the Party title follows and the row details show both.
+	accountPartyLabel(account, partyType, party, titleOf) {
+		if (!party) {
+			return account || "";
+		}
+		const title = titleOf(partyType, party) || party;
+		return account ? `${account} · ${title}` : title;
 	},
 };
 

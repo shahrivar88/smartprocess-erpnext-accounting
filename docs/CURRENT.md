@@ -5,7 +5,7 @@ This file is the current architecture map. Design history lives in `docs/v2/` an
 ## Live operations
 
 - Receipt, Payment and Transfer on `SmartProcess Accounting Document`
-- Currency conversion on `SmartProcess Receipt Conversion` (from a receipt or from a balance)
+- Currency conversion on `SmartProcess Receipt Conversion` (from a submitted Receipt, Payment or Transfer, or from a balance)
 - Financial Intermediary as a standard ERPNext Party Type
 - Party Account Explorer on standard `GL Entry`
 - Live number separator and trailing-zero display

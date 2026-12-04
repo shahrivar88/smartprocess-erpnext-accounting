@@ -424,8 +424,9 @@ def _make_gl_entry(doc, line: PostingLine):
 		},
 		account_currency=line.account_currency,
 	)
-	if line.cost_center:
-		entry["cost_center"] = line.cost_center
+	cost_center = line.cost_center or _profit_and_loss_cost_center(doc, line.account)
+	if cost_center:
+		entry["cost_center"] = cost_center
 	entry.update(
 		{
 			"transaction_currency": line.account_currency,
@@ -437,6 +438,25 @@ def _make_gl_entry(doc, line: PostingLine):
 	if line.against_voucher_type or line.against_voucher:
 		entry.update(_against_reference(line))
 	return entry
+
+
+def _profit_and_loss_cost_center(doc, account: str) -> str | None:
+	"""A direct Expense or Income row uses the Company's default Cost Center.
+
+	ERPNext requires a Cost Center on a Profit and Loss GL entry. A dedicated
+	Payment Fee already carries its own Cost Center; every other row gets the
+	Company default here, so a direct Expense Payment needs no extra field.
+	"""
+	if frappe.get_cached_value("Account", account, "root_type") not in ("Income", "Expense"):
+		return None
+	cost_center = frappe.get_cached_value("Company", doc.company, "cost_center")
+	if not cost_center:
+		frappe.throw(
+			_("Set a default Cost Center for Company {0} before posting to a Profit and Loss Account.").format(
+				doc.company
+			)
+		)
+	return cost_center
 
 
 def _against_reference(line: PostingLine) -> dict:

@@ -79,7 +79,7 @@ class TestReceiptLifecycle(AccountingFixtureTestCase):
 		self.assertEqual({(row.party_type, row.party) for row in entries if row.account == receivable}, {("Customer", customer)})
 
 		with source_strings():
-			with self.assertRaisesRegex(frappe.ValidationError, "source Receipt"):
+			with self.assertRaisesRegex(frappe.ValidationError, "source document"):
 				frappe.get_doc(POSTING, postings[0]).cancel()
 		self.cancel_and_assert_reversed(doc, postings)
 

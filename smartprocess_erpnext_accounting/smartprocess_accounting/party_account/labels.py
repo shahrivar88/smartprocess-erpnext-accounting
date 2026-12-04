@@ -41,7 +41,7 @@ ACCOUNT_LEDGER_CHOICES = (
 )
 
 CONVERSION_MODE_LABELS = {
-	"Receipt": "تبدیل از رسید",
+	"Receipt": "تبدیل از سند",
 	"Balance": "تبدیل از مانده حساب",
 }
 

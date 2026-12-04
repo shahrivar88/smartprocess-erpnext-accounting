@@ -102,10 +102,10 @@ class BalanceConversionService:
 		)
 
 	def _locked_picture(self) -> BalanceSources:
-		"""Lock every source Receipt in name order and the source Party, then read the ledger again.
+		"""Lock every source document in name order and the source Party, then read the ledger again.
 
-		Receipt Conversions and Receipt cancellation lock the same Receipt rows, so no
-		other SmartProcess transaction can consume or cancel these sources meanwhile.
+		Conversions and source cancellation lock the same source rows, so no other
+		SmartProcess transaction can consume or cancel these sources meanwhile.
 		"""
 		locked = _lock_receipts(self._picture(), set())
 		frappe.db.get_value(self.doc.source_party_type, self.doc.source_party, "name", for_update=True)

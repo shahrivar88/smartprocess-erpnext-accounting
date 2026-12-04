@@ -1,4 +1,4 @@
-"""Server entry points for Receipt Conversion drafts and target suggestions."""
+"""Server entry points for Conversion drafts and target suggestions."""
 
 from __future__ import annotations
 
@@ -37,14 +37,14 @@ FULLY_CONVERTED = "Fully Converted"
 
 
 def make_receipt_conversion(source_receipt: str, target_currency: str | None = None):
-	"""Unsaved Conversion with one zero-amount leg per Company-currency Receipt row side."""
+	"""Unsaved Conversion with one zero-amount leg per Company-currency source row side."""
 	receipt = load_source_receipt(source_receipt)
 	frappe.has_permission(CONVERSION_DOCTYPE, "create", throw=True)
 	company_currency = get_company_currency(receipt.company)
 	sources = list(_company_currency_sources(receipt.name, company_currency))
 	if not sources:
 		frappe.throw(
-			_("Receipt {0} has no Company-currency ({1}) side to convert.").format(receipt.name, company_currency)
+			_("Document {0} has no Company-currency ({1}) side to convert.").format(receipt.name, company_currency)
 		)
 	doc = frappe.new_doc(CONVERSION_DOCTYPE)
 	doc.update(
@@ -63,9 +63,9 @@ def make_receipt_conversion(source_receipt: str, target_currency: str | None = N
 def get_receipt_conversion_status(source_receipt: str) -> dict:
 	"""Read-only status derived from the posted ledger on every call; nothing is stored.
 
-	Every Company-currency Receipt side counts on its own, so one fully converted side
+	Every Company-currency source side counts on its own, so one fully converted side
 	next to an unconverted one is a partial conversion. Form load must not raise: a
-	Receipt posted through Payment Entry has no posting-unit GL for this lookup.
+	source posted through Payment Entry has no posting-unit GL for this lookup.
 	"""
 	receipt = load_source_receipt(source_receipt)
 	related = related_conversions(receipt.name)
@@ -99,9 +99,9 @@ def conversion_status(balances: list[tuple]) -> str | None:
 def get_conversion_legs(source_receipt: str, target_currency: str | None = None) -> dict:
 	"""Draft legs for the form, with Party display titles for the source summaries.
 
-	An ineligible Receipt returns ``error`` instead of raising, so choosing it in
-	the form shows one inline message and loads no rows. ``foreign_sides`` counts
-	the Receipt sides left out because they are not in the Company currency.
+	An ineligible source document returns ``error`` instead of raising, so choosing
+	it in the form shows one inline message and loads no rows. ``foreign_sides``
+	counts the source sides left out because they are not in the Company currency.
 	"""
 	try:
 		doc = make_receipt_conversion(source_receipt, target_currency)
@@ -123,9 +123,9 @@ def get_conversion_legs(source_receipt: str, target_currency: str | None = None)
 
 @frappe.whitelist(methods=["POST"])
 def get_foreign_side_count(source_receipt: str) -> int:
-	"""Receipt sides left out of Receipt Conversion because they are not in the Company currency.
+	"""Source sides left out of Conversion because they are not in the Company currency.
 
-	Read-only, for the form note on any saved Conversion. A Receipt that can no
+	Read-only, for the form note on any saved Conversion. A document that can no
 	longer be read as a source (for example, cancelled later) counts zero.
 	"""
 	try:
@@ -171,7 +171,7 @@ def get_target_suggestion(
 		frappe.qb.from_(leg)
 		.join(conversion)
 		.on(leg.parent == conversion.name)
-		.select(leg.target_party_type, leg.target_party, leg.target_account)
+		.select(conversion.name.as_("conversion_name"), leg.target_party_type, leg.target_party, leg.target_account)
 		.where(leg.parenttype == CONVERSION_DOCTYPE)
 		.where(conversion.docstatus == 1)
 		.where(conversion.company == company)
@@ -188,6 +188,8 @@ def get_target_suggestion(
 	else:
 		query = query.where(leg.source_party.isnull() | (leg.source_party == ""))
 	for row in query.run(as_dict=True):
+		if not frappe.has_permission(CONVERSION_DOCTYPE, "read", doc=row.conversion_name):
+			continue
 		if _usable_target(row, company, target_currency):
 			return {
 				"target_party_type": row.target_party_type or None,
@@ -206,10 +208,10 @@ def _company_currency_sources(receipt: str, company_currency: str):
 
 
 def related_conversions(receipt: str) -> dict:
-	"""Readable Conversions of any state that name this Receipt or consume one of its rows.
+	"""Readable Conversions of any state that name this document or consume one of its rows.
 
 	Receipt mode links through the header; Balance mode only through Legs whose
-	source row belongs to the Receipt. ``names`` lets the form open one list of both.
+	source row belongs to the document. ``names`` lets the form open one list of both.
 	"""
 	if not frappe.has_permission(CONVERSION_DOCTYPE, "read"):
 		return {"linked_count": 0, "active_count": 0, "names": []}

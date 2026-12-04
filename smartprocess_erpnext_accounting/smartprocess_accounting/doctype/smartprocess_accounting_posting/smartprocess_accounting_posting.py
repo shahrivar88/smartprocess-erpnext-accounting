@@ -21,7 +21,7 @@ class SmartProcessAccountingPosting(AccountsController):
 
 	def before_submit(self):
 		if not self.flags.submitted_from_parent:
-			frappe.throw(_("Posting units can only be submitted from their source Receipt."))
+			frappe.throw(_("Posting units can only be submitted from their source document."))
 		if not self.flags.posting_lines:
 			frappe.throw(_("Posting lines are required for generated posting units."))
 
@@ -30,7 +30,7 @@ class SmartProcessAccountingPosting(AccountsController):
 
 	def before_cancel(self):
 		if not self.flags.cancelled_from_parent:
-			frappe.throw(_("Posting units can only be cancelled from their source Receipt."))
+			frappe.throw(_("Posting units can only be cancelled from their source document."))
 
 	def on_cancel(self):
 		self.ignore_linked_doctypes = (

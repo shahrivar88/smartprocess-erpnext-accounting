@@ -1,7 +1,9 @@
-"""Source side of a Conversion: one posted Receipt Pair side.
+"""Source side of a Conversion: one posted Receipt, Payment or Transfer Pair side.
 
-GL is the only truth. A source leg is one (Receipt Pair, side) GL line on a
+GL is the only truth. A source leg is one (source Pair, side) GL line on a
 submitted posting unit. Its converted balance lives in ``conversion_consumption``.
+The Pair orientation is the same for every flow operation: Receiver is the debit
+side and Payer is the credit side.
 """
 
 from __future__ import annotations
@@ -21,10 +23,11 @@ LEG_DOCTYPE = "SmartProcess Receipt Conversion Leg"
 RECEIPT_MODE = "Receipt"
 BALANCE_MODE = "Balance"
 OFF_BALANCE_PAIR = "off-balance"
+SOURCE_OPERATIONS = ("Receipt", "Payment", "Transfer")
 
 RECEIVER = "Receiver"
 PAYER = "Payer"
-# A Receipt Pair debits the receiver and credits the payer.
+# Every flow Pair debits the receiver/recipient side and credits the payer side.
 SOURCE_GL_SIDE = {RECEIVER: "debit", PAYER: "credit"}
 
 
@@ -54,21 +57,21 @@ class SourceLeg:
 
 def load_source_receipt(name: str) -> frappe._dict:
 	if not name:
-		frappe.throw(_("Source Receipt is required."))
+		frappe.throw(_("Source Document is required."))
 	if not frappe.has_permission(RECEIPT_DOCTYPE, "read", doc=name):
-		frappe.throw(_("You do not have permission to read Receipt {0}.").format(name), frappe.PermissionError)
+		frappe.throw(_("You do not have permission to read document {0}.").format(name), frappe.PermissionError)
 	receipt = frappe.db.get_value(
 		RECEIPT_DOCTYPE, name, ["name", "company", "operation_type", "docstatus"], as_dict=True
 	)
-	if not receipt or receipt.operation_type != "Receipt":
-		frappe.throw(_("{0} is not a Receipt.").format(name))
+	if not receipt or receipt.operation_type not in SOURCE_OPERATIONS:
+		frappe.throw(_("{0} is not a Receipt, Payment or Transfer document.").format(name))
 	if cint(receipt.docstatus) != 1:
-		frappe.throw(_("Source Receipt {0} must be submitted.").format(name))
+		frappe.throw(_("Source document {0} must be submitted.").format(name))
 	return receipt
 
 
 def lock_source_receipt(name: str) -> None:
-	"""Serialize every Conversion submit and Receipt cancel on the same Receipt."""
+	"""Serialize every Conversion submit and source-document cancel on the same document."""
 	docstatus = frappe.db.get_value(RECEIPT_DOCTYPE, name, "docstatus", for_update=True)
 	if cint(docstatus) != 1:
 		frappe.throw(_("Source document {0} must be submitted.").format(name))
@@ -86,15 +89,23 @@ def receipt_pair_names(receipt: str) -> list[str]:
 def load_source_leg(receipt: str, pair: str, side: str) -> SourceLeg:
 	if side not in SOURCE_GL_SIDE:
 		frappe.throw(_("Source Side must be Receiver or Payer."))
-	pair_row = frappe.db.get_value(PAIR_DOCTYPE, pair, ["parent", "parenttype", "parentfield", "idx"], as_dict=True)
+	pair_row = frappe.db.get_value(
+		PAIR_DOCTYPE,
+		pair,
+		["parent", "parenttype", "parentfield", "idx", "debit_account", "credit_account"],
+		as_dict=True,
+	)
 	if not (
 		pair_row
 		and pair_row.parenttype == RECEIPT_DOCTYPE
 		and pair_row.parentfield == "operational_pairs"
 		and pair_row.parent == receipt
 	):
-		frappe.throw(_("Source Pair {0} does not belong to Receipt {1}.").format(pair, receipt))
-	entry = _source_gl_entry(pair, SOURCE_GL_SIDE[side], pair_row.idx)
+		frappe.throw(_("Source Pair {0} does not belong to document {1}.").format(pair, receipt))
+	gl_side = SOURCE_GL_SIDE[side]
+	# A Payment fee adds a second debit line to the same Pair; only the Pair's own
+	# account is the source side, never the fee/expense row.
+	entry = _source_gl_entry(pair, gl_side, pair_row.idx, pair_row.get(f"{gl_side}_account"))
 	_validate_posting(entry, receipt)
 	return SourceLeg(
 		receipt=receipt,
@@ -113,19 +124,19 @@ def load_source_leg(receipt: str, pair: str, side: str) -> SourceLeg:
 
 
 def assert_no_active_conversions(receipt: str) -> None:
-	"""Keep the source Receipt and its ledger untouched while a Conversion depends on it.
+	"""Keep the source document and its ledger untouched while a Conversion depends on it.
 
-	A Conversion depends on the Receipt through its header or through any Leg that
-	consumes one of the Receipt's posting units, whatever the Conversion mode.
+	A Conversion depends on the document through its header or through any Leg that
+	consumes one of the document's posting units, whatever the Conversion mode.
 	"""
 	frappe.db.get_value(RECEIPT_DOCTYPE, receipt, "name", for_update=True)
 	active = _linked_active_conversions(receipt) or _consuming_active_conversions(receipt)
 	if active:
 		frappe.throw(
-			_("Receipt {0} has submitted Receipt Conversion {1}. Cancel every linked Conversion first.").format(
+			_("Document {0} has submitted Conversion {1}. Cancel every linked Conversion first.").format(
 				receipt, active[0]
 			),
-			title=_("Receipt is locked by Conversion"),
+			title=_("Document is locked by Conversion"),
 		)
 
 
@@ -162,15 +173,18 @@ def _consuming_active_conversions(receipt: str) -> list[str]:
 	)
 
 
-def _source_gl_entry(pair: str, gl_side: str, pair_index) -> frappe._dict:
+def _source_gl_entry(pair: str, gl_side: str, pair_index, account: str | None = None) -> frappe._dict:
+	filters = {
+		"voucher_type": POSTING_DOCTYPE,
+		"voucher_detail_no": pair,
+		"is_cancelled": 0,
+		gl_side: [">", 0],
+	}
+	if account:
+		filters["account"] = account
 	entries = frappe.get_all(
 		"GL Entry",
-		filters={
-			"voucher_type": POSTING_DOCTYPE,
-			"voucher_detail_no": pair,
-			"is_cancelled": 0,
-			gl_side: [">", 0],
-		},
+		filters=filters,
 		fields=[
 			"voucher_no",
 			"company",
@@ -185,7 +199,7 @@ def _source_gl_entry(pair: str, gl_side: str, pair_index) -> frappe._dict:
 	)
 	if len(entries) != 1:
 		frappe.throw(
-			_("Receipt row {0} needs exactly one active {1} ledger line; found {2}.").format(
+			_("Source row {0} needs exactly one active {1} ledger line; found {2}.").format(
 				pair_index, _(gl_side), len(entries)
 			)
 		)
@@ -197,6 +211,6 @@ def _validate_posting(entry: frappe._dict, receipt: str) -> None:
 		POSTING_DOCTYPE, entry.voucher_no, ["source_document", "company", "docstatus"], as_dict=True
 	)
 	if not posting or cint(posting.docstatus) != 1 or posting.source_document != receipt:
-		frappe.throw(_("Source posting {0} is not an active posting of Receipt {1}.").format(entry.voucher_no, receipt))
+		frappe.throw(_("Source posting {0} is not an active posting of document {1}.").format(entry.voucher_no, receipt))
 	if posting.company != entry.company:
 		frappe.throw(_("Source posting {0} Company does not match its ledger.").format(entry.voucher_no))

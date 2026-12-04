@@ -1,4 +1,8 @@
-"""Receipt-linked Company-currency -> foreign-currency conversion (phase 1).
+"""Source-document Company-currency -> foreign-currency conversion.
+
+The source may be a submitted Receipt, Payment or Transfer. The same source row
+side can appear on several Legs, which splits its convertible amount across
+several target rows; the legs together may never exceed the remaining amount.
 
 Every positive leg posts its own balanced Pair through the shared posting engine:
 one source reversal line, linked to the source posting unit so the Party Ledger
@@ -104,7 +108,7 @@ class LegPosting:
 			return _("Balance Conversion of {0} {1} · {2} · Source {3} Row {4} · {5}").format(
 				_(source.party_type), source.party, source.account, source.posting, source.pair_index, _(source.side)
 			)
-		return _("Receipt Conversion of {0} · Row {1} · {2}").format(source.receipt, source.pair_index, _(source.side))
+		return _("Conversion of {0} · Row {1} · {2}").format(source.receipt, source.pair_index, _(source.side))
 
 
 class ReceiptConversionService:
@@ -114,18 +118,27 @@ class ReceiptConversionService:
 		self.postings: list[LegPosting] = []
 
 	def validate(self, *, for_submit: bool = False) -> None:
-		"""Recompute every leg from GL; ``for_submit`` locks the source Receipt first."""
+		"""Recompute every leg from GL; ``for_submit`` locks the source document first."""
 		receipt = load_source_receipt(self.doc.source_receipt)
 		if for_submit:
 			lock_source_receipt(receipt.name)
 		self._validate_header(receipt)
-		self._validate_unique_legs()
 		self._apply_common_rate()
 		party_entries = []
 		self.postings = []
+		requested: dict[tuple, Decimal] = {}
 		for leg in self.doc.legs:
 			source = load_source_leg(receipt.name, leg.source_pair, leg.source_side)
-			amount = self._apply_source(leg, source, lock=for_submit)
+			amount, remaining = self._apply_source(leg, source, lock=for_submit)
+			key = (source.posting, source.pair, source.side)
+			requested[key] = requested.get(key, Decimal("0")) + amount
+			if requested[key] > remaining:
+				_leg_error(
+					leg,
+					_("Conversion Amount {0} for this source row exceeds the remaining amount {1}.").format(
+						decimal_text(requested[key]), decimal_text(remaining)
+					),
+				)
 			posting = self._apply_target(leg, source, amount, party_entries)
 			if posting:
 				self.postings.append(posting)
@@ -139,7 +152,7 @@ class ReceiptConversionService:
 	def _validate_header(self, receipt) -> None:
 		doc = self.doc
 		if doc.company and doc.company != receipt.company:
-			frappe.throw(_("Company must match the source Receipt Company {0}.").format(receipt.company))
+			frappe.throw(_("Company must match the source document Company {0}.").format(receipt.company))
 		doc.company = receipt.company
 		self.company_currency = get_company_currency(doc.company)
 		if not doc.target_currency:
@@ -155,14 +168,6 @@ class ReceiptConversionService:
 		self.company_places = self.lookups.company_precision(self.company_currency)
 		self.target_places = self.lookups.amount_precision(doc.target_currency)
 
-	def _validate_unique_legs(self) -> None:
-		seen = set()
-		for leg in self.doc.legs:
-			key = (leg.source_pair, leg.source_side)
-			if key in seen:
-				_leg_error(leg, _("This Receipt row side already appears in another leg."))
-			seen.add(key)
-
 	def _apply_common_rate(self) -> None:
 		"""Copy the header business rate onto every leg; the posting rate stays per leg."""
 		doc = self.doc
@@ -175,12 +180,12 @@ class ReceiptConversionService:
 		for leg in doc.legs:
 			leg.target_rate = rate
 
-	def _apply_source(self, leg, source: SourceLeg, *, lock: bool) -> Decimal:
+	def _apply_source(self, leg, source: SourceLeg, *, lock: bool) -> tuple[Decimal, Decimal]:
 		doc = self.doc
 		if source.company != doc.company:
 			_leg_error(leg, _("Source ledger Company does not match the Conversion Company."))
 		if source.account_currency != self.company_currency:
-			_leg_error(leg, _("Only Company-currency ({0}) Receipt sides can be converted.").format(self.company_currency))
+			_leg_error(leg, _("Only Company-currency ({0}) source sides can be converted.").format(self.company_currency))
 		if getdate(doc.posting_date) < getdate(source.posting_date):
 			_leg_error(leg, _("Posting Date cannot be before the source posting date {0}.").format(source.posting_date))
 		consumption = source_consumption(source, lock=lock)
@@ -205,7 +210,7 @@ class ReceiptConversionService:
 				"remaining_amount": decimal_text(remaining),
 			}
 		)
-		return amount
+		return amount, remaining
 
 	def _apply_target(self, leg, source: SourceLeg, amount: Decimal, party_entries: list) -> LegPosting | None:
 		doc = self.doc

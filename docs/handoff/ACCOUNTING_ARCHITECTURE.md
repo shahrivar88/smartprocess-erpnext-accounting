@@ -30,7 +30,7 @@ DocType: `SmartProcess Receipt Conversion`.
 
 | Mode field | Meaning |
 |---|---|
-| `conversion_mode = Receipt` | Consume named source Receipt rows |
+| `conversion_mode = Receipt` | Consume named source Receipt, Payment or Transfer rows |
 | `conversion_mode = Balance` | Allocate from Party+Account open balance (FIFO among eligible postings) |
 
 Balance extras:

@@ -162,11 +162,15 @@ HUNDRED_M = Decimal("100000000")
 
 
 class ConversionFixtures(AccountingFixtureTestCase):
+	# A subclass may pin the proof Company; otherwise the site's default Company is used.
+	COMPANY = None
+	BASE = None
+
 	@classmethod
 	def setUpClass(cls):
 		super().setUpClass()
-		cls.company = frappe.defaults.get_global_default("company")
-		cls.base = frappe.get_cached_value("Company", cls.company, "default_currency")
+		cls.company = cls.COMPANY or frappe.defaults.get_global_default("company")
+		cls.base = cls.BASE or frappe.get_cached_value("Company", cls.company, "default_currency")
 		if frappe.local.site == "lab.localhost":
 			ensure_lab_conversion_masters(cls.company, cls.base)
 

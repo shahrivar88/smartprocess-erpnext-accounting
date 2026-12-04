@@ -180,7 +180,7 @@ test("a new Conversion drops Frappe's default Company currency and empty mandato
 	await spConversionForm.refresh(frm);
 	assert.equal(frm.doc.target_currency, "");
 	assert.deepEqual(frm.doc.legs, []);
-	assert.equal(frm.tableProperties["legs:cannot_add_rows"], true);
+	assert.equal(frm.tableProperties["legs:cannot_add_rows"], false);
 	assert.equal(frm.tableProperties["legs:cannot_delete_rows"], false);
 	assert.ok(!calls.xcall.some((call) => call.method.endsWith("get_conversion_legs")));
 	await selectCurrency(frm, "USD");
@@ -325,19 +325,6 @@ test("a submitted Conversion cannot add or delete rows", async () => {
 	assert.ok(!calls.xcall.some((call) => call.method.endsWith("get_conversion_legs")));
 });
 
-test("clone grids keep Add hidden with boolean cannot_add_rows and allow Draft delete", () => {
-	const wrapper = { hidden: [], find: () => ({ addClass: (name) => wrapper.hidden.push(name) }) };
-	const grid = { df: { cannot_add_rows: 1, cannot_delete_rows: 1 }, wrapper };
-	spConversionSides.lockGrid(grid, { doc: { docstatus: 0 } });
-	assert.equal(grid.cannot_add_rows, true);
-	assert.equal(grid.cannot_delete_rows, false);
-	assert.equal(grid.df.cannot_add_rows, true);
-	assert.equal(grid.df.cannot_delete_rows, false);
-	spConversionSides.lockGrid(grid, { doc: { docstatus: 1 } });
-	assert.equal(grid.cannot_delete_rows, true);
-	assert.equal(grid.cannot_add_rows, true);
-});
-
 test("only server legs are shown: a foreign side the server does not return never appears", async () => {
 	const frm = form();
 	responses.get_conversion_legs = { legs: [serverLeg("Receiver")], titles: {} };
@@ -477,14 +464,14 @@ test("account and party filters follow the target currency and the chosen Party"
 	assert.deepEqual(spConversionLegs.currencyFilters("IRR"), { enabled: 1, name: ["!=", "IRR"] });
 });
 
-test("grid labels: Persian side and party · account", async () => {
+test("grid labels: Persian side and plain Account; Party stays in row details", async () => {
 	const frm = form();
 	await selectCurrency(frm, "USD");
 	const formatters = spConversionForm.formatters();
 	const payer = frm.doc.legs[1];
 	assert.equal(formatters.source_side("Receiver"), "دریافت‌کننده");
 	assert.equal(formatters.source_side("Payer"), "پرداخت‌کننده");
-	assert.equal(formatters.source_account(payer.source_account, {}, {}, payer), "مشتری یک · Debtors - SP");
+	assert.equal(formatters.source_account(payer.source_account, {}, {}, payer), "Debtors - SP");
 	assert.equal(formatters.source_account("Bank - SP", {}, {}, frm.doc.legs[0]), "Bank - SP");
 	assert.equal(formatters.target_account("<x>", {}, {}, {}), "&lt;x>");
 	const options = spConversionForm.gridProperties().find(([fieldname, property]) => fieldname === "source_side" && property === "options")[2];
@@ -499,8 +486,6 @@ test("leg grid columns are the agreed compact set, in order", () => {
 	assert.deepEqual(columns, [
 		"source_side",
 		"source_account",
-		"original_amount",
-		"already_converted",
 		"remaining_amount",
 		"conversion_amount",
 		"target_rate",
@@ -523,7 +508,7 @@ test("leg grid columns are the agreed compact set, in order", () => {
 test("header labels are Persian, the Receipt is selectable and Company follows it", () => {
 	assert.deepEqual(
 		["source_receipt", "posting_date", "target_currency", "remarks"].map((fieldname) => field(conversionMeta, fieldname).label),
-		["رسید مبدا", "تاریخ تبدیل", "ارز مقصد", "توضیحات"],
+		["سند مبدأ", "تاریخ تبدیل", "ارز مقصد", "توضیحات"],
 	);
 	assert.ok(!field(conversionMeta, "source_receipt").read_only);
 	assert.equal(field(conversionMeta, "company").read_only_depends_on, "eval:doc.conversion_mode!=='Balance'");
@@ -643,20 +628,20 @@ test("Balance mode fields are Persian, separate from the Receipt grid and hide R
 	);
 	assert.equal(field(conversionMeta, "conversion_mode").default, "Receipt");
 	assert.equal(field(conversionMeta, "source_receipt").depends_on, "eval:doc.conversion_mode!=='Balance'");
-	assert.equal(field(conversionMeta, "legs").depends_on, "eval:doc.conversion_mode==='Balance' && doc.docstatus>0");
+	assert.ok(!field(conversionMeta, "legs").depends_on, "the standard grid is available in both modes");
 	assert.equal(field(conversionMeta, "posting_date").read_only_depends_on, "eval:doc.conversion_mode==='Balance'");
 	for (const name of ["as_of_balance", "balance_side", "max_convertible", "target_amount"]) {
 		assert.equal(field(conversionMeta, name).read_only, 1, name);
 	}
 	for (const name of ["as_of_balance", "balance_side", "max_convertible", "conversion_amount", "fill_max_convertible", "target_rate", "target_amount"]) {
-		assert.equal(field(conversionMeta, name).hidden, 1, name);
+		assert.ok(!field(conversionMeta, name).hidden, name);
 	}
 	for (const name of ["target_party_type", "target_party", "target_account"]) {
 		assert.ok(!field(conversionMeta, name).hidden, name);
 		assert.equal(field(conversionMeta, name).depends_on, "eval:doc.conversion_mode==='Balance'", name);
 	}
-	assert.equal(field(conversionMeta, "balance_target_section").hidden, 1);
-	assert.equal(field(conversionMeta, "column_break_balance_target").hidden, 1);
+	assert.ok(!field(conversionMeta, "balance_target_section").hidden);
+	assert.ok(!field(conversionMeta, "column_break_balance_target").hidden);
 	assert.equal(field(conversionMeta, "target_party_type").label, "نوع طرف مقصد");
 	assert.equal(field(conversionMeta, "target_party").label, "طرف مقصد");
 	assert.equal(field(conversionMeta, "target_account").label, "حساب مقصد");
@@ -686,14 +671,14 @@ test("Balance mode fields are Persian, separate from the Receipt grid and hide R
 	assert.deepEqual(conversionMeta.field_order.slice(2, 7), ["source_receipt", "company", "column_break_header", "posting_date", "target_currency"]);
 });
 
-test("Balance layout hides the empty native destination section and keeps the six table fields visible", () => {
+test("Balance layout hides only the retired custom tables and keeps the standard destination fields", () => {
 	const frm = balanceForm();
 	spBalanceForm.applyLayout(frm);
-	assert.equal(frm.tableProperties["balance_target_section:hidden"], 1);
-	assert.equal(frm.tableProperties["column_break_balance_target:hidden"], 1);
+	for (const fieldname of spBalanceForm.TABLE_FIELDS) {
+		assert.equal(frm.tableProperties[`${fieldname}:hidden`], 1, fieldname);
+	}
 	for (const fieldname of spBalanceForm.DESTINATION_FIELDS) {
-		assert.equal(frm.tableProperties[`${fieldname}:hidden`], 0, fieldname);
-		assert.equal(frm.tableProperties[`${fieldname}:depends_on`], "eval:doc.conversion_mode==='Balance'", fieldname);
+		assert.notEqual(frm.tableProperties[`${fieldname}:hidden`], 1, fieldname);
 	}
 });
 
@@ -702,9 +687,9 @@ test("the list shows mode, source Receipt, date, currency, source Party and amou
 	assert.deepEqual(columns, ["conversion_mode", "source_receipt", "posting_date", "target_currency", "source_party", "conversion_amount"]);
 	const csv = read(path.join(__dirname, "..", "..", "translations", "fa.csv"));
 	assert.match(csv, /^SmartProcess Receipt Conversion,تبدیل ارز,$/m);
-	assert.match(csv, /^Receipt,از رسید,SmartProcess Receipt Conversion$/m);
+	assert.match(csv, /^Receipt,از سند,SmartProcess Receipt Conversion$/m);
 	assert.match(csv, /^Balance,از مانده حساب,SmartProcess Receipt Conversion$/m);
-	assert.doesNotMatch(csv, /^Receipt,از رسید,$/m);
+	assert.doesNotMatch(csv, /^Receipt,از سند,$/m);
 
 	const contexts = [];
 	globalThis.__ = (text, args, context) => (contexts.push(context), { Balance: "از مانده حساب" }[text] || text);
@@ -825,31 +810,6 @@ test("کل مانده copies the displayed source balance and does not bypass th
 	assert.equal(submitted.doc.conversion_amount, 1);
 });
 
-test("Balance source table is a compact RTL row with کل مانده", () => {
-	const html = spBalanceForm.sourceTableHtml(
-		{ source_party_type: "Customer", source_party: "CUST-1", source_account: "Debtors - SP", as_of_balance: 150000000, balance_side: "Credit", max_convertible: 100000000 },
-		{ editable: true, format: (fieldname, doc) => String(doc[fieldname]) },
-	);
-	for (const text of ["مانده حساب", "ماهیت مانده", "CUST-1", "Debtors - SP", "کل مانده", "sp-conversion-scroll", "overflow-x:auto"]) {
-		assert.ok(html.includes(text), text);
-	}
-	assert.ok(html.includes("data-sp-balance-fill"));
-	const conversion = spBalanceForm.conversionMarkup();
-	assert.ok(conversion.includes("sp-balance-conversion"));
-	assert.ok(conversion.includes("<table"));
-	assert.ok(conversion.includes("sp-balance-target"));
-	for (const label of ["مبلغ تبدیل", "نرخ", "مبلغ ارز مقصد", "نوع طرف مقصد", "طرف مقصد", "حساب مقصد"]) {
-		assert.ok(conversion.includes(label), label);
-	}
-	for (const fieldname of ["conversion_amount", "target_rate", "target_amount", "target_party_type", "target_party", "target_account"]) {
-		assert.ok(conversion.includes(`data-sp-balance-field="${fieldname}"`), fieldname);
-	}
-	assert.ok(!conversion.includes("مبلغ قابل‌تبدیل"));
-	assert.ok(!conversion.includes("overflow-x:auto"), "the conversion table must not create a clipping scroll box");
-	assert.ok(!conversion.includes("display:flex"), "the six columns live in a table, not a flex host");
-	assert.ok(!spBalanceForm.sourceTableHtml({ source_party: "", source_account: "" }, { editable: true, format: () => "" }).includes("<table"));
-});
-
 test("the Balance Target Amount is a server preview and the rate is never written", async () => {
 	const frm = balanceForm({ conversion_amount: 100000000, target_rate: 90000 });
 	await spBalanceForm.preview(frm);
@@ -863,35 +823,6 @@ test("the Balance Target Amount is a server preview and the rate is never writte
 	assert.equal(frm.doc.target_amount, 1111.11, "an invalid rate does not overwrite the last valid amount");
 });
 
-test("the preview writes the formatted Target Amount into the visible control", async () => {
-	const frm = balanceForm({ conversion_amount: 100000000, target_rate: 90000 });
-	const element = { value: "" };
-	const control = {
-		df: { fieldtype: "Currency", fieldname: "target_amount" },
-		value: null,
-		format_for_input: (value) => (value === null || value === undefined ? "" : String(value)),
-		set_formatted_input(value) {
-			this.$input.val(this.format_for_input(value));
-		},
-		$input: {
-			val(value) {
-				if (value === undefined) {
-					return element.value;
-				}
-				element.value = value;
-				return this;
-			},
-		},
-	};
-	frm.__sp_balance_ui = { natives: {}, controls: { target_amount: control } };
-	await spBalanceForm.preview(frm);
-	assert.deepEqual([frm.doc.target_amount, element.value], [1111.11, "1111.11"]);
-	frm.doc.target_amount = null;
-	frm.__sp_balance_ui.controls.target_amount.value = 55;
-	spBalanceForm.refreshConversionValue(frm, "target_amount");
-	assert.equal(element.value, "", "a cleared Target Amount clears the visible input too");
-});
-
 test("Receipt-mode legs never load for a Balance Conversion", async () => {
 	const frm = balanceForm();
 	responses.get_company_currency = "IRR";
@@ -901,7 +832,7 @@ test("Receipt-mode legs never load for a Balance Conversion", async () => {
 	assert.ok(!calls.xcall.some((call) => call.method.endsWith("get_conversion_legs")));
 	assert.equal(frm.tableProperties["legs:read_only"], 1);
 	assert.equal(frm.tableProperties["legs:label"], spBalanceForm.MESSAGES.legsLabel);
-	assert.deepEqual(frm.tableProperties["conversion_mode:options"].map((option) => option.label), ["از رسید", "از مانده حساب"]);
+	assert.deepEqual(frm.tableProperties["conversion_mode:options"].map((option) => option.label), ["از سند", "از مانده حساب"]);
 });
 
 test("Receipt mode has separate Receiver and Payer sections before the stored legs table", () => {
@@ -921,50 +852,6 @@ test("Receipt mode has separate Receiver and Payer sections before the stored le
 	assert.equal(field(conversionMeta, "payer_conversion_html").fieldtype, "HTML");
 });
 
-test("each side shows only its own rows and Balance mode shows none", async () => {
-	const frm = form();
-	await selectCurrency(frm, "USD");
-	assert.deepEqual(spConversionSides.rows(frm, "Receiver").map((row) => row.source_side), ["Receiver"]);
-	assert.deepEqual(spConversionSides.rows(frm, "Payer").map((row) => row.source_side), ["Payer"]);
-	frm.doc.legs = frm.doc.legs.filter((leg) => leg.source_side === "Receiver");
-	assert.deepEqual(spConversionSides.sourceRows(frm, "Payer").map((row) => row.source_side), ["Payer"]);
-	frm.doc.conversion_mode = "Balance";
-	assert.deepEqual(spConversionSides.rows(frm, "Receiver"), []);
-});
-
-test("the side grids edit only target columns; source columns stay out of the grid", () => {
-	const fields = spConversionSides.editableFields();
-	assert.deepEqual(
-		fields.map((df) => df.fieldname),
-		["conversion_amount", "target_rate", "target_amount", "target_party_type", "target_party", "target_account"],
-	);
-	for (const fieldname of [...spConversionLegs.SOURCE_FIELDS]) {
-		assert.ok(!fields.some((df) => df.fieldname === fieldname), fieldname);
-	}
-	assert.ok(fields.reduce((total, df) => total + df.columns, 0) <= 10);
-	assert.equal(field(legMeta, "target_amount").read_only, 1);
-});
-
-test("source info is a read-only block with party, account and amounts; fill only in draft", () => {
-	const rows = [{ name: "leg-2", idx: 2, ...serverLeg("Payer", { already_converted: "40000000", remaining_amount: "60000000" }) }];
-	const options = {
-		editable: true,
-		format: (fieldname, row) => `#${row[fieldname]}`,
-		titleOf: (partyType, party) => (party === "CUST-1" ? "مشتری یک" : ""),
-	};
-	const html = spConversionSides.sourceHtml(rows, "Payer", options);
-	for (const text of ["پرداخت‌کننده", "مشتری یک", "Debtors - SP", "#100000000", "#40000000", "#60000000", "حساب مبدا", "مانده قابل تبدیل"]) {
-		assert.ok(html.includes(text), text);
-	}
-	assert.ok(html.includes('data-sp-fill="pair-1|Payer"'));
-	assert.ok(html.includes("overflow-x:auto"));
-	assert.ok(!html.includes("<input"));
-	assert.ok(!spConversionSides.sourceHtml(rows, "Payer", { ...options, editable: false }).includes("data-sp-fill"));
-	assert.ok(spConversionSides.sourceHtml([], "Receiver", options).includes("رسید مبدا"));
-	const unsafe = [{ ...rows[0], source_account: "<b>x</b>" }];
-	assert.ok(!spConversionSides.sourceHtml(unsafe, "Payer", options).includes("<b>x</b>"));
-});
-
 test("standard Link queries: submitted Receipts, target-currency Accounts, Party independent of the source", () => {
 	const queries = {};
 	const frm = form({ target_currency: "USD" });
@@ -972,7 +859,7 @@ test("standard Link queries: submitted Receipts, target-currency Accounts, Party
 	spConversionForm.setup(frm);
 	assert.equal(field(conversionMeta, "source_receipt").fieldtype, "Link");
 	assert.equal(field(conversionMeta, "source_receipt").options, "SmartProcess Accounting Document");
-	assert.deepEqual(queries.source_receipt().filters, { operation_type: "Receipt", docstatus: 1 });
+	assert.deepEqual(queries.source_receipt().filters, { operation_type: ["in", ["Receipt", "Payment", "Transfer"]], docstatus: 1 });
 	assert.match(read(path.join(CONVERSION_DIR, "smartprocess_receipt_conversion.js")), /source_receipt\(frm\)\s*\{\s*return spConversionForm\.receiptChanged\(frm\);/);
 	const row = { doctype: LEG, name: "leg-q", ...serverLeg("Payer"), target_party_type: "Supplier", target_party: "SUP-7" };
 	docs.set(row.name, row);
@@ -995,29 +882,6 @@ test("a mixed Receipt shows one passive note that foreign-currency sides are lef
 	await spConversionForm.receiptChanged(frm);
 	await settle();
 	assert.equal(frm.tableProperties["source_receipt:description"], "");
-});
-
-test("each side numbers its rows from 1 without touching the stored idx", () => {
-	const rows = [{ name: "leg-2", idx: 2, ...serverLeg("Payer") }];
-	const html = spConversionSides.sourceHtml(rows, "Payer", { editable: false, format: () => "", titleOf: () => "" });
-	assert.match(html, /<tbody><tr><td>1<\/td>/);
-	const shown = {};
-	const gridRow = (doc) => {
-		const row = {
-			doc,
-			wrapper: { find: () => ({ text: (value) => (shown[doc.name] = value) }) },
-			set_row_index() {
-				shown[doc.name] = doc.idx;
-			},
-		};
-		return row;
-	};
-	const grid = { grid_rows: [gridRow({ name: "leg-2", idx: 2 }), gridRow({ name: "leg-4", idx: 4 })] };
-	spConversionSides.numberRows(grid);
-	assert.deepEqual(shown, { "leg-2": 1, "leg-4": 2 });
-	grid.grid_rows[1].set_row_index();
-	assert.equal(shown["leg-4"], 2);
-	assert.deepEqual(grid.grid_rows.map((row) => row.doc.idx), [2, 4]);
 });
 
 test("the Workspace and sidebar open the Receipt Conversion as «تبدیل ارز»", () => {
@@ -1326,6 +1190,50 @@ test("a reopened Receipt-mode Conversion asks the server for the foreign-side no
 	calls.xcall = [];
 	await spConversionForm.refresh(balanceForm());
 	assert.ok(!calls.xcall.some((entry) => entry.method.endsWith("get_conversion_legs")));
+});
+
+test("the standard legs grid is visible in both modes and keeps source fields read-only", () => {
+	assert.ok(!field(conversionMeta, "legs").depends_on);
+	for (const fieldname of ["receiver_conversion_section", "receiver_conversion_html", "payer_conversion_section", "payer_conversion_html"]) {
+		assert.equal(field(conversionMeta, fieldname).hidden, 1, fieldname);
+	}
+	for (const fieldname of ["source_side", "source_account", "original_amount", "already_converted", "remaining_amount", "target_amount"]) {
+		assert.equal(field(legMeta, fieldname).read_only, 1, fieldname);
+	}
+	for (const fieldname of ["conversion_amount", "target_rate", "target_account", "target_party_type", "target_party"]) {
+		assert.ok(!field(legMeta, fieldname).read_only, fieldname);
+	}
+});
+
+test("Add Row copies the last source identity and starts with a zero target share", () => {
+	const frm = form({ target_currency: "USD" });
+	frm.doc.legs = [{ doctype: LEG, name: "leg-1", ...serverLeg("Payer") }];
+	const row = { doctype: LEG, name: "leg-2", parent: frm.doc.name };
+	docs.set(row.name, row);
+	frm.doc.legs.push(row);
+	spConversionForm.legsAdded(frm, LEG, row.name);
+	assert.equal(row.source_side, "Payer");
+	assert.equal(row.source_pair, "pair-1");
+	assert.equal(row.source_posting, "SP-POST-1");
+	assert.equal(Number(row.conversion_amount), 0);
+	assert.equal(row.target_account, "");
+	assert.equal(row.target_party, "");
+	assert.equal(row.target_currency, "USD");
+});
+
+test("Add Row never splits a submitted Conversion or a Balance Conversion", () => {
+	const submitted = form({ docstatus: 1 });
+	const row = { doctype: LEG, name: "leg-2", parent: submitted.doc.name };
+	docs.set(row.name, row);
+	submitted.doc.legs = [{ doctype: LEG, name: "leg-1", ...serverLeg("Payer") }, row];
+	spConversionForm.legsAdded(submitted, LEG, row.name);
+	assert.equal(row.source_side, undefined);
+	const balance = form({ conversion_mode: "Balance" });
+	const balanceRow = { doctype: LEG, name: "leg-3", parent: balance.doc.name };
+	docs.set(balanceRow.name, balanceRow);
+	balance.doc.legs = [{ doctype: LEG, name: "leg-1", ...serverLeg("Payer") }, balanceRow];
+	spConversionForm.legsAdded(balance, LEG, balanceRow.name);
+	assert.equal(balanceRow.source_side, undefined);
 });
 
 (async () => {

@@ -337,7 +337,7 @@ class TestReceiptConversion(ConversionFixtures):
 					doc.insert()
 		doc = self.draft(receipt, receiver=HUNDRED_M)
 		doc.append("legs", self.legs(doc)[0].as_dict(no_default_fields=True))
-		with self.assertRaisesRegex(frappe.ValidationError, "already appears"):
+		with self.assertRaisesRegex(frappe.ValidationError, "for this source row exceeds the remaining"):
 			doc.insert()
 		with self.assertRaisesRegex(frappe.ValidationError, "At least one leg"):
 			self.convert(receipt, receiver=0, payer=0)
@@ -576,8 +576,9 @@ class TestReceiptConversion(ConversionFixtures):
 		doc.save()
 		self.assertEqual([leg.source_side for leg in self.legs(doc)], ["Receiver", "Payer"])
 		self.assertEqual(self.remaining(receipt), {"Receiver": HUNDRED_M, "Payer": HUNDRED_M})
-		doc.append("legs", {"source_pair": payer["source_pair"], "source_side": "Payer"})
-		with self.assertRaisesRegex(frappe.ValidationError, "already appears"):
+		duplicate = doc.append("legs", {"source_pair": payer["source_pair"], "source_side": "Payer"})
+		duplicate.conversion_amount = "60000000"
+		with self.assertRaisesRegex(frappe.ValidationError, "for this source row exceeds the remaining"):
 			doc.save()
 		doc.reload()
 		doc.submit()

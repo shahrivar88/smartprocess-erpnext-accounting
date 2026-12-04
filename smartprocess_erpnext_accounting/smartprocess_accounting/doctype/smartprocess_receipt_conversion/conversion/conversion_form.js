@@ -1,4 +1,4 @@
-// Receipt Conversion form: server-built legs, target queries and the server Target Amount preview.
+// Conversion form: server-built legs, target queries and the server Target Amount preview.
 const spConversionNumberWrappers = new WeakSet();
 
 const spConversionForm = {
@@ -17,11 +17,11 @@ const spConversionForm = {
 	MESSAGES: {
 		currencyChange:
 			"با تغییر ارز مقصد، حساب و طرف مقصد، نرخ و مبلغ ارز مقصد همه ردیف‌ها پاک می‌شود و پیشنهادهای ارز جدید بارگذاری می‌شود. «مبلغ این تبدیل» حفظ می‌شود. ادامه می‌دهید؟",
-		noLegs: "این رسید سمتی به ارز پایه شرکت برای تبدیل ندارد.",
+		noLegs: "این سند سمتی به ارز پایه شرکت برای تبدیل ندارد.",
 		foreignSides:
-			"این رسید سمت ارزی هم دارد. فقط ردیف‌های با ارز پایه شرکت برای تبدیل در این مرحله نمایش داده می‌شوند.",
+			"این سند سمت ارزی هم دارد. فقط ردیف‌های با ارز پایه شرکت برای تبدیل در این مرحله نمایش داده می‌شوند.",
 		allZero: "حداقل یک ردیف باید «مبلغ این تبدیل» بزرگ‌تر از صفر داشته باشد.",
-		restore: "بازگرداندن ردیف‌های رسید",
+		restore: "بازگرداندن ردیف‌های سند",
 		restoreNone: "ردیفی برای بازگرداندن نیست.",
 		noRemaining: "مانده قابل تبدیل این ردیف صفر است.",
 	},
@@ -52,7 +52,7 @@ const spConversionForm = {
 
 	setup(frm) {
 		const legs = spConversionLegs;
-		frm.set_query("source_receipt", () => ({ filters: legs.RECEIPT_FILTERS }));
+		frm.set_query("source_receipt", () => ({ filters: legs.SOURCE_FILTERS }));
 		frm.set_query("target_currency", () => ({ filters: legs.currencyFilters(this.state(frm).companyCurrency) }));
 		frm.set_query("target_party_type", legs.TABLE, () => ({ filters: { name: ["in", legs.documentPartyTypes()] } }));
 		frm.set_query("target_account", legs.TABLE, (doc, cdt, cdn) => {
@@ -71,10 +71,11 @@ const spConversionForm = {
 
 	async refresh(frm) {
 		const state = this.state(frm);
-		// New rows still come from the Receipt. Draft may omit a loaded side; boolean
-		// `true` keeps Frappe Grid from toggling the Add button back on.
-		frm.set_df_property(spConversionLegs.TABLE, "cannot_add_rows", true);
-		frm.set_df_property(spConversionLegs.TABLE, "cannot_delete_rows", frm.doc.docstatus > 0);
+		// Receipt mode uses the standard grid: Add Row splits the selected source
+		// row into another target row, and Delete is available while the document is Draft.
+		const locked = frm.doc.docstatus > 0 || !spConversionSides.isReceiptMode(frm.doc);
+		frm.set_df_property(spConversionLegs.TABLE, "cannot_add_rows", locked);
+		frm.set_df_property(spConversionLegs.TABLE, "cannot_delete_rows", locked);
 		if (this.applyFormatters(frm)) {
 			frm.refresh_field(spConversionLegs.TABLE);
 		}
@@ -97,6 +98,39 @@ const spConversionForm = {
 			await this.loadLegs(frm);
 		}
 		this.removeRestoreButton(frm);
+	},
+
+	// Frappe's standard Add Row creates the child and fires `legs_add`. In Receipt
+	// mode the new row copies the checked row (else the last loaded row) so the two
+	// rows share one capacity; the server rejects the sum when it exceeds the rest.
+	legsAdded(frm, cdt, cdn) {
+		if (frm.doc.docstatus !== 0 || !spConversionSides.isReceiptMode(frm.doc)) {
+			return;
+		}
+		const row = frappe.get_doc(cdt, cdn);
+		if (!row || row.source_pair) {
+			return;
+		}
+		const sources = this.rows(frm).filter((entry) => entry.name !== cdn && entry.source_pair);
+		const checked = frm.fields_dict[spConversionLegs.TABLE]?.grid?.get_selected_children?.() || [];
+		const source = checked.find((entry) => entry.name !== cdn && entry.source_pair) || sources[sources.length - 1];
+		if (!source) {
+			frm.doc[spConversionLegs.TABLE] = this.rows(frm).filter((entry) => entry.name !== cdn);
+			frm.refresh_field(spConversionLegs.TABLE);
+			frappe.msgprint(this.MESSAGES.noLegs);
+			return;
+		}
+		for (const fieldname of spConversionLegs.SOURCE_FIELDS) {
+			row[fieldname] = source[fieldname];
+		}
+		row.target_currency = frm.doc.target_currency || "";
+		row.conversion_amount = 0;
+		row.target_rate = null;
+		row.target_amount = null;
+		row.target_party_type = "";
+		row.target_party = "";
+		row.target_account = "";
+		frm.refresh_field(spConversionLegs.TABLE);
 	},
 
 	numberOptions(frm) {
@@ -124,7 +158,7 @@ const spConversionForm = {
 		return doc.docstatus === 0 && spConversionSides.isReceiptMode(doc) && Boolean(doc.source_receipt && doc.target_currency);
 	},
 
-	// A directly chosen Receipt starts from its own server rows; nothing carries over.
+	// A directly chosen source document starts from its own server rows; nothing carries over.
 	async receiptChanged(frm) {
 		if (frm.doc.docstatus !== 0 || !spConversionSides.isReceiptMode(frm.doc)) {
 			return;
@@ -141,7 +175,7 @@ const spConversionForm = {
 		}
 	},
 
-	// One passive line under Source Receipt: the server error, or why sides are missing.
+	// One passive line under Source Document: the server error, or why sides are missing.
 	showReceiptNote(frm, message) {
 		frm.set_df_property("source_receipt", "description", message ? frappe.utils.escape_html(message) : "");
 	},
@@ -222,11 +256,7 @@ const spConversionForm = {
 		await this.adoptCompany(frm, state, response?.company);
 		this.rememberSources(frm, response);
 		const existing = this.rows(frm);
-		let rows = spConversionLegs.mergeLegs(existing, response?.legs, frm.doc.target_currency);
-		if (state.loaded) {
-			const keep = spConversionLegs.keys(existing);
-			rows = rows.filter((leg) => keep.has(spConversionLegs.key(leg)));
-		}
+		const rows = spConversionLegs.mergeLegs(existing, response?.legs, frm.doc.target_currency);
 		if (!response?.error) {
 			state.loaded = true;
 		}
@@ -250,8 +280,8 @@ const spConversionForm = {
 		}
 	},
 
-	// Fresh server remaining for one Receipt side. Draft only; never trusts the grid.
-	async fillSource(frm, sourceKey) {
+	// Fresh server remaining for one source side. Draft only; never trusts the grid.
+	async fillSource(frm, sourceKey, cdn) {
 		if (frm.doc.docstatus !== 0 || !this.canLoad(frm) || !sourceKey) {
 			return;
 		}
@@ -267,7 +297,7 @@ const spConversionForm = {
 		this.rememberSources(frm, response);
 		const server = (response?.legs || []).find((leg) => spConversionLegs.key(leg) === sourceKey);
 		const remaining = Number(server?.remaining_amount) || 0;
-		let row = this.rows(frm).find((leg) => spConversionLegs.key(leg) === sourceKey);
+		let row = this.rows(frm).find((leg) => (cdn && leg.name === cdn) || spConversionLegs.key(leg) === sourceKey);
 		if (!server || remaining <= 0) {
 			if (!row) {
 				frappe.show_alert({ message: this.MESSAGES.noRemaining, indicator: "blue" });
@@ -320,7 +350,7 @@ const spConversionForm = {
 		}
 	},
 
-	// The Conversion always belongs to the Company of its source Receipt.
+	// The Conversion always belongs to the Company of its source document.
 	async adoptCompany(frm, state, company) {
 		if (!company || company === frm.doc.company) {
 			return;
@@ -333,7 +363,7 @@ const spConversionForm = {
 
 	fillRemaining(frm, cdt, cdn) {
 		const row = typeof frappe.get_doc === "function" ? frappe.get_doc(cdt, cdn) : null;
-		return this.fillSource(frm, row ? spConversionLegs.key(row) : cdn);
+		return this.fillSource(frm, row ? spConversionLegs.key(row) : cdn, cdn);
 	},
 
 	targetTouched(frm, cdt, cdn) {
@@ -471,13 +501,9 @@ const spConversionForm = {
 		const titleOf = (partyType, party) => this.titleOf(partyType, party);
 		this._formatters = {
 			source_side: (value) => escape(legs.sideLabel(value)),
-			source_account: (value, df, options, doc) =>
-				escape(legs.partyAccountLabel(value, doc?.source_party_type, doc?.source_party, titleOf)),
-			// Receipt mode shows the target Party in its own column.
-			target_account: (value, df, options, doc) =>
-				escape(
-					this.isReceiptRow(doc) ? value || "" : legs.partyAccountLabel(value, doc?.target_party_type, doc?.target_party, titleOf),
-				),
+			// The grid keeps the Account only; the Party is in the row details.
+			source_account: (value) => escape(value || ""),
+			target_account: (value) => escape(value || ""),
 		};
 		return this._formatters;
 	},
