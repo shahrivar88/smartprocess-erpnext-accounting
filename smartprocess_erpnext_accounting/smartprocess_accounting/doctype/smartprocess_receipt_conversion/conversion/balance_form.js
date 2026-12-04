@@ -117,6 +117,10 @@ const spBalanceForm = {
 		this.applyLayout(frm);
 		spConversionSides.teardown(frm);
 		if (!this.isBalance(frm)) {
+			const locked = frm.doc.docstatus > 0;
+			frm.set_df_property(spConversionLegs.TABLE, "read_only", locked ? 1 : 0);
+			frm.set_df_property(spConversionLegs.TABLE, "cannot_add_rows", locked);
+			frm.set_df_property(spConversionLegs.TABLE, "cannot_delete_rows", locked);
 			spConversionSides.refresh(frm);
 			return;
 		}

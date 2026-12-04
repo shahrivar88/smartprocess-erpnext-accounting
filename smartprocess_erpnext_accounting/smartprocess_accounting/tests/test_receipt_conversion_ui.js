@@ -1236,6 +1236,40 @@ test("Add Row never splits a submitted Conversion or a Balance Conversion", () =
 	assert.equal(balanceRow.source_side, undefined);
 });
 
+test("leaving Balance mode restores an editable Receipt grid", () => {
+	const frm = form({ conversion_mode: "Balance" });
+	spBalanceForm.refresh(frm);
+	assert.equal(frm.tableProperties["legs:read_only"], 1);
+	frm.doc.conversion_mode = "Receipt";
+	spBalanceForm.modeChanged(frm);
+	assert.equal(frm.tableProperties["legs:read_only"], 0);
+	assert.equal(frm.tableProperties["legs:cannot_add_rows"], false);
+	assert.equal(frm.tableProperties["legs:cannot_delete_rows"], false);
+});
+
+test("a split row added under a common rate starts with that rate", () => {
+	const frm = form({ target_currency: "USD", use_common_rate: 1, common_target_rate: 90000 });
+	frm.doc.legs = [{ doctype: LEG, name: "leg-1", ...serverLeg("Payer") }];
+	const row = { doctype: LEG, name: "leg-2", parent: frm.doc.name };
+	docs.set(row.name, row);
+	frm.doc.legs.push(row);
+	spConversionForm.legsAdded(frm, LEG, row.name);
+	assert.equal(Number(row.target_rate), 90000);
+});
+
+test("کل مانده on a split row subtracts the other rows of the same source", async () => {
+	const frm = form({ target_currency: "USD" });
+	const first = { doctype: LEG, name: "leg-1", ...serverLeg("Payer"), conversion_amount: 40000000 };
+	const second = { doctype: LEG, name: "leg-2", ...serverLeg("Payer") };
+	docs.set(first.name, first);
+	docs.set(second.name, second);
+	frm.doc.legs = [first, second];
+	responses.get_conversion_legs = { legs: [serverLeg("Payer", { remaining_amount: "100000000" })], titles: {} };
+	await spConversionForm.fillSource(frm, spConversionLegs.key(second), second.name);
+	await settle();
+	assert.equal(Number(second.conversion_amount), 60000000);
+});
+
 (async () => {
 	for (const [name, run] of tests) {
 		reset();

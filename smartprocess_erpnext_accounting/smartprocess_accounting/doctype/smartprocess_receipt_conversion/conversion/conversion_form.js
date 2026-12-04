@@ -74,6 +74,7 @@ const spConversionForm = {
 		// Receipt mode uses the standard grid: Add Row splits the selected source
 		// row into another target row, and Delete is available while the document is Draft.
 		const locked = frm.doc.docstatus > 0 || !spConversionSides.isReceiptMode(frm.doc);
+		frm.set_df_property(spConversionLegs.TABLE, "read_only", frm.doc.docstatus > 0 ? 1 : 0);
 		frm.set_df_property(spConversionLegs.TABLE, "cannot_add_rows", locked);
 		frm.set_df_property(spConversionLegs.TABLE, "cannot_delete_rows", locked);
 		if (this.applyFormatters(frm)) {
@@ -130,7 +131,11 @@ const spConversionForm = {
 		row.target_party_type = "";
 		row.target_party = "";
 		row.target_account = "";
+		if (spCommonRate.isOn(frm.doc) && spCommonRate.hasRate(frm.doc)) {
+			row.target_rate = frm.doc[spCommonRate.FIELD];
+		}
 		frm.refresh_field(spConversionLegs.TABLE);
+		this.schedulePreview(frm);
 	},
 
 	numberOptions(frm) {
@@ -297,7 +302,11 @@ const spConversionForm = {
 		this.rememberSources(frm, response);
 		const server = (response?.legs || []).find((leg) => spConversionLegs.key(leg) === sourceKey);
 		const remaining = Number(server?.remaining_amount) || 0;
-		let row = this.rows(frm).find((leg) => (cdn && leg.name === cdn) || spConversionLegs.key(leg) === sourceKey);
+		let row = (cdn && this.rows(frm).find((leg) => leg.name === cdn)) || this.rows(frm).find((leg) => spConversionLegs.key(leg) === sourceKey);
+		const used = this.rows(frm)
+			.filter((leg) => leg.name !== row?.name && spConversionLegs.key(leg) === sourceKey)
+			.reduce((total, leg) => total + (Number(leg.conversion_amount) || 0), 0);
+		const available = Math.max(remaining - used, 0);
 		if (!server || remaining <= 0) {
 			if (!row) {
 				frappe.show_alert({ message: this.MESSAGES.noRemaining, indicator: "blue" });
@@ -314,7 +323,7 @@ const spConversionForm = {
 			this.applySourceFields(row, server);
 		}
 		this.state(frm).loaded = true;
-		await frappe.model.set_value(row.doctype, row.name, "conversion_amount", remaining);
+		await frappe.model.set_value(row.doctype, row.name, "conversion_amount", available);
 		this.applyFormatters(frm);
 		this.refreshLegs(frm);
 		await spCommonRate.apply(frm);
