@@ -79,6 +79,7 @@ function serverLeg(side, values = {}) {
 
 function form(values = {}) {
 	let counter = 0;
+	const initialLegs = values.legs || [];
 	const doc = {
 		doctype: "SmartProcess Receipt Conversion",
 		name: "new-conversion",
@@ -86,10 +87,41 @@ function form(values = {}) {
 		source_receipt: "SP-REC-1",
 		company: "SP",
 		target_currency: "",
-		legs: [],
+		payer_rows: [],
+		receiver_rows: [],
+		conversion_rows_mode: 1,
 		balance_targets: [],
 		...values,
 	};
+	delete doc.legs;
+	let legacyLegs = [];
+	const distribute = (rows) => {
+		doc.payer_rows = [];
+		doc.receiver_rows = [];
+		for (const row of rows || []) {
+			const table = row.source_side === "Payer" ? doc.payer_rows : doc.receiver_rows;
+			table.push(row);
+		}
+	};
+	Object.defineProperty(doc, "legs", {
+		configurable: true,
+		get() {
+			if (!doc.conversion_rows_mode) {
+				return legacyLegs;
+			}
+			return [...doc.receiver_rows, ...doc.payer_rows];
+		},
+		set(rows) {
+			if (doc.conversion_rows_mode) {
+				distribute(rows);
+			} else {
+				legacyLegs = rows || [];
+			}
+		},
+	});
+	if (initialLegs.length) {
+		doc.legs = initialLegs;
+	}
 	const frm = {
 		doc,
 		docname: doc.name,
@@ -181,8 +213,8 @@ test("a new Conversion drops Frappe's default Company currency and empty mandato
 	await spConversionForm.refresh(frm);
 	assert.equal(frm.doc.target_currency, "");
 	assert.deepEqual(frm.doc.legs, []);
-	assert.equal(frm.tableProperties["legs:cannot_add_rows"], false);
-	assert.equal(frm.tableProperties["legs:cannot_delete_rows"], false);
+	assert.equal(frm.tableProperties["payer_rows:cannot_add_rows"], false);
+	assert.equal(frm.tableProperties["payer_rows:cannot_delete_rows"], false);
 	assert.ok(!calls.xcall.some((call) => call.method.endsWith("get_conversion_legs")));
 	await selectCurrency(frm, "USD");
 	assert.equal(calls.confirm.length, 0);
@@ -270,10 +302,10 @@ test("کل مانده still applies after Frappe replaces frm.doc during the req
 		frappe.xcall = original;
 	}
 	assert.deepEqual(
-		frm.doc.legs.map((leg) => [leg.source_side, Number(leg.conversion_amount)]),
+		spConversionForm.inputRows(frm).map((leg) => [leg.source_side, Number(leg.conversion_amount)]).sort(),
 		[
-			["Receiver", 40],
 			["Payer", 50000000],
+			["Receiver", 40],
 		],
 	);
 });
@@ -352,12 +384,12 @@ test("a currency change after a rate asks once and resets targets but keeps amou
 	const [newReceiver, newPayer] = frm.doc.legs;
 	assert.deepEqual([newReceiver.conversion_amount, newPayer.conversion_amount], [100000000, 50000000]);
 	for (const leg of frm.doc.legs) {
-		assert.equal(leg.target_rate, undefined);
-		assert.equal(leg.target_account, undefined);
+		assert.equal(leg.target_rate, null);
+		assert.equal(leg.target_account, null);
 		assert.equal(leg.target_currency, "EUR");
 	}
 	assert.equal(newPayer.target_party, undefined);
-	assert.equal(newPayer.target_party_type, "Customer", "the new currency's suggestion is reloaded");
+	assert.equal(newPayer.target_party_type, "Customer", "the target type follows the source while the target party is blank");
 });
 
 test("cancelling the confirmation restores the previous currency and keeps every row", async () => {
@@ -369,7 +401,7 @@ test("cancelling the confirmation restores the previous currency and keeps every
 	await selectCurrency(frm, "EUR");
 	assert.equal(calls.confirm.length, 1);
 	assert.equal(frm.doc.target_currency, "USD");
-	assert.equal(frm.doc.legs, before);
+	assert.deepEqual(frm.doc.legs, before);
 	assert.equal(frm.doc.legs[0].target_rate, 90000);
 	assert.equal(calls.xcall.filter((call) => call.method.endsWith("get_conversion_legs")).length, 1);
 });
@@ -418,9 +450,9 @@ test("a stale preview response is ignored", async () => {
 	await selectCurrency(frm, "USD");
 	const receiver = frm.doc.legs[0];
 	let release;
-	responses.preview_target_amounts = () => new Promise((resolve) => (release = () => resolve({ [receiver.name]: "1" })));
+	responses.preview_conversion_sides = () => new Promise((resolve) => (release = () => resolve({ amounts: { [receiver.name]: "1" }, sides: null })));
 	const first = spConversionForm.preview(frm);
-	responses.preview_target_amounts = { [receiver.name]: "2" };
+	responses.preview_conversion_sides = { amounts: { [receiver.name]: "2" }, sides: null };
 	await spConversionForm.preview(frm);
 	release();
 	await first;
@@ -485,21 +517,19 @@ test("grid labels: Persian side and plain Account; Party stays in row details", 
 test("leg grid columns are the agreed compact set, in order", () => {
 	const columns = legMeta.field_order.filter((fieldname) => field(legMeta, fieldname).in_list_view);
 	assert.deepEqual(columns, [
-		"source_side",
-		"source_account",
-		"remaining_amount",
+		"source_party",
 		"conversion_amount",
 		"target_rate",
 		"target_amount",
+		"target_party",
 		"target_account",
-		"fill_remaining",
 	]);
 	const width = columns.reduce((total, fieldname) => total + field(legMeta, fieldname).columns, 0);
 	assert.ok(width > 10, "past 10 columns Frappe scrolls the grid instead of truncating headers");
-	for (const fieldname of ["source_side", "source_account", "original_amount", "already_converted", "remaining_amount", "target_amount"]) {
+	for (const fieldname of ["source_side", "source_account", "original_amount", "already_converted", "remaining_amount", "target_amount", "target_party_type"]) {
 		assert.equal(field(legMeta, fieldname).read_only, 1, fieldname);
 	}
-	for (const fieldname of ["conversion_amount", "target_rate", "target_account", "target_party_type", "target_party"]) {
+	for (const fieldname of ["conversion_amount", "target_rate", "target_account", "target_party"]) {
 		assert.ok(!field(legMeta, fieldname).read_only, fieldname);
 	}
 	assert.equal(field(legMeta, "posting_exchange_rate").hidden, 1);
@@ -653,7 +683,7 @@ test("Balance mode shows the source summary, destination Grid and audit legs sep
 	);
 	assert.equal(field(conversionMeta, "conversion_mode").default, "Receipt");
 	assert.equal(field(conversionMeta, "source_receipt").depends_on, "eval:doc.conversion_mode!=='Balance'");
-	assert.equal(field(conversionMeta, "legs").depends_on, "eval:doc.conversion_mode!=='Balance' || doc.docstatus>0");
+	assert.equal(field(conversionMeta, "legs").depends_on, "eval:(doc.conversion_mode==='Balance' && doc.docstatus>0) || (doc.conversion_mode!=='Balance' && doc.docstatus>0 && !(doc.payer_rows||[]).length && !(doc.receiver_rows||[]).length)");
 	assert.equal(field(conversionMeta, "posting_date").read_only_depends_on, undefined, "Balance date is editable");
 	assert.equal(field(conversionMeta, "balance_targets").options, "SmartProcess Balance Conversion Target");
 	assert.equal(field(conversionMeta, "balance_targets").depends_on, "eval:doc.conversion_mode==='Balance'");
@@ -759,7 +789,7 @@ test("a Party default currency fills only an empty Balance Target Currency and n
 	try {
 		responses.get_party_suggested_currency = "USD";
 		responses.get_receipt_party_account_suggestion = "Debtors USD - SP";
-		const fr = balanceForm({ target_currency: "" });
+		const fr = balanceForm({ target_currency: "", source_party_type: "SmartProcess Financial Intermediary" });
 		fr.doc.balance_targets = [targetRow({ target_party_type: "SmartProcess Financial Intermediary", target_party: "FI-USD", target_rate: 0, target_account: "" })];
 		spConversionForm.state(fr).companyCurrency = "IRR";
 		await spBalanceForm.targetPartyChanged(fr, LEG, fr.doc.balance_targets[0].name);
@@ -855,21 +885,22 @@ test("Receipt-mode legs never load for a Balance Conversion", async () => {
 	assert.deepEqual(frm.tableProperties["conversion_mode:options"].map((option) => option.label), ["از سند", "از مانده حساب"]);
 });
 
-test("Receipt mode has separate Receiver and Payer sections before the stored legs table", () => {
+test("Receipt mode has separate Payer and Receiver tables before the stored legs table", () => {
 	const order = conversionMeta.field_order;
 	const at = (fieldname) => order.indexOf(fieldname);
-	assert.ok(at("receiver_conversion_section") < at("payer_conversion_section"));
-	assert.ok(at("payer_conversion_section") < at("legs_section"));
+	assert.ok(at("payer_conversion_section") < at("receiver_conversion_section"));
+	assert.ok(at("receiver_rows") < at("legs_section"));
 	assert.deepEqual(
-		["receiver_conversion_section", "payer_conversion_section"].map((fieldname) => field(conversionMeta, fieldname).label),
-		["تبدیل دریافت‌کننده", "تبدیل پرداخت‌کنندگان"],
+		["payer_conversion_section", "receiver_conversion_section"].map((fieldname) => field(conversionMeta, fieldname).label),
+		["تبدیل پرداخت‌کنندگان", "تبدیل دریافت‌کنندگان"],
 	);
-	for (const fieldname of ["receiver_conversion_section", "payer_conversion_section"]) {
-		assert.ok(!field(conversionMeta, fieldname).depends_on, fieldname);
+	for (const fieldname of ["payer_conversion_section", "receiver_conversion_section"]) {
+		assert.ok(field(conversionMeta, fieldname).depends_on, fieldname);
 	}
-	assert.ok(conversionMeta.field_order.indexOf("receiver_conversion_section") < conversionMeta.field_order.indexOf("as_of_balance"));
-	assert.equal(field(conversionMeta, "receiver_conversion_html").fieldtype, "HTML");
-	assert.equal(field(conversionMeta, "payer_conversion_html").fieldtype, "HTML");
+	assert.equal(field(conversionMeta, "payer_rows").fieldtype, "Table");
+	assert.equal(field(conversionMeta, "receiver_rows").fieldtype, "Table");
+	assert.equal(field(conversionMeta, "payer_rows").options, LEG);
+	assert.equal(field(conversionMeta, "receiver_rows").options, LEG);
 });
 
 test("standard Link queries: submitted Receipts, target-currency Accounts, Party independent of the source", () => {
@@ -975,7 +1006,7 @@ test("targets are independent: no source Party is copied and accounts follow the
 	await selectCurrency(frm, "USD");
 	const payer = frm.doc.legs[1];
 	assert.equal(payer.source_party, "CUST-1");
-	assert.equal(payer.target_party_type, undefined);
+	assert.equal(payer.target_party_type, "Customer");
 	assert.equal(payer.target_party, undefined);
 	assert.equal(payer.target_account, undefined);
 	assert.equal(spConversionLegs.accountFilters("SP", "USD", "Supplier", "SUP-7").account_currency, "USD");
@@ -1113,7 +1144,7 @@ test("a target currency change clears the common rate with the row rates; the fi
 	await selectCurrency(frm, "EUR");
 	assert.equal(calls.confirm.length, 1);
 	assert.equal(frm.doc.common_target_rate, null);
-	assert.deepEqual(rates(frm), [undefined, undefined]);
+	assert.deepEqual(rates(frm), [null, null]);
 });
 
 test("a new Receipt keeps a valid common rate and applies it to the new rows", async () => {
@@ -1221,26 +1252,33 @@ test("a reopened Receipt-mode Conversion asks the server for the skipped-side no
 	assert.ok(!calls.xcall.some((entry) => entry.method.endsWith("get_side_skip_counts")));
 });
 
-test("the standard legs grid is a Receipt grid and stays read-only after submit", () => {
-	assert.equal(field(conversionMeta, "legs").depends_on, "eval:doc.conversion_mode!=='Balance' || doc.docstatus>0");
-	for (const fieldname of ["receiver_conversion_section", "receiver_conversion_html", "payer_conversion_section", "payer_conversion_html"]) {
-		assert.equal(field(conversionMeta, fieldname).hidden, 1, fieldname);
+test("the two side grids carry the Receipt input and the audit legs stay read-only", () => {
+	assert.equal(field(conversionMeta, "legs").depends_on, "eval:(doc.conversion_mode==='Balance' && doc.docstatus>0) || (doc.conversion_mode!=='Balance' && doc.docstatus>0 && !(doc.payer_rows||[]).length && !(doc.receiver_rows||[]).length)");
+	for (const fieldname of ["payer_conversion_section", "receiver_conversion_section"]) {
+		assert.ok(!field(conversionMeta, fieldname).hidden, fieldname);
 	}
-	for (const fieldname of ["source_side", "source_account", "original_amount", "already_converted", "remaining_amount", "target_amount"]) {
+	for (const fieldname of ["payer_conversion_html", "receiver_conversion_html"]) {
+		assert.equal(field(conversionMeta, fieldname), undefined, fieldname);
+	}
+	for (const fieldname of ["payer_rows", "receiver_rows"]) {
+		assert.equal(field(conversionMeta, fieldname).fieldtype, "Table", fieldname);
+		assert.equal(field(conversionMeta, fieldname).options, LEG, fieldname);
+	}
+	for (const fieldname of ["source_side", "source_account", "original_amount", "already_converted", "remaining_amount", "target_amount", "target_party_type"]) {
 		assert.equal(field(legMeta, fieldname).read_only, 1, fieldname);
 	}
-	for (const fieldname of ["conversion_amount", "target_rate", "target_account", "target_party_type", "target_party"]) {
+	for (const fieldname of ["conversion_amount", "target_rate", "target_account", "target_party"]) {
 		assert.ok(!field(legMeta, fieldname).read_only, fieldname);
 	}
 });
 
 test("Add Row copies the last source identity and starts with a zero target share", () => {
 	const frm = form({ target_currency: "USD" });
-	frm.doc.legs = [{ doctype: LEG, name: "leg-1", ...serverLeg("Payer") }];
+	frm.doc.payer_rows = [{ doctype: LEG, name: "leg-1", ...serverLeg("Payer") }];
 	const row = { doctype: LEG, name: "leg-2", parent: frm.doc.name };
 	docs.set(row.name, row);
-	frm.doc.legs.push(row);
-	spConversionForm.legsAdded(frm, LEG, row.name);
+	frm.doc.payer_rows.push(row);
+	spConversionForm.rowAdded(frm, LEG, row.name, "payer_rows", "Payer");
 	assert.equal(row.source_side, "Payer");
 	assert.equal(row.source_pair, "pair-1");
 	assert.equal(row.source_posting, "SP-POST-1");
@@ -1274,20 +1312,20 @@ test("leaving Balance mode restores an editable Receipt grid and preserves both 
 	frm.doc.legs = [{ doctype: LEG, name: "leg-1", ...serverLeg("Payer"), conversion_amount: 20 }];
 	frm.doc.conversion_mode = "Receipt";
 	await spBalanceForm.modeChanged(frm);
-	assert.equal(frm.tableProperties["legs:read_only"], 0);
-	assert.equal(frm.tableProperties["legs:cannot_add_rows"], false);
-	assert.equal(frm.tableProperties["legs:cannot_delete_rows"], false);
+	assert.equal(frm.tableProperties["payer_rows:read_only"], 0);
+	assert.equal(frm.tableProperties["payer_rows:cannot_add_rows"], false);
+	assert.equal(frm.tableProperties["payer_rows:cannot_delete_rows"], false);
 	assert.equal(frm.doc.balance_targets.length, 1, "Balance input is not deleted by a mode switch");
 	assert.equal(Number(frm.doc.legs[0].conversion_amount), 20, "Receipt input is not deleted by a mode switch");
 });
 
 test("a split row added under a common rate starts with that rate", () => {
 	const frm = form({ target_currency: "USD", use_common_rate: 1, common_target_rate: 90000 });
-	frm.doc.legs = [{ doctype: LEG, name: "leg-1", ...serverLeg("Payer") }];
+	frm.doc.payer_rows = [{ doctype: LEG, name: "leg-1", ...serverLeg("Payer") }];
 	const row = { doctype: LEG, name: "leg-2", parent: frm.doc.name };
 	docs.set(row.name, row);
-	frm.doc.legs.push(row);
-	spConversionForm.legsAdded(frm, LEG, row.name);
+	frm.doc.payer_rows.push(row);
+	spConversionForm.rowAdded(frm, LEG, row.name, "payer_rows", "Payer");
 	assert.equal(Number(row.target_rate), 90000);
 });
 
@@ -1361,6 +1399,84 @@ test("a submitted legacy Balance doc renders its stored row without today's bala
 	for (const text of ["100000000", "90000", "1111.11", "Debtors USD - SP"]) {
 		assert.ok(wrapper.htmlText.includes(text), text);
 	}
+});
+
+test("the target Party Type follows the source Party Type in both grids", async () => {
+	const frm = form();
+	await selectCurrency(frm, "USD");
+	const receiver = frm.doc.legs.find((leg) => leg.source_side === "Receiver");
+	Object.assign(receiver, { source_party_type: "Customer", source_party: "CUST-1", target_party: "CUST-2", target_party_type: "" });
+	await spConversionForm.partyChanged(frm, LEG, receiver.name);
+	assert.equal(receiver.target_party_type, "Customer");
+	const payer = frm.doc.legs.find((leg) => leg.source_side === "Payer");
+	Object.assign(payer, { conversion_amount: 1000000, target_rate: 90000, target_party: "CUST-3" });
+	await spConversionForm.partyChanged(frm, LEG, payer.name);
+	assert.equal(payer.target_party_type, "Customer");
+	await settle();
+});
+
+test("Add Row stays inside the chosen side grid", () => {
+	const frm = form({ target_currency: "USD" });
+	const receiver = { doctype: LEG, name: "r-1", ...serverLeg("Receiver") };
+	docs.set(receiver.name, receiver);
+	frm.doc.receiver_rows = [receiver];
+	const row = { doctype: LEG, name: "r-2", parent: frm.doc.name };
+	docs.set(row.name, row);
+	frm.doc.receiver_rows.push(row);
+	spConversionForm.rowAdded(frm, LEG, row.name, "receiver_rows", "Receiver");
+	assert.equal(row.source_side, "Receiver");
+	assert.equal(row.source_pair, receiver.source_pair);
+	assert.equal(frm.doc.payer_rows.length, 0);
+});
+
+test("the new side preview renders both independent summaries", async () => {
+	const frm = form();
+	await selectCurrency(frm, "USD");
+	const wrap = () => ({ htmlText: "", html(value) { this.htmlText = value; return this; } });
+	const payer = wrap();
+	const receiver = wrap();
+	frm.fields_dict.payer_summary_html = { $wrapper: payer };
+	frm.fields_dict.receiver_summary_html = { $wrapper: receiver };
+	responses.preview_conversion_sides = {
+		amounts: {},
+		sides: {
+			Payer: { has_rows: true, positive_rows: 1, base_total: "500000000", target_total: "250", weighted_rate: "2000000", balanced: true, issues: [] },
+			Receiver: { has_rows: true, positive_rows: 1, base_total: "1000000000", target_total: "400", weighted_rate: "2500000", balanced: false, issues: ["حساب مقصد الزامی است."] },
+		},
+	};
+	await spConversionForm.preview(frm);
+	assert.ok(payer.htmlText.includes("500,000,000") || payer.htmlText.includes("500000000"));
+	assert.ok(payer.htmlText.includes("متوازن"));
+	assert.ok(receiver.htmlText.includes("ناتمام"));
+	assert.ok(receiver.htmlText.includes("حساب مقصد الزامی است."));
+});
+
+test("the read-only source summary keeps titles, reasons and per-side totals", async () => {
+	const frm = form();
+	const wrapper = { htmlText: "", html(value) { this.htmlText = value; return this; } };
+	frm.fields_dict.source_summary_html = { $wrapper: wrapper };
+	spConversionForm.state(frm).sourceSummary = [
+		{ source_side: "Payer", source_party: "CUST-1", source_party_title: "مشتری یک", source_account: "Debtors - SP", source_currency: "IRR", pair_index: 1, original_amount: "100000000", already_converted: "20000000", remaining_amount: "80000000", eligible: true, reason: null },
+		{ source_side: "Receiver", source_party: null, source_party_title: null, source_account: "Bank - SP", source_currency: "IRR", pair_index: 2, original_amount: "100000000", already_converted: "0", remaining_amount: "0", eligible: false, reason: "این ردیف قابل تبدیل نیست." },
+	];
+	spConversionForm.renderSourceSummary(frm);
+	assert.ok(wrapper.htmlText.includes("مشتری یک"));
+	assert.ok(wrapper.htmlText.includes("Debtors - SP"));
+	assert.ok(wrapper.htmlText.includes("این ردیف قابل تبدیل نیست."));
+	assert.ok(wrapper.htmlText.includes("جمع پرداخت‌کننده"));
+	assert.ok(wrapper.htmlText.includes("جمع دریافت‌کننده"));
+});
+
+test("a server suggestion never overwrites a manually edited target", async () => {
+	const frm = form();
+	await selectCurrency(frm, "USD");
+	const payer = frm.doc.legs.find((leg) => leg.source_side === "Payer");
+	Object.assign(payer, { target_party: "CUST-MANUAL", target_account: "Manual USD - SP", target_rate: 77777, conversion_amount: 5000000 });
+	responses.get_conversion_legs = { legs: [serverLeg("Receiver"), serverLeg("Payer", { target_party: "CUST-SERVER", target_account: "Server USD - SP", target_rate: 90000 })], titles: {} };
+	await spConversionForm.loadLegs(frm, true);
+	assert.equal(frm.doc.legs.find((leg) => leg.source_side === "Payer").target_party, "CUST-MANUAL");
+	assert.equal(frm.doc.legs.find((leg) => leg.source_side === "Payer").target_account, "Manual USD - SP");
+	assert.equal(Number(frm.doc.legs.find((leg) => leg.source_side === "Payer").conversion_amount), 5000000);
 });
 
 (async () => {

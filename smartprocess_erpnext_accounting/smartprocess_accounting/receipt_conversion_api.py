@@ -13,6 +13,7 @@ from smartprocess_erpnext_accounting.smartprocess_accounting.decimal_utils impor
 from smartprocess_erpnext_accounting.smartprocess_accounting.receipt_conversion import (
 	has_company_places,
 	target_share,
+	validate_target,
 )
 from smartprocess_erpnext_accounting.smartprocess_accounting.receipt_conversion_source import (
 	CONVERSION_DOCTYPE,
@@ -30,7 +31,7 @@ from smartprocess_erpnext_accounting.smartprocess_accounting.v2_validation impor
 	resolve_party_currency,
 )
 
-SUGGESTION_SCAN_LIMIT = 20
+SUGGESTION_SCAN_LIMIT = 1000
 PREVIEW_LEG_LIMIT = 500
 NOT_CONVERTED = "Not Converted"
 PARTIALLY_CONVERTED = "Partially Converted"
@@ -42,7 +43,7 @@ def make_receipt_conversion(source_receipt: str, target_currency: str | None = N
 	receipt = load_source_receipt(source_receipt)
 	frappe.has_permission(CONVERSION_DOCTYPE, "create", throw=True)
 	company_currency = get_company_currency(receipt.company)
-	sources = list(_company_currency_sources(receipt.name, company_currency))
+	sources = [source for source, reason in _source_legs(receipt) if reason is None]
 	if not sources:
 		counts = source_side_counts(receipt.name, company_currency)
 		if counts["expense"]:
@@ -54,6 +55,10 @@ def make_receipt_conversion(source_receipt: str, target_currency: str | None = N
 		frappe.throw(
 			_("Document {0} has no Company-currency ({1}) side to convert.").format(receipt.name, company_currency)
 		)
+	return _draft_document(receipt, company_currency, sources, target_currency)
+
+
+def _draft_document(receipt, company_currency: str, sources: list, target_currency: str | None):
 	doc = frappe.new_doc(CONVERSION_DOCTYPE)
 	doc.update(
 		{
@@ -62,8 +67,9 @@ def make_receipt_conversion(source_receipt: str, target_currency: str | None = N
 			"target_currency": target_currency,
 		}
 	)
+	suggestions = _target_suggestion_map(receipt.company, target_currency, sources)
 	for source in sources:
-		doc.append("legs", _draft_leg(source, company_currency, target_currency))
+		doc.append("legs", _draft_leg(source, company_currency, target_currency, suggestions.get(_source_key(source))))
 	return doc
 
 
@@ -105,26 +111,52 @@ def conversion_status(balances: list[tuple]) -> str | None:
 
 @frappe.whitelist(methods=["POST"])
 def get_conversion_legs(source_receipt: str, target_currency: str | None = None) -> dict:
-	"""Draft legs for the form, with Party display titles for the source summaries.
+	"""Draft legs, two side grids and the independent source summary.
 
 	An ineligible source document returns ``error`` instead of raising, so choosing
-	it in the form shows one inline message and loads no rows. ``foreign_sides``
-	counts the source sides left out because they are not in the Company currency.
+	it in the form shows one inline message and loads no rows. The summary still
+	lists every source side, including the rows left out and their reason.
 	"""
 	try:
-		doc = make_receipt_conversion(source_receipt, target_currency)
+		receipt = load_source_receipt(source_receipt)
+		company_currency = get_company_currency(receipt.company)
+		summary = _source_summary(receipt, company_currency)
+		sources = [source for source, reason in _source_legs(receipt) if reason is None]
+		if not sources:
+			counts = source_side_counts(receipt.name, company_currency)
+			if counts["expense"]:
+				frappe.throw(
+					_("Document {0} has only Expense or Income sides; those accounts are not convertible.").format(
+						receipt.name
+					)
+				)
+			frappe.throw(
+				_("Document {0} has no Company-currency ({1}) side to convert.").format(receipt.name, company_currency)
+			)
+		doc = _draft_document(receipt, company_currency, sources, target_currency)
 	except frappe.ValidationError as error:
 		frappe.clear_messages()
-		return {"error": str(error), "legs": [], "titles": {}}
+		summary = _safe_source_summary(source_receipt)
+		return {
+			"error": str(error),
+			"legs": [],
+			"payer_legs": [],
+			"receiver_legs": [],
+			"summary": summary,
+			"titles": _party_titles(summary),
+		}
 	legs = [
 		leg.as_dict(no_default_fields=True, no_child_table_fields=True, no_private_properties=True)
 		for leg in doc.legs
 	]
-	counts = source_side_counts(doc.source_receipt, get_company_currency(doc.company))
+	counts = source_side_counts(doc.source_receipt, company_currency)
 	return {
 		"company": doc.company,
 		"legs": legs,
-		"titles": _party_titles(legs),
+		"payer_legs": [leg for leg in legs if leg.get("source_side") == PAYER],
+		"receiver_legs": [leg for leg in legs if leg.get("source_side") == RECEIVER],
+		"summary": summary,
+		"titles": _party_titles(legs + summary),
 		"foreign_sides": counts["foreign"],
 		"expense_sides": counts["expense"],
 	}
@@ -184,40 +216,108 @@ def get_target_suggestion(
 	source_party: str | None = None,
 ) -> dict | None:
 	"""Most recent still-valid target of a submitted Conversion of the same source; a prefill only."""
+	source = frappe._dict(
+		account=source_account,
+		side=source_side,
+		party_type=source_party_type or None,
+		party=source_party or None,
+	)
+	return _target_suggestion_map(company, target_currency, [source]).get(_source_key(source))
+
+
+def _target_suggestion_map(company: str, target_currency: str | None, sources: list) -> dict:
+	"""One batched lookup for every source key in a document.
+
+	The first submitted, permission-readable, still-valid target wins per key.
+	``Draft`` and ``Cancelled`` documents never enter the memory. Target type is
+	part of the compatibility check, so a suggestion never changes the source type.
+	"""
+	if not target_currency or not sources:
+		return {}
 	get_company_currency(company)
 	frappe.has_permission(CONVERSION_DOCTYPE, "read", throw=True)
+	wanted = {_source_key(source): source for source in sources}
+	if not wanted:
+		return {}
 	conversion = frappe.qb.DocType(CONVERSION_DOCTYPE)
 	leg = frappe.qb.DocType(LEG_DOCTYPE)
-	query = (
+	rows = (
 		frappe.qb.from_(leg)
 		.join(conversion)
 		.on(leg.parent == conversion.name)
-		.select(conversion.name.as_("conversion_name"), leg.target_party_type, leg.target_party, leg.target_account)
+		.select(
+			conversion.name.as_("conversion_name"),
+			leg.source_account,
+			leg.source_side,
+			leg.source_party_type,
+			leg.source_party,
+			leg.target_party_type,
+			leg.target_party,
+			leg.target_account,
+		)
 		.where(leg.parenttype == CONVERSION_DOCTYPE)
 		.where(conversion.docstatus == 1)
 		.where(conversion.company == company)
 		.where(conversion.target_currency == target_currency)
-		.where(leg.source_account == source_account)
-		.where(leg.source_side == source_side)
 		.where(leg.conversion_amount > 0)
 		.orderby(conversion.posting_date, order=Order.desc)
 		.orderby(conversion.creation, order=Order.desc)
 		.limit(SUGGESTION_SCAN_LIMIT)
+		.run(as_dict=True)
 	)
-	if source_party_type and source_party:
-		query = query.where(leg.source_party_type == source_party_type).where(leg.source_party == source_party)
-	else:
-		query = query.where(leg.source_party.isnull() | (leg.source_party == ""))
-	for row in query.run(as_dict=True):
+	found: dict = {}
+	for row in rows:
+		key = _source_key(row)
+		source = wanted.get(key)
+		if not source or key in found:
+			continue
+		if not _suggestion_matches(source, row):
+			continue
 		if not frappe.has_permission(CONVERSION_DOCTYPE, "read", doc=row.conversion_name):
 			continue
 		if _usable_target(row, company, target_currency):
-			return {
+			found[key] = {
 				"target_party_type": row.target_party_type or None,
 				"target_party": row.target_party or None,
 				"target_account": row.target_account,
 			}
-	return None
+	return found
+
+
+def _source_key(source) -> tuple:
+	return (
+		_value(source, "source_account") or _value(source, "account"),
+		_value(source, "source_side") or _value(source, "side"),
+		_value(source, "source_party_type") or _value(source, "party_type") or None,
+		_value(source, "source_party") or _value(source, "party") or None,
+	)
+
+
+def _value(source, name):
+	if hasattr(source, "get"):
+		return source.get(name)
+	return getattr(source, name, None)
+
+
+def _suggestion_matches(source, row) -> bool:
+	source_type = _value(source, "source_party_type") or _value(source, "party_type") or None
+	target_type = row.get("target_party_type") or None
+	if source_type:
+		if not row.get("target_party"):
+			return target_type is None
+		return target_type == source_type
+	return target_type is None and not row.get("target_party")
+
+
+@frappe.whitelist(methods=["POST"])
+def get_conversion_party_titles(conversion_name: str) -> dict:
+	"""Display titles for the parties of a saved Conversion; one small read-only call."""
+	doc = frappe.get_doc(CONVERSION_DOCTYPE, conversion_name)
+	frappe.has_permission(CONVERSION_DOCTYPE, "read", doc=doc.name, throw=True)
+	rows = []
+	for table in ("payer_rows", "receiver_rows", "legs"):
+		rows.extend(row.as_dict() for row in (doc.get(table) or []))
+	return _party_titles(rows)
 
 
 def source_side_counts(receipt: str, company_currency: str) -> dict[str, int]:
@@ -252,13 +352,22 @@ def related_conversions(receipt: str) -> dict:
 	rows = frappe.get_list(CONVERSION_DOCTYPE, filters={"source_receipt": receipt}, fields=fields, limit_page_length=0)
 	pairs = receipt_pair_names(receipt)
 	if pairs:
-		rows += frappe.get_list(
-			CONVERSION_DOCTYPE,
-			filters=[[LEG_DOCTYPE, "source_pair", "in", pairs]],
-			fields=fields,
-			distinct=True,
-			limit_page_length=0,
+		conversion = frappe.qb.DocType(CONVERSION_DOCTYPE)
+		leg = frappe.qb.DocType(LEG_DOCTYPE)
+		child_rows = (
+			frappe.qb.from_(leg)
+			.join(conversion)
+			.on(leg.parent == conversion.name)
+			.select(conversion.name, conversion.docstatus)
+			.where(leg.parenttype == CONVERSION_DOCTYPE)
+			.where(leg.parentfield == "legs")
+			.where(leg.source_pair.isin(pairs))
+			.distinct()
+			.run(as_dict=True)
 		)
+		for row in child_rows:
+			if frappe.has_permission(CONVERSION_DOCTYPE, "read", doc=row.name):
+				rows.append(row)
 	docstatus = {row.name: row.docstatus for row in rows}
 	return {
 		"linked_count": len(docstatus),
@@ -267,7 +376,64 @@ def related_conversions(receipt: str) -> dict:
 	}
 
 
-def _draft_leg(source, company_currency: str, target_currency: str | None) -> dict:
+def _source_legs(receipt, company_currency: str | None = None):
+	"""Every Pair side with its eligibility reason; fee lines never become a source."""
+	company_currency = company_currency or get_company_currency(receipt.company)
+	rows = []
+	for pair in receipt_pair_names(receipt.name):
+		for side in (RECEIVER, PAYER):
+			source = load_source_leg(receipt.name, pair, side)
+			reason = None
+			if source.account_currency != company_currency:
+				reason = _("Source side is not in the Company currency {0}.").format(company_currency)
+			elif source.account_root_type in SOURCE_SKIP_ROOT_TYPES:
+				reason = _("Expense and Income sides are not convertible.")
+			rows.append((source, reason))
+	return rows
+
+
+def _source_summary(receipt, company_currency: str) -> list[dict]:
+	rows = []
+	for source, reason in _source_legs(receipt, company_currency):
+		consumption = None
+		if reason is None:
+			consumption = source_consumption(source)
+		remaining = consumption.remaining if consumption else Decimal("0")
+		row_reason = reason
+		if row_reason is None and remaining <= 0:
+			row_reason = _("The convertible capacity of this row is already used.")
+		rows.append(
+			{
+				"source_pair": source.pair,
+				"source_posting": source.posting,
+				"pair_index": source.pair_index,
+				"source_side": source.side,
+				"source_party_type": source.party_type or None,
+				"source_party": source.party or None,
+				"source_party_title": _party_title(source.party_type, source.party)
+				if source.party_type and source.party
+				else (source.party or None),
+				"source_account": source.account,
+				"source_currency": source.account_currency,
+				"original_amount": decimal_text(consumption.original if consumption else source.original_amount),
+				"already_converted": decimal_text(consumption.converted if consumption else Decimal("0")),
+				"remaining_amount": decimal_text(remaining),
+				"eligible": reason is None and remaining > 0,
+				"reason": row_reason,
+			}
+		)
+	return rows
+
+
+def _safe_source_summary(source_receipt: str) -> list[dict]:
+	try:
+		receipt = load_source_receipt(source_receipt)
+		return _source_summary(receipt, get_company_currency(receipt.company))
+	except frappe.ValidationError:
+		return []
+
+
+def _draft_leg(source, company_currency: str, target_currency: str | None, suggestion: dict | None = None) -> dict:
 	consumption = source_consumption(source)
 	leg = {
 		"source_pair": source.pair,
@@ -283,12 +449,111 @@ def _draft_leg(source, company_currency: str, target_currency: str | None) -> di
 		"conversion_amount": 0,
 		"target_currency": target_currency,
 	}
-	if target_currency and target_currency != company_currency:
-		suggestion = get_target_suggestion(
-			source.company, source.account, source.side, target_currency, source.party_type, source.party
-		)
-		leg.update(suggestion or {})
+	if target_currency and target_currency != company_currency and suggestion:
+		leg.update(suggestion)
+	if not leg.get("target_party"):
+		leg["target_party_type"] = None
 	return leg
+
+
+@frappe.whitelist(methods=["POST"])
+def preview_conversion_sides(company: str, target_currency: str, legs: str | list) -> dict:
+	"""Validate each row with the submit rules and summarize the two independent sides.
+
+	The response is read-only. A side is balanced only when every positive row has
+	a valid target in the Target Currency; the two sides never have to match.
+	"""
+	company_currency = get_company_currency(company)
+	frappe.has_permission(CONVERSION_DOCTYPE, "read", throw=True)
+	lookups = ReceiptLookups()
+	if not target_currency or target_currency == company_currency or not lookups.is_enabled_currency(target_currency):
+		return {"amounts": {}, "sides": {PAYER: _side_result(), RECEIVER: _side_result()}}
+	company_places = lookups.company_precision(company_currency)
+	target_places = lookups.amount_precision(target_currency)
+	amounts: dict = {}
+	sides = {
+		PAYER: _side_result(),
+		RECEIVER: _side_result(),
+	}
+	for leg in (frappe.parse_json(legs) or [])[:PREVIEW_LEG_LIMIT]:
+		side = leg.get("source_side")
+		if side not in sides:
+			continue
+		name = leg.get("name")
+		amount = _optional_decimal(leg.get("conversion_amount"))
+		rate = _optional_decimal(leg.get("target_rate"))
+		if amount == 0:
+			amounts[name] = "0"
+			continue
+		issues = []
+		row = frappe._dict(leg)
+		source_type = row.get("source_party_type") or None
+		target_type = row.get("target_party_type") or None
+		if source_type and row.get("target_party"):
+			if target_type != source_type:
+				issues.append(_("Target Party Type must match the source Party Type {0}.").format(source_type))
+		elif not source_type and (target_type or row.get("target_party")):
+			issues.append(_("A row without a source Party cannot set a target Party."))
+		if amount is None or amount < 0 or not has_company_places(amount, company_places):
+			issues.append(_("Conversion Amount is not valid in the Company currency."))
+		if rate is None or rate <= 0:
+			issues.append(_("Target Rate must be greater than zero."))
+		if not issues:
+			try:
+				validate_target(company, target_currency, row, _preview_fail(issues))
+			except _PreviewIssue:
+				pass
+			except frappe.ValidationError as error:
+				issues.append(str(error))
+		share = None
+		if not issues:
+			share = target_share(amount, rate, target_places, company_places)
+			if share.amount <= 0 or share.rate is None:
+				issues.append(_("No exchange rate can reproduce the exact Company-currency amount."))
+		if issues:
+			amounts[name] = None
+			sides[side]["has_rows"] = True
+			for issue in issues:
+				if issue not in sides[side]["issues"]:
+					sides[side]["issues"].append(issue)
+			continue
+		amounts[name] = decimal_text(share.amount)
+		sides[side]["has_rows"] = True
+		sides[side]["positive_rows"] += 1
+		sides[side]["base_total"] += amount
+		sides[side]["target_total"] += share.amount
+	for side in sides.values():
+		if side["target_total"] > 0:
+			weighted = (side["base_total"] / side["target_total"]).quantize(Decimal("0.000001"))
+			side["weighted_rate"] = decimal_text(weighted)
+		side["balanced"] = side["has_rows"] and side["positive_rows"] > 0 and not side["issues"]
+		side["base_total"] = decimal_text(side["base_total"])
+		side["target_total"] = decimal_text(side["target_total"])
+	return {"amounts": amounts, "sides": sides}
+
+
+class _PreviewIssue(Exception):
+	pass
+
+
+def _preview_fail(issues: list):
+	def fail(message: str) -> None:
+		issues.append(message)
+		raise _PreviewIssue
+
+	return fail
+
+
+def _side_result() -> dict:
+	return {
+		"has_rows": False,
+		"positive_rows": 0,
+		"base_total": Decimal("0"),
+		"target_total": Decimal("0"),
+		"weighted_rate": None,
+		"balanced": False,
+		"issues": [],
+	}
 
 
 def _preview_amount(leg: dict, target_places: int, company_places: int) -> str | None:

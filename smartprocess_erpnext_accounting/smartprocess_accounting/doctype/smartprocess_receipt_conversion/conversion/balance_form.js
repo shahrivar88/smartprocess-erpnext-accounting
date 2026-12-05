@@ -100,6 +100,7 @@ const spBalanceForm = {
 		frm.set_df_property(this.TARGET_TABLE, "label", this.MESSAGES.targetsLabel);
 		this.ensureTargetRow(frm);
 		this.loadTargetCurrencies(frm);
+		this.applyFormatters(frm);
 		this.refreshTotals(frm);
 		this.renderLegacy(frm);
 		if (frm.doc.docstatus === 0) {
@@ -163,6 +164,9 @@ const spBalanceForm = {
 		for (const row of this.targetRows(frm)) {
 			row.company_currency = this.companyCurrency(frm);
 			row.target_currency = frm.doc.target_currency || "";
+			if (!row.target_party_type) {
+				row.target_party_type = frm.doc.source_party_type || null;
+			}
 		}
 	},
 
@@ -194,10 +198,30 @@ const spBalanceForm = {
 		frm.refresh_field(this.TARGET_TABLE);
 	},
 
+	formatters() {
+		return {
+			target_party: (value, df, doc, row) => spConversionLegs.escape(spConversionLegs.partyTitle("target", row || doc) || value || ""),
+		};
+	},
+
+	applyFormatters(frm) {
+		const names = [frm.docname, ...this.targetRows(frm).map((row) => row.name)];
+		for (const [fieldname, formatter] of Object.entries(this.formatters())) {
+			const base = frappe.meta.docfield_map?.["SmartProcess Balance Conversion Target"]?.[fieldname];
+			const docfields = [base, ...names.map((name) => frappe.meta.get_docfield("SmartProcess Balance Conversion Target", fieldname, name))];
+			for (const docfield of docfields) {
+				if (docfield) {
+					docfield.formatter = formatter;
+				}
+			}
+		}
+	},
+
 	targetRowAdded(frm, cdt, cdn) {
 		const row = frappe.get_doc(cdt, cdn);
 		row.company_currency = this.companyCurrency(frm);
 		row.target_currency = frm.doc.target_currency || "";
+		row.target_party_type = frm.doc.source_party_type || null;
 		row.target_amount = 0;
 		this.refreshTotals(frm);
 		this.schedulePreview(frm);
@@ -295,6 +319,7 @@ const spBalanceForm = {
 			return;
 		}
 		const row = frappe.get_doc(cdt, cdn);
+		row.target_party_type = row.target_party ? frm.doc.source_party_type || null : undefined;
 		if (this.state(frm).prefilling || !row.target_party) {
 			this.schedulePreview(frm);
 			return;
@@ -415,6 +440,7 @@ const spBalanceForm = {
 	},
 
 	showSummary(frm, summary) {
+		spConversionLegs.setTitles(frm.docname, summary?.titles || {});
 		const values = this.summaryValues(summary);
 		for (const [fieldname, value] of Object.entries(values)) {
 			if ((frm.doc[fieldname] ?? null) !== value) {
@@ -466,7 +492,7 @@ const spBalanceForm = {
 		}
 		state.prefilling = true;
 		try {
-			await frappe.model.set_value(row.doctype, row.name, "target_party_type", suggestion.target_party_type || "");
+			await frappe.model.set_value(row.doctype, row.name, "target_party_type", suggestion.target_party ? frm.doc.source_party_type || "" : "");
 			await frappe.model.set_value(row.doctype, row.name, "target_party", suggestion.target_party || "");
 			await frappe.model.set_value(row.doctype, row.name, "target_account", suggestion.target_account);
 		} finally {

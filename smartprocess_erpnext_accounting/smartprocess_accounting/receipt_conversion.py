@@ -21,6 +21,7 @@ from decimal import Decimal
 
 import frappe
 from frappe import _
+from frappe.model.naming import set_new_name
 from frappe.utils import cint, getdate
 
 from smartprocess_erpnext_accounting.smartprocess_accounting.conversion_consumption import source_consumption
@@ -29,7 +30,10 @@ from smartprocess_erpnext_accounting.smartprocess_accounting.posting import Post
 from smartprocess_erpnext_accounting.smartprocess_accounting.receipt_allocation import ReceiverAllocation
 from smartprocess_erpnext_accounting.smartprocess_accounting.receipt_conversion_source import (
 	BALANCE_MODE,
+	LEG_DOCTYPE,
+	PAYER,
 	POSTING_DOCTYPE,
+	RECEIVER,
 	SourceLeg,
 	load_source_leg,
 	load_source_receipt,
@@ -118,16 +122,30 @@ class ReceiptConversionService:
 		self.postings: list[LegPosting] = []
 
 	def validate(self, *, for_submit: bool = False) -> None:
-		"""Recompute every leg from GL; ``for_submit`` locks the source document first."""
-		receipt = load_source_receipt(self.doc.source_receipt)
+		"""Recompute every leg from GL; ``for_submit`` locks the source document first.
+
+		New drafts keep their user input in the two side tables. Their audit ``legs``
+		are rebuilt from that input. A legacy draft, or an old API caller, still has
+		only ``legs``; that table remains the input and is used as-is.
+		"""
+		doc = self.doc
+		receipt = load_source_receipt(doc.source_receipt)
 		if for_submit:
 			lock_source_receipt(receipt.name)
 		self._validate_header(receipt)
-		self._apply_common_rate()
+		inputs = self._input_rows()
+		use_inputs = bool(inputs) or bool(cint(doc.get("conversion_rows_mode")))
+		rows = inputs if use_inputs else list(doc.get("legs") or [])
+		if not rows:
+			frappe.throw(_("At least one Conversion row is required."))
+		if use_inputs:
+			doc.conversion_rows_mode = 1
+		self._apply_common_rate(rows)
 		party_entries = []
 		self.postings = []
 		requested: dict[tuple, Decimal] = {}
-		for leg in self.doc.legs:
+		prepared = []
+		for leg in rows:
 			source = load_source_leg(receipt.name, leg.source_pair, leg.source_side)
 			amount, remaining = self._apply_source(leg, source, lock=for_submit)
 			key = (source.posting, source.pair, source.side)
@@ -139,10 +157,22 @@ class ReceiptConversionService:
 						decimal_text(requested[key]), decimal_text(remaining)
 					),
 				)
-			posting = self._apply_target(leg, source, amount, party_entries)
-			if posting:
-				self.postings.append(posting)
+			share = self._apply_target(leg, source, amount, party_entries, strict=use_inputs)
+			prepared.append((leg, source, amount, share))
 		assert_one_currency_per_party(party_entries)
+		if use_inputs:
+			self._rebuild_legs(prepared)
+			self.postings = [
+				LegPosting(audit, source, amount, share.amount, share.rate)
+				for (_row, source, amount, share), audit in zip(prepared, doc.legs, strict=True)
+				if share is not None
+			]
+		else:
+			self.postings = [
+				LegPosting(leg, source, amount, share.amount, share.rate)
+				for leg, source, amount, share in prepared
+				if share is not None
+			]
 		if for_submit and not self.postings:
 			frappe.throw(_("At least one leg needs a Conversion Amount greater than zero."))
 
@@ -163,12 +193,10 @@ class ReceiptConversionService:
 			frappe.throw(_("Target Currency must differ from the Company currency {0}.").format(self.company_currency))
 		if not doc.posting_date:
 			frappe.throw(_("Posting Date is required."))
-		if not doc.legs:
-			frappe.throw(_("At least one Conversion Leg is required."))
 		self.company_places = self.lookups.company_precision(self.company_currency)
 		self.target_places = self.lookups.amount_precision(doc.target_currency)
 
-	def _apply_common_rate(self) -> None:
+	def _apply_common_rate(self, rows) -> None:
 		"""Copy the header business rate onto every leg; the posting rate stays per leg."""
 		doc = self.doc
 		if not cint(doc.get("use_common_rate")):
@@ -177,8 +205,33 @@ class ReceiptConversionService:
 		rate = doc.get("common_target_rate")
 		if to_decimal(rate, _("Common Exchange Rate")) <= 0:
 			frappe.throw(_("Common Exchange Rate must be greater than zero."))
-		for leg in doc.legs:
+		for leg in rows:
 			leg.target_rate = rate
+
+	def _input_rows(self) -> list:
+		"""Rows from the two side tables; the table decides the source side."""
+		doc = self.doc
+		rows = []
+		for table, side in (("payer_rows", PAYER), ("receiver_rows", RECEIVER)):
+			for row in doc.get(table) or []:
+				if not row.get("source_pair"):
+					continue
+				row.source_side = side
+				rows.append(row)
+		return rows
+
+	def _rebuild_legs(self, prepared: list) -> None:
+		"""Mirror the user input into the backend-owned audit legs, one row at a time."""
+		doc = self.doc
+		doc.set("legs", [])
+		for row, _source, _amount, _share in prepared:
+			values = {}
+			for field in frappe.get_meta(LEG_DOCTYPE).fields:
+				if field.fieldtype in ("Section Break", "Column Break", "Button"):
+					continue
+				values[field.fieldname] = row.get(field.fieldname)
+			leg = doc.append("legs", values)
+			set_new_name(leg)
 
 	def _apply_source(self, leg, source: SourceLeg, *, lock: bool) -> tuple[Decimal, Decimal]:
 		doc = self.doc
@@ -212,9 +265,22 @@ class ReceiptConversionService:
 		)
 		return amount, remaining
 
-	def _apply_target(self, leg, source: SourceLeg, amount: Decimal, party_entries: list) -> LegPosting | None:
+	def _apply_target(self, leg, source: SourceLeg, amount: Decimal, party_entries: list, *, strict: bool):
 		doc = self.doc
 		leg.target_currency = doc.target_currency
+		if strict:
+			source_type = source.party_type or None
+			if leg.target_party:
+				if not source_type:
+					_leg_error(leg, _("A row without a source Party cannot set a target Party."))
+				if leg.target_party_type and (leg.target_party_type or None) != source_type:
+					_leg_error(
+						leg,
+						_("Target Party Type must match the source Party Type {0}.").format(source_type),
+					)
+				leg.target_party_type = source_type
+			else:
+				leg.target_party_type = None
 		party_entries.append((source.party_type, source.party, source.account_currency, _("Leg {0}").format(leg.idx)))
 		if amount == 0:
 			leg.update({"target_amount": 0, "posting_exchange_rate": 0, "posted_base_amount": 0})
@@ -236,7 +302,7 @@ class ReceiptConversionService:
 				"posted_base_amount": decimal_text(amount),
 			}
 		)
-		return LegPosting(leg, source, amount, share.amount, share.rate)
+		return share
 
 	def _validate_target_account(self, leg) -> None:
 		validate_target(self.doc.company, self.doc.target_currency, leg, lambda message: _leg_error(leg, message))

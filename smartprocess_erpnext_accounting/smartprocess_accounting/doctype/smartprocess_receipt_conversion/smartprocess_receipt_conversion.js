@@ -12,7 +12,10 @@ frappe.ui.form.on("SmartProcess Receipt Conversion", {
 	},
 	async refresh(frm) {
 		await spConversionForm.refresh(frm);
-		return spBalanceForm.refresh(frm);
+		const result = await spBalanceForm.refresh(frm);
+		spConversionForm.setModeLabel(frm);
+		setTimeout(() => spConversionForm.setModeLabel(frm), 400);
+		return result;
 	},
 	before_submit(frm) {
 		if (!spBalanceForm.isBalance(frm)) {
@@ -30,6 +33,18 @@ frappe.ui.form.on("SmartProcess Receipt Conversion", {
 	},
 	source_receipt(frm) {
 		return spConversionForm.receiptChanged(frm);
+	},
+	payer_rows_add(frm, cdt, cdn) {
+		return spConversionForm.rowAdded(frm, cdt, cdn, "payer_rows", "Payer");
+	},
+	receiver_rows_add(frm, cdt, cdn) {
+		return spConversionForm.rowAdded(frm, cdt, cdn, "receiver_rows", "Receiver");
+	},
+	payer_rows_remove(frm) {
+		spConversionForm.rowRemoved(frm, "payer_rows");
+	},
+	receiver_rows_remove(frm) {
+		spConversionForm.rowRemoved(frm, "receiver_rows");
 	},
 	legs_remove(frm) {
 		if (!spBalanceForm.isBalance(frm)) {

@@ -14,7 +14,9 @@ from frappe.utils import nowdate
 
 from smartprocess_erpnext_accounting.smartprocess_accounting.receipt_conversion_api import (
 	get_conversion_legs,
+	get_target_suggestion,
 	make_receipt_conversion,
+	preview_conversion_sides,
 )
 
 from .conversion_test_support import CONVERSION, HUNDRED_M, ConversionFixtures
@@ -88,7 +90,7 @@ class TestConversionSourceOperations(ConversionFixtures):
 			("SmartProcess Accounting Posting", leg.source_posting),
 		)
 
-	def transfer(self):
+	def transfer(self, amount=HUNDRED_M):
 		return (
 			frappe.get_doc(
 				{
@@ -106,7 +108,38 @@ class TestConversionSourceOperations(ConversionFixtures):
 							"receipt_recipient_type": "Customer",
 							"receipt_recipient": self.customer,
 							"credit_account": self.receivable,
-							"credit_amount": str(HUNDRED_M),
+							"credit_amount": str(amount),
+						}
+					],
+				}
+			)
+			.insert()
+			.submit()
+		)
+
+	def customer_transfer(self, amount=HUNDRED_M):
+		return (
+			frappe.get_doc(
+				{
+					"doctype": DOCUMENT,
+					"operation_type": "Transfer",
+					"company": self.company,
+					"posting_date": nowdate(),
+					"general_reference": frappe.generate_hash(length=10),
+					"receipt_payer_currency": self.base,
+					"receipt_payer_account": self.receivable,
+					"receipt_payer_exchange_rate": 1,
+					"receipt_credit_currency": self.base,
+					"receipt_payer_type": "Customer",
+					"receipt_payer": self.customer,
+					"receipt_receiver_kind": "Customer",
+					"operational_pairs": [
+						{
+							"receipt_recipient_type": "Account",
+							"receipt_currency": self.base,
+							"credit_account": self.generic_account(self.base),
+							"credit_amount": str(amount),
+							"credit_exchange_rate": 1,
 						}
 					],
 				}
@@ -672,6 +705,168 @@ class TestConversionSourceOperations(ConversionFixtures):
 				result = get_conversion_legs(document.name, self.target)
 				self.assertNotIn("error", result)
 				self.assertEqual({leg["source_side"] for leg in result["legs"]}, {"Receiver", "Payer"})
+
+	def test_two_side_rows_are_independent_and_asymmetric(self):
+		transfer = self.transfer(Decimal("1000000000"))
+		draft = make_receipt_conversion(transfer.name, self.target)
+		draft.conversion_rows_mode = 1
+		draft.legs = []
+		for source in make_receipt_conversion(transfer.name, self.target).legs:
+			row = source.as_dict()
+			row.pop("name", None)
+			row.pop("parent", None)
+			row.pop("parentfield", None)
+			if source.source_side == "Payer":
+				row.update(
+					{
+						"conversion_amount": "500000000",
+						"target_rate": "2000000",
+						"target_party_type": None,
+						"target_party": None,
+						"target_account": self.target_receiver,
+					}
+				)
+				draft.append("payer_rows", row)
+			else:
+				row.update(
+					{
+						"conversion_amount": "1000000000",
+						"target_rate": "2500000",
+						"target_party_type": None,
+						"target_party": None,
+						"target_account": self.target_receiver,
+					}
+				)
+				draft.append("receiver_rows", row)
+		self.assertFalse(draft.payer_rows[0].target_party)
+		self.assertFalse(draft.payer_rows[0].target_party_type)
+		self.assertEqual(
+			[(r.source_side, r.source_party_type, r.source_party, r.target_party) for r in draft.payer_rows + draft.receiver_rows],
+			[("Payer", "Customer", self.customer, None), ("Receiver", None, None, None)],
+		)
+		draft.insert()
+		self.assertEqual((len(draft.payer_rows), len(draft.receiver_rows), len(draft.legs)), (1, 1, 2))
+		self.assertEqual({row.source_side for row in draft.legs}, {"Payer", "Receiver"})
+		self.assertEqual(
+			{row.source_side: (row.target_party_type, Decimal(str(row.target_amount))) for row in draft.legs},
+			{"Payer": (None, Decimal("250")), "Receiver": (None, Decimal("400"))},
+		)
+		preview = preview_conversion_sides(
+			self.company,
+			self.target,
+			[row.as_dict() for row in [*draft.payer_rows, *draft.receiver_rows]],
+		)
+		self.assertEqual((preview["sides"]["Payer"]["balanced"], preview["sides"]["Receiver"]["balanced"]), (True, True))
+		self.assertEqual(
+			(preview["sides"]["Payer"]["base_total"], preview["sides"]["Payer"]["target_total"]),
+			("500000000", "250"),
+		)
+		self.assertEqual(
+			(preview["sides"]["Receiver"]["base_total"], preview["sides"]["Receiver"]["target_total"]),
+			("1000000000", "400"),
+		)
+		draft.submit()
+		stored = frappe.get_doc(CONVERSION, draft.name)
+		self.assertEqual((len(stored.payer_rows), len(stored.receiver_rows), len(stored.legs)), (1, 1, 2))
+		legs = {leg.source_side: leg for leg in stored.legs}
+		self.assertPair(
+			stored,
+			legs["Payer"],
+			(legs["Payer"].source_account, "debit", "500000000"),
+			(self.target_receiver, "credit", "250"),
+		)
+		self.assertPair(
+			stored,
+			legs["Receiver"],
+			(legs["Receiver"].source_account, "credit", "1000000000"),
+			(self.target_receiver, "debit", "400"),
+		)
+		payer_suggestion = get_target_suggestion(
+			self.company, legs["Payer"].source_account, "Payer", self.target, "Customer", self.customer
+		)
+		receiver_suggestion = get_target_suggestion(
+			self.company, legs["Receiver"].source_account, "Receiver", self.target, None, None
+		)
+		self.assertEqual(payer_suggestion["target_account"], self.target_receiver)
+		self.assertIsNone(payer_suggestion["target_party"])
+		self.assertEqual(receiver_suggestion["target_account"], self.target_receiver)
+		self.assertIsNone(receiver_suggestion["target_party_type"])
+
+	def test_target_party_type_is_derived_from_the_source_party(self):
+		payment = self.payment()
+		draft = make_receipt_conversion(payment.name, self.target)
+		draft.conversion_rows_mode = 1
+		draft.legs = []
+		receiver = next(leg for leg in make_receipt_conversion(payment.name, self.target).legs if leg.source_side == "Receiver")
+		row = receiver.as_dict()
+		row.update(
+			{
+				"conversion_amount": "40000000",
+				"target_rate": "90000",
+				"target_party_type": "Customer",
+				"target_party": self.target_customer,
+				"target_account": self.target_receivable,
+			}
+		)
+		draft.append("receiver_rows", row)
+		draft.insert()
+		self.assertEqual(draft.receiver_rows[0].target_party_type, "Customer")
+		with self.assertRaises(frappe.ValidationError):
+			bad = make_receipt_conversion(payment.name, self.target)
+			bad.conversion_rows_mode = 1
+			bad.legs = []
+			bad_row = receiver.as_dict()
+			bad_row.update(
+				{
+					"conversion_amount": "40000000",
+					"target_rate": "90000",
+					"target_party_type": "Supplier",
+					"target_party": self.target_customer,
+					"target_account": self.target_receivable,
+				}
+			)
+			bad.append("receiver_rows", bad_row)
+			bad.insert()
+
+	def test_source_summary_lists_both_sides_and_party_titles(self):
+		payment = self.payment()
+		result = get_conversion_legs(payment.name, self.target)
+		self.assertEqual({row["source_side"] for row in result["summary"]}, {"Payer", "Receiver"})
+		self.assertEqual({row["source_side"] for row in result["receiver_legs"]}, {"Receiver"})
+		self.assertEqual({row["source_side"] for row in result["payer_legs"]}, {"Payer"})
+		receiver = next(row for row in result["summary"] if row["source_side"] == "Receiver")
+		self.assertEqual(receiver["source_party_title"], self.customer)
+		self.assertTrue(receiver["eligible"])
+		self.assertIn("original_amount", receiver)
+		self.assertIn("remaining_amount", receiver)
+
+	def test_cancelled_conversions_do_not_enter_target_memory(self):
+		payment = self.payment()
+		draft = make_receipt_conversion(payment.name, self.target)
+		draft.conversion_rows_mode = 1
+		draft.legs = []
+		for leg in make_receipt_conversion(payment.name, self.target).legs:
+			row = leg.as_dict()
+			if leg.source_side == "Receiver":
+				row.update(
+					{
+						"conversion_amount": "40000000",
+						"target_rate": "90000",
+						"target_party_type": "Customer",
+						"target_party": self.target_customer,
+						"target_account": self.target_receivable,
+					}
+				)
+				draft.append("receiver_rows", row)
+		draft.insert()
+		draft.submit()
+		self.assertIsNotNone(
+			get_target_suggestion(self.company, draft.receiver_rows[0].source_account, "Receiver", self.target, "Customer", self.customer)
+		)
+		draft.cancel()
+		self.assertIsNone(
+			get_target_suggestion(self.company, draft.receiver_rows[0].source_account, "Receiver", self.target, "Customer", self.customer)
+		)
 
 	def test_direct_expense_payment_without_a_party(self):
 		doc = frappe.get_doc(

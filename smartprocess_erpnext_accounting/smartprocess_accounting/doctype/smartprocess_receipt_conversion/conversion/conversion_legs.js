@@ -35,6 +35,7 @@ const spConversionLegs = {
 		"remaining_amount",
 	],
 	SUGGESTION_FIELDS: ["target_party_type", "target_party", "target_account"],
+	_titles: {},
 
 	method(path) {
 		return `${this.API}.${path}`;
@@ -114,11 +115,51 @@ const spConversionLegs = {
 	},
 
 	previewPayload(legs) {
-		return (legs || []).map((leg) => ({
-			name: leg.name,
-			conversion_amount: leg.conversion_amount,
-			target_rate: leg.target_rate,
-		}));
+		return (legs || []).map((leg) => {
+			const payload = {
+				name: leg.name,
+				conversion_amount: leg.conversion_amount,
+				target_rate: leg.target_rate,
+			};
+			if (leg.source_side !== undefined) {
+				for (const fieldname of ["source_side", "source_party_type", "target_party_type", "target_party", "target_account"]) {
+					if (leg[fieldname] !== undefined) {
+						payload[fieldname] = leg[fieldname];
+					}
+				}
+			}
+			return payload;
+		});
+	},
+
+	setTitles(parent, titles) {
+		if (parent) {
+			this._titles[parent] = titles || {};
+		}
+	},
+
+	partyTitle(prefix, row) {
+		if (!row) {
+			return "";
+		}
+		const party_type = row[`${prefix}_party_type`];
+		const party = row[`${prefix}_party`];
+		const titles = this._titles[row.parent] || {};
+		return (party_type && party && titles[party_type]?.[party]) || party || "";
+	},
+
+	escape(value) {
+		if (value === null || value === undefined) {
+			return "";
+		}
+		if (typeof frappe !== "undefined" && frappe.utils?.escape_html) {
+			return frappe.utils.escape_html(String(value));
+		}
+		return String(value)
+			.replaceAll("&", "&amp;")
+			.replaceAll("<", "&lt;")
+			.replaceAll(">", "&gt;")
+			.replaceAll('"', "&quot;");
 	},
 
 	previewValue(amount) {

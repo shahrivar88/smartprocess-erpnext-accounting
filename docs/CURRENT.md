@@ -8,6 +8,7 @@ This file is the current architecture map. Design history lives in `docs/v2/` an
 - Currency conversion on `SmartProcess Receipt Conversion` (from a submitted Receipt, Payment or Transfer, or from a balance)
   - Balance mode keeps one source in the header and one or more destination rows in `balance_targets`; `legs` stays the server-owned allocation audit.
   - A v0.8.2 single-target draft or API request is mirrored into one destination row on save; submitted history is never rewritten.
+- Receipt mode stores editable rows in `payer_rows` and `receiver_rows`; `legs` is rebuilt as the audit table. A read-only source summary is rendered from server data, and target type/memory are shared with Balance.
 - Financial Intermediary as a standard ERPNext Party Type
 - Party Account Explorer on standard `GL Entry`
 - Live number separator and trailing-zero display

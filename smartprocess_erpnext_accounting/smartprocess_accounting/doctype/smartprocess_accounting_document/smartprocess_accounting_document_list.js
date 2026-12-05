@@ -74,6 +74,10 @@ frappe.listview_settings["SmartProcess Accounting Document"] = {
 
 	onload(listview) {
 		listview.page?.wrapper?.addClass?.("sp-operation-list");
+		// The title field is standard-filtered by Frappe; keep its list column but
+		// remove it from the permanent filter strip. It stays in the Filter menu.
+		const title_filter = listview.page?.fields_dict?.[listview.meta?.title_field];
+		title_filter?.$wrapper?.addClass?.("hide");
 		// The "all" option is last, but an empty filter stays the default.
 		const type_filter = listview.page.fields_dict.operation_type;
 		if (type_filter && !type_filter.__sp_all_default) {

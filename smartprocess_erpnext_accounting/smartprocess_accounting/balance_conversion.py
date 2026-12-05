@@ -143,9 +143,21 @@ class BalanceConversionService:
 
 	def _validate_targets(self, targets: list) -> None:
 		party_entries = [(self.doc.source_party_type, self.doc.source_party, self.company_currency, _("Source Party"))]
+		source_type = self.doc.source_party_type or None
 		for index, row in enumerate(targets, start=1):
 			row.company_currency = self.company_currency
 			row.target_currency = self.doc.target_currency
+			if row.target_party:
+				if not source_type:
+					_target_error(index, _("A row without a source Party cannot set a target Party."))
+				if row.target_party_type and (row.target_party_type or None) != source_type:
+					_target_error(
+						index,
+						_("Target Party Type must match the source Party Type {0}.").format(source_type),
+					)
+				row.target_party_type = source_type
+			else:
+				row.target_party_type = None
 			amount = self._target_amount(row, index)
 			rate = self._target_rate(row, index)
 			validate_target(

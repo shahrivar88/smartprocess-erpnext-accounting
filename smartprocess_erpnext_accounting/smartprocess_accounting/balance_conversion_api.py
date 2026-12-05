@@ -9,7 +9,7 @@ from smartprocess_erpnext_accounting.smartprocess_accounting.balance_conversion_
 	balance_conversion_sources,
 )
 from smartprocess_erpnext_accounting.smartprocess_accounting.decimal_utils import decimal_text
-from smartprocess_erpnext_accounting.smartprocess_accounting.receipt_conversion_api import get_target_suggestion
+from smartprocess_erpnext_accounting.smartprocess_accounting.receipt_conversion_api import _party_titles, get_target_suggestion
 from smartprocess_erpnext_accounting.smartprocess_accounting.receipt_conversion_source import CONVERSION_DOCTYPE
 from smartprocess_erpnext_accounting.smartprocess_accounting.v2_validation import get_company_currency
 
@@ -38,11 +38,30 @@ def get_balance_summary(
 		"balance_side": BALANCE_SIDE.get(picture.side),
 		"max_convertible": decimal_text(picture.max_convertible),
 		"suggestion": None,
+		"titles": _party_titles(
+			[
+				{
+					"source_party_type": source_party_type,
+					"source_party": source_party,
+				}
+			]
+		),
 	}
 	if target_currency and target_currency != company_currency and picture.source_side:
 		summary["suggestion"] = get_target_suggestion(
 			company, source_account, picture.source_side, target_currency, source_party_type, source_party
 		)
+		if summary["suggestion"]:
+			summary["titles"].update(
+				_party_titles(
+					[
+						{
+							"target_party_type": summary["suggestion"].get("target_party_type"),
+							"target_party": summary["suggestion"].get("target_party"),
+						}
+					]
+				)
+			)
 	return summary
 
 

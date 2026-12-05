@@ -113,7 +113,9 @@ class TestReceiptClientContract(unittest.TestCase):
 		for fieldname in visible:
 			df = meta.get_field(fieldname)
 			self.assertIsNotNone(df, fieldname)
-			self.assertEqual((df.in_list_view, df.in_standard_filter), (1, 1), fieldname)
+			self.assertEqual(df.in_list_view, 1, fieldname)
+			expected_filter = 1 if fieldname in ("payer_party", "receiver_party") else 0
+			self.assertEqual(df.in_standard_filter, expected_filter, fieldname)
 			self.assertEqual(df.read_only, 1, fieldname)
 		for fieldname in (
 			"payer_rate_is_weighted",
