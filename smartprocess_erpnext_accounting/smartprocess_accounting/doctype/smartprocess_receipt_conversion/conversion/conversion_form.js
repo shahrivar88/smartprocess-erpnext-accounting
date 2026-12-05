@@ -42,7 +42,7 @@ const spConversionForm = {
 				touched: new Set(),
 				reverting: false,
 				timer: null,
-				loadRequest: 0,
+				sourceRevision: 0,
 				previewRequest: 0,
 				noteRequest: 0,
 				contextRequest: 0,
@@ -50,6 +50,7 @@ const spConversionForm = {
 				loaded: false,
 				titles: {},
 				sourceSummary: null,
+				summaryReceipt: null,
 				sideSummaries: null,
 			};
 		}
@@ -77,10 +78,12 @@ const spConversionForm = {
 	},
 
 	async refresh(frm) {
+		this.clearSummaries(frm);
 		if (!spConversionSides.isReceiptMode(frm.doc)) {
 			return;
 		}
 		const state = this.state(frm);
+		const isCurrent = this.sourceIsCurrent(frm);
 		const locked = frm.doc.docstatus > 0;
 		for (const grid of this.TABLES) {
 			frm.set_df_property(grid.table, "read_only", locked ? 1 : 0);
@@ -104,6 +107,9 @@ const spConversionForm = {
 		this.setModeLabel(frm);
 		setTimeout(() => this.setModeLabel(frm), 300);
 		await this.loadCompanyCurrency(frm, state);
+		if (!isCurrent()) {
+			return;
+		}
 		if (frm.doc.__islocal) {
 			this.prepareNewDoc(frm);
 		}
@@ -117,14 +123,45 @@ const spConversionForm = {
 		}
 		if (this.hasInputRows(frm)) {
 			state.loaded = true;
+			const isCurrentSource = this.sourceIsCurrent(frm);
 			await this.loadSourceContext(frm);
+			if (!isCurrentSource()) {
+				return;
+			}
 			await this.loadReceiptNote(frm);
-			this.schedulePreview(frm);
+			if (isCurrentSource()) {
+				this.schedulePreview(frm);
+			}
 			return;
 		}
 		if (this.canLoad(frm) && !state.loaded) {
 			await this.loadLegs(frm, false);
+			return;
 		}
+		this.renderSourceSummary(frm);
+		this.renderSideSummaries(frm);
+	},
+
+	clearSummaries(frm) {
+		const state = this.state(frm);
+		state.sourceRevision++;
+		clearTimeout(state.timer);
+		state.sideSummaries = null;
+		frm.fields_dict.source_summary_html?.$wrapper?.html("");
+		for (const grid of this.TABLES) {
+			frm.fields_dict[grid.summary]?.$wrapper?.html("");
+		}
+		this.showReceiptNote(frm, "");
+	},
+
+	sourceIsCurrent(frm) {
+		const state = this.state(frm);
+		const { source_receipt, target_currency } = frm.doc;
+		const docname = frm.docname;
+		const revision = state.sourceRevision;
+		return () => state.doc === frm.doc && frm.docname === docname && state.sourceRevision === revision
+			&& frm.doc.source_receipt === source_receipt && frm.doc.target_currency === target_currency
+			&& spConversionSides.isReceiptMode(frm.doc);
 	},
 
 	setModeLabel(frm) {
@@ -262,6 +299,7 @@ const spConversionForm = {
 
 	async loadReceiptNote(frm) {
 		const state = this.state(frm);
+		const isCurrent = this.sourceIsCurrent(frm);
 		const receipt = frm.doc.source_receipt;
 		if (!spConversionSides.isReceiptMode(frm.doc) || !receipt) {
 			return;
@@ -270,7 +308,7 @@ const spConversionForm = {
 		const counts = await frappe.xcall(spConversionLegs.method("receipt_conversion_api.get_side_skip_counts"), {
 			source_receipt: receipt,
 		});
-		if (request === state.noteRequest && state.doc === frm.doc && frm.doc.source_receipt === receipt) {
+		if (request === state.noteRequest && isCurrent()) {
 			this.showReceiptNote(frm, this.sourceNote(counts));
 		}
 	},
@@ -298,13 +336,12 @@ const spConversionForm = {
 			return;
 		}
 		const state = this.state(frm);
+		this.clearSummaries(frm);
 		state.touched.clear();
 		state.loaded = false;
-		state.loadRequest++;
 		state.sourceSummary = null;
-		state.sideSummaries = null;
+		state.summaryReceipt = null;
 		state.titles = {};
-		this.showReceiptNote(frm, "");
 		for (const grid of this.TABLES) {
 			frm.clear_table(grid.table);
 		}
@@ -360,17 +397,20 @@ const spConversionForm = {
 
 	async loadLegs(frm, merge) {
 		const state = this.state(frm);
-		const docname = frm.docname;
-		const request = ++state.loadRequest;
+		const isCurrent = this.sourceIsCurrent(frm);
+		const request = ++state.contextRequest;
 		const response = await frappe.xcall(spConversionLegs.method("receipt_conversion_api.get_conversion_legs"), {
 			source_receipt: frm.doc.source_receipt,
 			target_currency: frm.doc.target_currency || null,
 		});
-		if (request !== state.loadRequest || frm.docname !== docname || !spConversionSides.isReceiptMode(frm.doc)) {
+		if (request !== state.contextRequest || !isCurrent()) {
+			return;
+		}
+		await this.adoptCompany(frm, state, response?.company);
+		if (request !== state.contextRequest || !isCurrent()) {
 			return;
 		}
 		this.showReceiptNote(frm, this.sourceNote(response));
-		await this.adoptCompany(frm, state, response?.company);
 		this.setContext(frm, response);
 		if (response?.error) {
 			if (!merge) {
@@ -384,7 +424,7 @@ const spConversionForm = {
 			return;
 		}
 		const server = this.serverSides(response);
-		if (merge && state.loaded) {
+		if (merge && (state.loaded || this.hasInputRows(frm))) {
 			this.mergeServerRows(frm, server);
 		} else {
 			this.replaceServerRows(frm, server);
@@ -398,7 +438,9 @@ const spConversionForm = {
 			frappe.show_alert({ message: this.MESSAGES.noLegs, indicator: "orange" });
 		}
 		await spCommonRate.apply(frm);
-		this.schedulePreview(frm);
+		if (isCurrent()) {
+			this.schedulePreview(frm);
+		}
 	},
 
 	serverSides(response) {
@@ -435,14 +477,13 @@ const spConversionForm = {
 					this.applySuggestion(row, source);
 				}
 				kept.push(row);
-				byKey.delete(spConversionLegs.key(row));
 			}
 			frm.doc[grid.table] = kept;
 		}
 	},
 
 	normalizedRow(frm, leg, side) {
-		const row = spConversionLegs.rowFrom(leg, frm.doc.target_currency, Number(leg.conversion_amount) || 0);
+		const row = spConversionLegs.rowFrom(leg, frm.doc.target_currency, Number(leg.remaining_amount) || 0);
 		row.source_side = side;
 		row.target_party_type = row.source_party_type || undefined;
 		return row;
@@ -463,18 +504,26 @@ const spConversionForm = {
 	},
 
 	async loadSourceContext(frm) {
+		if (!frm.doc.source_receipt) {
+			this.renderSourceSummary(frm);
+			this.renderSideSummaries(frm);
+			return;
+		}
 		const state = this.state(frm);
-		const docname = frm.docname;
+		const isCurrent = this.sourceIsCurrent(frm);
 		const request = ++state.contextRequest;
 		const response = await frappe.xcall(spConversionLegs.method("receipt_conversion_api.get_conversion_legs"), {
 			source_receipt: frm.doc.source_receipt,
 			target_currency: frm.doc.target_currency || null,
 		});
-		if (request !== state.contextRequest || frm.docname !== docname || !spConversionSides.isReceiptMode(frm.doc)) {
+		if (request !== state.contextRequest || !isCurrent()) {
+			return;
+		}
+		await this.adoptCompany(frm, state, response?.company);
+		if (request !== state.contextRequest || !isCurrent()) {
 			return;
 		}
 		this.showReceiptNote(frm, this.sourceNote(response));
-		await this.adoptCompany(frm, state, response?.company);
 		this.setContext(frm, response);
 		this.applyFormatters(frm);
 		this.refreshGrids(frm);
@@ -486,11 +535,13 @@ const spConversionForm = {
 		const state = this.state(frm);
 		state.titles = response?.titles || {};
 		state.sourceSummary = response?.summary || [];
+		state.summaryReceipt = frm.doc.source_receipt;
 		spConversionLegs.setTitles(frm.docname, state.titles);
 	},
 
 	async loadSavedContext(frm) {
 		const state = this.state(frm);
+		const isCurrent = this.sourceIsCurrent(frm);
 		const hasSideInputs = this.inputRows(frm).length > 0;
 		const legacy = !hasSideInputs && (frm.doc[this.LEGACY_TABLE] || []).length > 0;
 		for (const grid of this.TABLES) {
@@ -500,12 +551,15 @@ const spConversionForm = {
 		}
 		const rows = hasSideInputs ? this.inputRows(frm) : frm.doc[this.LEGACY_TABLE] || [];
 		state.sourceSummary = this.storedSummary(frm, rows);
+		state.summaryReceipt = frm.doc.source_receipt;
 		state.sideSummaries = this.storedSideSummaries(frm, rows);
+		this.renderSourceSummary(frm);
+		this.renderSideSummaries(frm);
 		try {
 			const titles = await frappe.xcall(spConversionLegs.method("receipt_conversion_api.get_conversion_party_titles"), {
 				conversion_name: frm.doc.name,
 			});
-			if (state.doc === frm.doc) {
+			if (isCurrent()) {
 				state.titles = titles || {};
 				spConversionLegs.setTitles(frm.docname, state.titles);
 				state.sourceSummary = this.storedSummary(frm, rows);
@@ -516,8 +570,6 @@ const spConversionForm = {
 		} catch (error) {
 			// Titles are a display enhancement; stored rows remain readable without them.
 		}
-		this.renderSourceSummary(frm);
-		this.renderSideSummaries(frm);
 	},
 
 	storedSummary(frm, rows) {
@@ -589,11 +641,15 @@ const spConversionForm = {
 			return;
 		}
 		const docname = frm.docname;
+		const state = this.state(frm);
+		const revision = state.sourceRevision;
+		const { source_receipt, target_currency } = frm.doc;
 		const response = await frappe.xcall(spConversionLegs.method("receipt_conversion_api.get_conversion_legs"), {
-			source_receipt: frm.doc.source_receipt,
-			target_currency: frm.doc.target_currency || null,
+			source_receipt,
+			target_currency,
 		});
-		if (frm.docname !== docname || !this.canLoad(frm)) {
+		if (frm.docname !== docname || frm.__sp_conversion !== state || state.sourceRevision !== revision
+			|| frm.doc.source_receipt !== source_receipt || frm.doc.target_currency !== target_currency || !this.canLoad(frm)) {
 			return;
 		}
 		this.showReceiptNote(frm, this.sourceNote(response));
@@ -699,6 +755,7 @@ const spConversionForm = {
 
 	async preview(frm) {
 		const state = this.state(frm);
+		const isCurrent = this.sourceIsCurrent(frm);
 		const rows = this.inputRows(frm);
 		if (frm.doc.docstatus !== 0 || !frm.doc.company || !frm.doc.target_currency || !rows.length) {
 			return;
@@ -709,6 +766,9 @@ const spConversionForm = {
 			target_currency: frm.doc.target_currency,
 			legs: spConversionLegs.previewPayload(rows),
 		});
+		if (request !== state.previewRequest || !isCurrent()) {
+			return;
+		}
 		if (!response) {
 			response = {
 				amounts: await frappe.xcall(spConversionLegs.method("receipt_conversion_api.preview_target_amounts"), {
@@ -719,10 +779,10 @@ const spConversionForm = {
 				sides: null,
 			};
 		}
-		if (request !== state.previewRequest || state.doc !== frm.doc || !spConversionSides.isReceiptMode(frm.doc)) {
-			return;
-		}
 		for (const row of this.inputRows(frm)) {
+			if (request !== state.previewRequest || !isCurrent()) {
+				return;
+			}
 			const amounts = response.amounts || response;
 			if (!amounts || !(row.name in amounts)) {
 				continue;
@@ -732,6 +792,9 @@ const spConversionForm = {
 				await frappe.model.set_value(row.doctype, row.name, "target_amount", value);
 			}
 		}
+		if (request !== state.previewRequest || !isCurrent()) {
+			return;
+		}
 		state.sideSummaries = response.sides || null;
 		this.renderSideSummaries(frm);
 	},
@@ -740,9 +803,13 @@ const spConversionForm = {
 		if (state.companyCurrency !== undefined || !frm.doc.company) {
 			return;
 		}
-		state.companyCurrency = await frappe.xcall(spConversionLegs.method("v2_api.get_company_currency"), {
-			company: frm.doc.company,
+		const company = frm.doc.company;
+		const currency = await frappe.xcall(spConversionLegs.method("v2_api.get_company_currency"), {
+			company,
 		});
+		if (state.doc === frm.doc && frm.doc.company === company) {
+			state.companyCurrency = currency;
+		}
 	},
 
 	confirm(message) {
@@ -848,13 +915,18 @@ const spConversionForm = {
 		if (!wrapper) {
 			return;
 		}
-		const rows = this.state(frm).sourceSummary || [];
+		const state = this.state(frm);
+		const rows = state.summaryReceipt === frm.doc.source_receipt ? state.sourceSummary || [] : [];
 		if (!rows.length) {
 			wrapper.html(`<div class="text-muted small">${this.MESSAGES.emptySummary}</div>`);
 			return;
 		}
+		const tables = this.TABLES.map(({ side }) => this.sourceSummaryTable(frm, side, rows.filter((row) => row.source_side === side)));
+		wrapper.html(tables.join(""));
+	},
+
+	sourceSummaryTable(frm, side, rows) {
 		const escape = spConversionLegs.escape;
-		const labels = spConversionLegs.SIDE_LABELS;
 		const body = rows
 			.map((row) => {
 				const party = row.source_party_title || row.source_party || "";
@@ -864,8 +936,7 @@ const spConversionForm = {
 					? `<span class="text-warning">${escape(statusText)}</span>`
 					: `<span class="text-success">${escape(statusText)}</span>`;
 				return `<tr class="${row.eligible ? "" : "text-muted"}">
-					<td class="text-nowrap">${escape(String(row.pair_index || ""))}${row.source_posting ? `<div class="text-muted small">${escape(row.source_posting)}</div>` : ""}</td>
-					<td>${escape(labels[row.source_side] || row.source_side || "")}</td>
+					<td class="text-nowrap">${escape(String(row.pair_index || ""))}</td>
 					<td>${escape(party)}${id}</td>
 					<td>${escape(row.source_account || "")}</td>
 					<td>${escape(row.source_currency || "")}</td>
@@ -876,27 +947,31 @@ const spConversionForm = {
 				</tr>`;
 			})
 			.join("");
-		const totals = this.sourceTotals(rows, "base");
-		wrapper.html(`<div class="table-responsive"><table class="table table-bordered table-sm" dir="rtl">
-			<thead><tr><th>ردیف</th><th>سمت</th><th>طرف‌حساب</th><th>معین</th><th>ارز</th><th>مبلغ اولیه</th><th>قبلاً تبدیل‌شده</th><th>مانده قابل تبدیل</th><th>وضعیت</th></tr></thead>
-			<tbody>${body}</tbody>${totals}</table></div>`);
+		const title = side === "Payer" ? "پرداخت‌کنندگان" : "دریافت‌کنندگان";
+		return `<div class="table-responsive">
+			<table class="table table-bordered table-sm" dir="rtl">
+				<caption style="caption-side: top">${title}</caption>
+				<thead><tr><th>ردیف</th><th>طرف‌حساب</th><th>معین</th><th>ارز</th><th>مبلغ اولیه</th><th>قبلاً تبدیل‌شده</th><th>مانده قابل تبدیل</th><th>وضعیت</th></tr></thead>
+				<tbody>${body}</tbody>${this.sourceTotals(rows, side)}
+			</table>
+		</div>`;
 	},
 
-	sourceTotals(rows, mode) {
+	sourceTotals(rows, side) {
 		const groups = new Map();
 		for (const row of rows) {
-			const key = `${row.source_side}|${row.source_currency}`;
-			const item = groups.get(key) || { side: row.source_side, currency: row.source_currency, original: 0, converted: 0, remaining: 0 };
+			const currency = row.source_currency;
+			const item = groups.get(currency) || { currency, original: 0, converted: 0, remaining: 0 };
 			item.original += Number(row.original_amount) || 0;
 			item.converted += Number(row.already_converted) || 0;
 			item.remaining += Number(row.remaining_amount) || 0;
-			groups.set(key, item);
+			groups.set(currency, item);
 		}
 		if (!groups.size) {
 			return "";
 		}
 		return `<tfoot>${[...groups.values()]
-			.map((item) => `<tr class="fw-bold"><td colspan="5">جمع ${spConversionLegs.sideLabel(item.side)} (${item.currency})</td>
+			.map((item) => `<tr class="fw-bold"><td colspan="4">جمع ${spConversionLegs.sideLabel(side)} (${spConversionLegs.escape(item.currency)})</td>
 				<td class="text-nowrap">${this.amount(item.original, item.currency)}</td>
 				<td class="text-nowrap">${this.amount(item.converted, item.currency)}</td>
 				<td class="text-nowrap">${this.amount(item.remaining, item.currency)}</td><td></td></tr>`)

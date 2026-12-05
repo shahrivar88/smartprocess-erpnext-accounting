@@ -207,6 +207,30 @@ test("selecting the first currency loads every server leg without a confirmation
 	assert.equal(frm.doc.legs[1].target_party_type, "Customer");
 });
 
+test("initial rows default to their remaining amounts; edited amounts survive refresh and a new currency", async () => {
+	const frm = form();
+	responses.get_conversion_legs = {
+		legs: [
+			serverLeg("Receiver", { remaining_amount: "50000000", conversion_amount: 1 }),
+			serverLeg("Payer", { remaining_amount: "30000000", conversion_amount: 1 }),
+			serverLeg("Payer", { source_pair: "pair-2", remaining_amount: "0", conversion_amount: 1 }),
+		],
+	};
+	await selectCurrency(frm, "USD");
+	const [receiver, payer, used] = frm.doc.legs;
+	assert.deepEqual(frm.doc.legs.map((row) => row.conversion_amount), [50000000, 30000000, 0]);
+	assert.equal(payer.source_posting, "SP-POST-1");
+	payer.conversion_amount = 12000000;
+	receiver.conversion_amount = 0;
+	const split = frm.add_child("payer_rows", { ...payer, name: "split", conversion_amount: 5000000 });
+	responses.get_conversion_legs.legs[1].remaining_amount = "25000000";
+	await spConversionForm.refresh(frm);
+	await selectCurrency(frm, "EUR");
+	assert.deepEqual(frm.doc.legs, [receiver, payer, used, split]);
+	assert.deepEqual(frm.doc.legs.map((row) => row.conversion_amount), [0, 12000000, 0, 5000000]);
+	assert.equal(split.remaining_amount, "25000000");
+});
+
 test("a new Conversion drops Frappe's default Company currency and empty mandatory row", async () => {
 	const frm = form({ __islocal: 1, target_currency: "IRR", legs: [{ doctype: LEG, name: "empty-row" }] });
 	responses.get_company_currency = "IRR";
@@ -419,6 +443,7 @@ test("preview writes only target_amount and never the business rate", async () =
 	await selectCurrency(frm, "USD");
 	const [receiver, payer] = frm.doc.legs;
 	Object.assign(receiver, { conversion_amount: 100000000, target_rate: 90000 });
+	payer.conversion_amount = 0;
 	calls.setValue = [];
 	spConversionForm.rateChanged(frm, LEG, receiver.name);
 	await settle();
@@ -433,6 +458,7 @@ test("receiver and payer are sent independently: 100m/0 and 100m/50m at differen
 	await selectCurrency(frm, "USD");
 	const [receiver, payer] = frm.doc.legs;
 	Object.assign(receiver, { conversion_amount: 100000000, target_rate: 90000 });
+	payer.conversion_amount = 0;
 	spConversionForm.amountChanged(frm);
 	await settle();
 	let sent = calls.xcall.filter((call) => call.method.endsWith("preview_target_amounts")).pop().args.legs;
@@ -480,6 +506,9 @@ test("کل مانده copies the remaining amount and still allows manual amount
 test("submit with every amount zero stops with a Persian message", async () => {
 	const frm = form();
 	await selectCurrency(frm, "USD");
+	for (const row of [...frm.doc.payer_rows, ...frm.doc.receiver_rows]) {
+		row.conversion_amount = 0;
+	}
 	assert.throws(() => spConversionForm.beforeSubmit(frm), /حداقل یک ردیف/);
 	frm.doc.legs[0].conversion_amount = 1;
 	spConversionForm.beforeSubmit(frm);
@@ -968,7 +997,7 @@ test("a new Receipt replaces every row and target input from the previous one", 
 	const frm = form();
 	await selectCurrency(frm, "USD");
 	Object.assign(frm.doc.legs[1], { conversion_amount: 5, target_rate: 90000, target_party: "CUST-9" });
-	responses.get_conversion_legs = { legs: [serverLeg("Receiver", { source_pair: "pair-2" })], titles: {} };
+	responses.get_conversion_legs = { legs: [serverLeg("Receiver", { source_pair: "pair-2", remaining_amount: "0" })], titles: {} };
 	frm.doc.source_receipt = "SP-REC-2";
 	await spConversionForm.receiptChanged(frm);
 	await settle();
@@ -1451,20 +1480,78 @@ test("the new side preview renders both independent summaries", async () => {
 	assert.ok(receiver.htmlText.includes("حساب مقصد الزامی است."));
 });
 
-test("the read-only source summary keeps titles, reasons and per-side totals", async () => {
-	const frm = form();
+function sourceSummaryWrapper(frm) {
 	const wrapper = { htmlText: "", html(value) { this.htmlText = value; return this; } };
 	frm.fields_dict.source_summary_html = { $wrapper: wrapper };
-	spConversionForm.state(frm).sourceSummary = [
-		{ source_side: "Payer", source_party: "CUST-1", source_party_title: "مشتری یک", source_account: "Debtors - SP", source_currency: "IRR", pair_index: 1, original_amount: "100000000", already_converted: "20000000", remaining_amount: "80000000", eligible: true, reason: null },
+	return wrapper;
+}
+
+test("the read-only source summary keeps titles, reasons and per-side totals", async () => {
+	const frm = form();
+	const wrapper = sourceSummaryWrapper(frm);
+	spConversionForm.setContext(frm, { summary: [
+		{ source_side: "Payer", source_party: "CUST-1", source_party_title: "مشتری یک", source_account: "Debtors - SP", source_currency: "IRR", source_posting: "SP-POST-1", pair_index: 1, original_amount: "100000000", already_converted: "20000000", remaining_amount: "80000000", eligible: true, reason: null },
+		{ source_side: "Payer", source_account: "EUR - SP", source_currency: "EUR", pair_index: 2, original_amount: "100", already_converted: "0", remaining_amount: "0", eligible: false },
 		{ source_side: "Receiver", source_party: null, source_party_title: null, source_account: "Bank - SP", source_currency: "IRR", pair_index: 2, original_amount: "100000000", already_converted: "0", remaining_amount: "0", eligible: false, reason: "این ردیف قابل تبدیل نیست." },
-	];
+	] });
 	spConversionForm.renderSourceSummary(frm);
 	assert.ok(wrapper.htmlText.includes("مشتری یک"));
 	assert.ok(wrapper.htmlText.includes("Debtors - SP"));
 	assert.ok(wrapper.htmlText.includes("این ردیف قابل تبدیل نیست."));
 	assert.ok(wrapper.htmlText.includes("جمع پرداخت‌کننده"));
 	assert.ok(wrapper.htmlText.includes("جمع دریافت‌کننده"));
+	const tables = wrapper.htmlText.match(/<table\b[\s\S]*?<\/table>/g);
+	assert.equal(tables.length, 2);
+	assert.ok(tables[0].includes("پرداخت‌کنندگان") && tables[1].includes("دریافت‌کنندگان"));
+	assert.ok(tables[0].includes("Debtors - SP") && !tables[1].includes("Debtors - SP"));
+	assert.ok(tables[1].includes("Bank - SP") && !tables[0].includes("Bank - SP"));
+	assert.ok(tables[0].includes("جمع پرداخت‌کننده (IRR)") && tables[0].includes("جمع پرداخت‌کننده (EUR)"));
+	assert.ok(tables[1].includes("جمع دریافت‌کننده (IRR)") && !tables[1].includes("جمع پرداخت‌کننده"));
+	assert.deepEqual(tables.map((table) => table.match(/<th>/g).length), [8, 8]);
+	assert.doesNotMatch(wrapper.htmlText, /<th>سمت<\/th>|SP-POST-1/);
+});
+
+test("refresh clears the old HTML and ignores the earlier draft summary after changing source", async () => {
+	const frm = form({ target_currency: "USD", legs: [{ doctype: LEG, name: "saved-1", ...serverLeg("Payer") }] });
+	const wrapper = sourceSummaryWrapper(frm);
+	wrapper.html("Previous source summary");
+	let finishOldRequest;
+	let signalOldRequest;
+	const oldRequestStarted = new Promise((resolve) => { signalOldRequest = resolve; });
+	responses.get_conversion_legs = ({ source_receipt }) => {
+		if (source_receipt === "SP-REC-1") {
+			return new Promise((resolve) => {
+				finishOldRequest = resolve;
+				signalOldRequest();
+			});
+		}
+		return { legs: [serverLeg("Receiver", { source_pair: "pair-new" })], summary: [{ source_side: "Receiver", source_account: "New bank" }] };
+	};
+	const oldRefresh = spConversionForm.refresh(frm);
+	assert.equal(wrapper.htmlText, "");
+	await oldRequestStarted;
+	frm.doc.source_receipt = "SP-REC-2";
+	await spConversionForm.receiptChanged(frm);
+	finishOldRequest({ error: "Old warning", summary: [{ source_side: "Payer", source_account: "Old bank" }] });
+	await oldRefresh;
+	assert.match(wrapper.htmlText, /New bank/);
+	assert.doesNotMatch(wrapper.htmlText, /Old bank/);
+	assert.equal(frm.tableProperties["source_receipt:description"], "");
+	assert.deepEqual(frm.doc.legs.map((row) => row.source_pair), ["pair-new"]);
+});
+
+test("an old initial row request cannot write a replacement Conversion form", async () => {
+	const frm = form({ target_currency: "USD" });
+	const wrapper = sourceSummaryWrapper(frm);
+	let finishOldRequest;
+	responses.get_conversion_legs = () => new Promise((resolve) => { finishOldRequest = resolve; });
+	const oldLoad = spConversionForm.loadLegs(frm, false);
+	frm.doc = form({ source_receipt: "", target_currency: "" }).doc;
+	await spConversionForm.refresh(frm);
+	finishOldRequest({ legs: [serverLeg("Payer")], summary: [{ source_side: "Payer", source_account: "Old bank" }] });
+	await oldLoad;
+	assert.deepEqual(frm.doc.legs, []);
+	assert.doesNotMatch(wrapper.htmlText, /Old bank/);
 });
 
 test("a server suggestion never overwrites a manually edited target", async () => {

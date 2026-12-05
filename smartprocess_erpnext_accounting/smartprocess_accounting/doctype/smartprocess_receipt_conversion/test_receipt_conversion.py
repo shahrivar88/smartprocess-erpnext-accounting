@@ -401,15 +401,18 @@ class TestReceiptConversion(ConversionFixtures):
 
 	def test_ineligible_receipt_is_reported_without_legs(self):
 		receipt = self.submitted_receipt()
-		with patch.object(receipt_conversion_api, "_company_currency_sources", return_value=iter(())):
+		with patch.object(receipt_conversion_api, "_source_legs", return_value=[]):
 			with self.assertRaisesRegex(frappe.ValidationError, "no Company-currency"):
 				make_receipt_conversion(receipt.name, self.target)
 			response = get_conversion_legs(receipt.name, self.target)
 		self.assertRegex(response["error"], "no Company-currency")
 		self.assertEqual((response["legs"], response["titles"]), ([], {}))
 		self.assertNotIn("company", response)
-		frappe.db.set_value(RECEIPT, receipt.name, "operation_type", "Payment", update_modified=False)
-		self.assertRegex(get_conversion_legs(receipt.name, self.target)["error"], "is not a Receipt")
+		frappe.db.set_value(RECEIPT, receipt.name, "operation_type", "Currency Conversion", update_modified=False)
+		self.assertRegex(
+			get_conversion_legs(receipt.name, self.target)["error"],
+			r"is not a Receipt, Payment or Transfer document\.$",
+		)
 		frappe.db.set_value(RECEIPT, receipt.name, "operation_type", "Receipt", update_modified=False)
 		frappe.get_doc(RECEIPT, receipt.name).cancel()
 		self.assertRegex(get_conversion_legs(receipt.name, self.target)["error"], "must be submitted")
@@ -531,7 +534,7 @@ class TestReceiptConversion(ConversionFixtures):
 		self.assertEqual((picture.as_of_balance, picture.max_convertible), (Decimal("-150000000"), HUNDRED_M))
 		native = self.balance_source(picture, journal)
 		self.assertEqual((native.item.voucher_type, native.convertible), ("Journal Entry", 0))
-		self.assertIn("Only SmartProcess Receipt and Payment postings", native.reason)
+		self.assertEqual(native.reason, "Only SmartProcess Receipt, Payment and Transfer postings can be converted for now.")
 		self.convert(receipt, payer="40000000")
 		self.simulate_balance_consumption(receipt, payer="30000000")
 		picture = balance_conversion_sources(self.company, "Customer", customer, self.receivable)
@@ -590,7 +593,7 @@ class TestReceiptConversion(ConversionFixtures):
 		doc = self.draft(receipt, receiver=HUNDRED_M)
 		for leg in list(doc.legs):
 			doc.remove(leg)
-		with self.assertRaisesRegex(frappe.ValidationError, "At least one Conversion Leg"):
+		with self.assertRaisesRegex(frappe.ValidationError, r"^At least one Conversion row is required\.$"):
 			doc.insert()
 		self.assertEqual(frappe.db.count(CONVERSION, {"source_receipt": receipt.name}), 0)
 		self.assertEqual(self.remaining(receipt), {"Receiver": HUNDRED_M, "Payer": HUNDRED_M})

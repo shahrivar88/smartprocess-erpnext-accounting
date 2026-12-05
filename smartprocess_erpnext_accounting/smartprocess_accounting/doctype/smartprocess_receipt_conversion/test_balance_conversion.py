@@ -6,6 +6,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from unittest.mock import patch
 
 import frappe
+from frappe.model.meta import get_field_precision
 from frappe.utils import add_days, getdate, nowdate
 
 from smartprocess_erpnext_accounting.smartprocess_accounting import balance_conversion
@@ -149,12 +150,29 @@ class TestBalanceConversion(ConversionFixtures):
 			self.balance("1")
 
 	def test_business_rate_is_kept_and_each_conversion_has_its_own_rate(self):
+		self.assert_conversion_amounts_at_effective_precision()
+
+	def test_business_rate_and_amount_at_zero_currency_precision(self):
+		with patch("frappe.model.meta.get_currency_precision", return_value=0):
+			self.assert_conversion_amounts_at_effective_precision(expected_second_amount=D("543.00"))
+
+	def test_business_rate_and_amount_at_two_currency_places(self):
+		with patch("frappe.model.meta.get_currency_precision", return_value=2):
+			self.assert_conversion_amounts_at_effective_precision(expected_second_amount=D("543.48"))
+
+	def assert_conversion_amounts_at_effective_precision(self, expected_second_amount=None):
+		field = frappe.get_meta("GL Entry").get_field("debit_in_account_currency")
+		precision = get_field_precision(field, currency=self.target)
+		unit = D("1").scaleb(-precision)
 		self.credit_receipt(HUNDRED_M)
 		first, second = self.balance("45000000", rate="90000"), self.balance("50000000", rate="92000")
-		for doc, rate, amount in ((first, "90000", "500"), (second, "92000", "543.48")):
+		for doc, source_amount, rate in ((first, D("45000000"), D("90000")), (second, D("50000000"), D("92000"))):
 			stored = frappe.get_doc(CONVERSION, doc.name)
-			self.assertEqual((D(str(stored.target_rate)), D(str(stored.target_amount))), (D(rate), D(amount)))
-			self.assertEqual({D(str(leg.target_rate)) for leg in stored.legs}, {D(rate)})
+			expected = (source_amount / rate).quantize(unit, rounding=ROUND_HALF_UP)
+			self.assertEqual((D(str(stored.target_rate)), D(str(stored.target_amount))), (rate, expected))
+			self.assertEqual({D(str(leg.target_rate)) for leg in stored.legs}, {rate})
+		if expected_second_amount is not None:
+			self.assertEqual(D(str(second.target_amount)), expected_second_amount)
 		self.assertNotEqual(D(str(second.legs[0].posting_exchange_rate)), D("92000"))
 
 	def test_common_rate_option_does_not_apply_to_balance_mode(self):
