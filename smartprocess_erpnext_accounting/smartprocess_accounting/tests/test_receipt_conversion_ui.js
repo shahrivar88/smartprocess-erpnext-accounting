@@ -774,6 +774,41 @@ test("the list shows mode, source Receipt, date, currency, source Party and amou
 	delete globalThis.__;
 });
 
+test("conversion list resolves titles by type, preserves party IDs and falls back for hidden names", async () => {
+	const settings = frappe.listview_settings["SmartProcess Receipt Conversion"];
+	assert.ok(settings.add_fields.includes("source_party_type"));
+	const rows = ["Customer", "Supplier", "SmartProcess Financial Intermediary", "Customer", "Employee"].map((type, i) => ({
+		name: "SX-" + i, source_party_type: type, source_party: "001",
+	}));
+	const cells = rows.map(row => ({ dataset: { spPartyRow: row.name }, textContent: "001" }));
+	const list = {data: rows, $result: { find: () => ({each: fn => cells.forEach(cell => fn.call(cell))}) }};
+	const previous = {xcall: frappe.xcall, get_meta: frappe.get_meta, ...frappe.model};
+	const requests = [];
+	try {
+		frappe.model.can_read = type => type !== "Employee";
+		frappe.model.with_doctype = async () => {};
+		frappe.get_meta = type => ({ title_field: type === "Customer" ? "customer_name" : type === "SmartProcess Financial Intermediary" ? "intermediary_name" : "supplier_name" });
+		frappe.xcall = async (method, args) => {
+			requests.push(args.doctype);
+			assert.equal(method, "frappe.client.get_list");
+			assert.deepEqual(args.filters.name, ["in", ["001"]]);
+			return [{ name: "001", [args.fields[1]]: args.doctype + " <title>" }];
+		};
+		await settings.refresh(list);
+		assert.deepEqual(requests.sort(), ["Customer", "SmartProcess Financial Intermediary", "Supplier"]);
+		assert.deepEqual(cells.map(cell => cell.textContent), ["Customer <title>", "Supplier <title>", "SmartProcess Financial Intermediary <title>", "Customer <title>", "001"]);
+		const html = settings.formatters.source_party("001", {}, rows[0]);
+		assert.match(html, /source_party,=,001/);
+		assert.match(html, /Customer &lt;title/);
+		assert.equal(settings.formatters.source_party("", {}, {}), "");
+	} finally {
+		frappe.xcall = previous.xcall;
+		frappe.get_meta = previous.get_meta;
+		frappe.model.can_read = previous.can_read;
+		frappe.model.with_doctype = previous.with_doctype;
+	}
+});
+
 test("Balance summary comes from the server, keeps balance and maximum apart and prefills only an empty target", async () => {
 	const frm = balanceForm();
 	responses.get_balance_summary = SUMMARY;
