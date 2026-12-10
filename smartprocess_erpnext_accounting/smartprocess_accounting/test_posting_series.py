@@ -96,12 +96,14 @@ class TestPostingSeriesDatabase(AccountingFixtureTestCase):
 	def test_lock_is_released_after_naming_error_and_rollback(self):
 		lock_name = "sp-post-series-2099"
 		try:
+			posting_series.next_posting_name("2099")
+			self.assertEqual(frappe.db.sql("select is_free_lock(%s)", (lock_name,))[0][0], 1)
 			with patch.object(posting_series, "make_autoname", side_effect=RuntimeError("naming failed")):
 				with self.assertRaises(RuntimeError):
 					posting_series.next_posting_name("2099")
-			held = frappe.db.sql("select get_lock(%s, 0)", (lock_name,))[0][0]
-			self.assertEqual(held, 1)
-			frappe.db.sql("select release_lock(%s)", (lock_name,))
+			self.assertEqual(frappe.db.sql("select is_free_lock(%s)", (lock_name,))[0][0], 1)
+			frappe.db.rollback()
+			self.assertEqual(frappe.db.sql("select is_free_lock(%s)", (lock_name,))[0][0], 1)
 		finally:
 			frappe.db.rollback()
 
