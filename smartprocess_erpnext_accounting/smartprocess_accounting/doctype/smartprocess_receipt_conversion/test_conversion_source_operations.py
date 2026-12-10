@@ -19,7 +19,8 @@ from smartprocess_erpnext_accounting.smartprocess_accounting.receipt_conversion_
 	preview_conversion_sides,
 )
 
-from .conversion_test_support import CONVERSION, HUNDRED_M, ConversionFixtures
+from .conversion_test_support import CONVERSION, HUNDRED_M, POSTING, ConversionFixtures
+from smartprocess_erpnext_accounting.smartprocess_accounting.posting_series import plan_posting_series, parse_posting_name
 
 DOCUMENT = "SmartProcess Accounting Document"
 EXPENSE = "Administrative Expenses - SPV2"
@@ -196,6 +197,25 @@ class TestConversionSourceOperations(ConversionFixtures):
 		if submit:
 			doc.submit()
 		return doc
+
+	def test_new_posting_uses_the_independent_yearly_counter(self):
+		names_before = frappe.get_all(POSTING, pluck="name", limit_page_length=0)
+		plan_before = plan_posting_series(names_before)
+		empty_before = frappe.db.sql("select `current` from `tabSeries` where name=%s", ("",))[0][0]
+		payment = self.payment()
+		names_after = frappe.get_all(POSTING, pluck="name", limit_page_length=0)
+		plan_after = plan_posting_series(names_after)
+		new_names = frappe.get_all(POSTING, filters={"source_document": payment.name}, pluck="name")
+		new_parsed = [parse_posting_name(name) for name in new_names]
+		self.assertTrue(new_parsed and all(new_parsed))
+		year = max(item[0] for item in new_parsed)
+		self.assertTrue(all(item[0] == year for item in new_parsed))
+		self.assertGreater(max(item[1] for item in new_parsed), plan_before.get(year, 0))
+		key = f"SP-POST-{year}-"
+		current = frappe.db.sql("select `current` from `tabSeries` where name=%s", (key,))[0][0]
+		self.assertGreaterEqual(current, plan_after[year])
+		self.assertEqual(frappe.db.sql("select `current` from `tabSeries` where name=%s", ("",))[0][0], empty_before)
+		self.assertTrue(frappe.db.exists(POSTING, {"source_document": payment.name}))
 
 	def test_payment_is_a_source_and_its_payer_and_receiver_have_their_real_sides(self):
 		payment = self.payment()
@@ -835,7 +855,10 @@ class TestConversionSourceOperations(ConversionFixtures):
 		self.assertEqual({row["source_side"] for row in result["receiver_legs"]}, {"Receiver"})
 		self.assertEqual({row["source_side"] for row in result["payer_legs"]}, {"Payer"})
 		receiver = next(row for row in result["summary"] if row["source_side"] == "Receiver")
-		self.assertEqual(receiver["source_party_title"], self.customer)
+		self.assertEqual(
+			receiver["source_party_title"],
+			frappe.get_cached_value("Customer", self.customer, "customer_name") or self.customer,
+		)
 		self.assertTrue(receiver["eligible"])
 		self.assertIn("original_amount", receiver)
 		self.assertIn("remaining_amount", receiver)

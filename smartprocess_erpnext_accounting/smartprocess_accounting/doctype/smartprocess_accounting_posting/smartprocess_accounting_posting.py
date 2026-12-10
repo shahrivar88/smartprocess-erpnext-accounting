@@ -4,6 +4,10 @@ import frappe
 from frappe import _
 from erpnext.controllers.accounts_controller import AccountsController
 
+from smartprocess_erpnext_accounting.smartprocess_accounting.posting_series import (
+	next_posting_name,
+	sync_series_for_name,
+)
 from smartprocess_erpnext_accounting.smartprocess_accounting.posting_units import (
 	cancel_posting_unit,
 	post_posting_unit,
@@ -16,8 +20,15 @@ class SmartProcessAccountingPosting(AccountsController):
 	def company_currency(self):
 		return frappe.get_cached_value("Company", self.company, "default_currency")
 
+	def autoname(self):
+		self.name = next_posting_name()
+
 	def validate(self):
 		validate_posting_unit(self)
+
+	def after_insert(self):
+		# Imported names can be ahead of the counter; advance it without decreasing it.
+		sync_series_for_name(self.name)
 
 	def before_submit(self):
 		if not self.flags.submitted_from_parent:
