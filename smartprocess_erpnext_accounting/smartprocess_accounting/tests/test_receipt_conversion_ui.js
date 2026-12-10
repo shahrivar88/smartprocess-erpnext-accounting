@@ -982,6 +982,21 @@ test("the Balance Target Amount is a row server preview and the rate is never wr
 	assert.equal(Number(frm.doc.balance_targets[0].target_amount), 1111.11, "an invalid rate does not overwrite the last valid amount");
 });
 
+test("Balance refresh computes missing amounts without touching valid destinations or submitted docs", async () => {
+	const missing = targetRow({ conversion_amount: 100000000, target_rate: 90000, target_amount: 0 });
+	const valid = targetRow({ conversion_amount: 100000000, target_rate: 90000, target_amount: 1234 });
+	const frm = balanceForm({ balance_targets: [missing, valid] });
+	await spBalanceForm.refresh(frm);
+	assert.equal(missing.target_amount, 1111.11);
+	assert.equal(valid.target_amount, 1234);
+	assert.equal(missing.target_rate, 90000);
+	assert.equal(frm.doc.balance_targets.length, 2);
+	const count = calls.xcall.length;
+	frm.doc.docstatus = 1;
+	await spBalanceForm.refresh(frm);
+	assert.equal(calls.xcall.length, count);
+});
+
 test("Receipt-mode legs never load for a Balance Conversion", async () => {
 	const frm = balanceForm();
 	responses.get_company_currency = "IRR";

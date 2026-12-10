@@ -105,6 +105,9 @@ const spBalanceForm = {
 		this.renderLegacy(frm);
 		if (frm.doc.docstatus === 0) {
 			await this.loadSummary(frm);
+			if (this.targetRows(frm).some(row => Number(row.conversion_amount) > 0 && Number(row.target_rate) > 0 && !Number(row.target_amount))) {
+				await this.preview(frm, true);
+			}
 		}
 	},
 
@@ -181,6 +184,7 @@ const spBalanceForm = {
 			frm.add_child(this.TARGET_TABLE, {
 				conversion_amount: frm.doc.conversion_amount,
 				target_rate: frm.doc.target_rate,
+				target_amount: frm.doc.target_amount,
 				target_party_type: frm.doc.target_party_type,
 				target_party: frm.doc.target_party,
 				target_account: frm.doc.target_account,
@@ -520,13 +524,13 @@ const spBalanceForm = {
 		state.summaryTimer = setTimeout(() => this.loadSummary(frm), this.DELAY);
 	},
 
-	async preview(frm) {
+	async preview(frm, missingOnly = false) {
 		const state = this.state(frm);
 		const doc = frm.doc;
 		if (!this.isBalance(frm) || doc.docstatus !== 0 || !doc.company || !doc.target_currency) {
 			return;
 		}
-		const candidates = this.activeTargets(frm);
+		const candidates = this.activeTargets(frm).filter(row => !missingOnly || (!Number(row.target_amount) && Number(row.target_rate) > 0));
 		if (candidates.some((row) => !(Number(row.target_rate) > 0))) {
 			frm.set_df_property(this.TARGET_TABLE, "description", this.MESSAGES.invalidRate);
 			frappe.show_alert({ message: this.MESSAGES.invalidRate, indicator: "orange" });
@@ -538,6 +542,8 @@ const spBalanceForm = {
 			return;
 		}
 		const request = ++state.previewRequest;
+		const inputs = new Map(rows.map(row => [row, [row.conversion_amount, row.target_rate]]));
+		const currency = doc.target_currency;
 		const amounts = await frappe.xcall(spConversionLegs.method("receipt_conversion_api.preview_target_amounts"), {
 			company: doc.company,
 			target_currency: doc.target_currency,
@@ -547,7 +553,10 @@ const spBalanceForm = {
 			return;
 		}
 		for (const row of rows) {
+			const [amount, rate] = inputs.get(row);
+			if (doc.docstatus !== 0 || doc.target_currency !== currency || !this.targetRows(frm).includes(row) || row.conversion_amount !== amount || row.target_rate !== rate || (missingOnly && Number(row.target_amount))) continue;
 			const value = spConversionLegs.previewValue(amounts?.[row.name]);
+			if (value === null) continue;
 			if ((row.target_amount ?? null) !== value) {
 				await frappe.model.set_value(row.doctype, row.name, "target_amount", value);
 			}

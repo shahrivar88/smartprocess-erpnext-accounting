@@ -51,6 +51,7 @@ app_include_css = [
 app_include_js = [
 	"/assets/smartprocess_erpnext_accounting/js/smartprocess_numeric.js?v=0.9.4",
 	"/assets/smartprocess_erpnext_accounting/js/native_rate_fields.js?v=0.9.4",
+	"/assets/smartprocess_erpnext_accounting/js/accounting_grid_input.js?v=0.9.4",
 ]
 
 extend_bootinfo = [
