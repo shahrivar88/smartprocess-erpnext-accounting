@@ -90,7 +90,7 @@
   },
   {
    "fieldname": "total_debit",
-   "fieldtype": "Currency",
+   "fieldtype": "Currency", "length": 24,
    "label": "جمع بدهکار به ارز پایه",
    "options": "Company:company:default_currency",
    "read_only": 1
@@ -101,14 +101,14 @@
   },
   {
    "fieldname": "total_credit",
-   "fieldtype": "Currency",
+   "fieldtype": "Currency", "length": 24,
    "label": "جمع بستانکار به ارز پایه",
    "options": "Company:company:default_currency",
    "read_only": 1
   },
   {
    "fieldname": "difference",
-   "fieldtype": "Currency",
+   "fieldtype": "Currency", "length": 24,
    "label": "اختلاف",
    "options": "Company:company:default_currency",
    "read_only": 1

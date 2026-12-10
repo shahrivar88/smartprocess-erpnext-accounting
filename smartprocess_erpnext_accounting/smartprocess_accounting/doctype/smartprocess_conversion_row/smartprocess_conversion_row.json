@@ -62,7 +62,7 @@
   {
    "columns": 1,
    "fieldname": "amount",
-   "fieldtype": "Currency",
+   "fieldtype": "Currency", "length": 24,
    "in_list_view": 1,
    "label": "مبلغ",
    "options": "account_currency"
@@ -78,7 +78,7 @@
   {
    "columns": 2,
    "fieldname": "base_amount",
-   "fieldtype": "Currency",
+   "fieldtype": "Currency", "length": 24,
    "in_list_view": 1,
    "label": "معادل به ارز پایه",
    "options": "Company:company:default_currency",

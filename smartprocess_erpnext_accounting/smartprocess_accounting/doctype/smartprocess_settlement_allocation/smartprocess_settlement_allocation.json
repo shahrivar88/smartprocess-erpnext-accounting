@@ -8,8 +8,8 @@
  "fields": [
   {"columns": 2, "fieldname": "voucher_type", "fieldtype": "Link", "in_list_view": 1, "label": "نوع سند", "options": "DocType", "reqd": 1},
   {"columns": 3, "fieldname": "voucher_no", "fieldtype": "Dynamic Link", "in_list_view": 1, "label": "شماره فاکتور", "options": "voucher_type", "reqd": 1},
-  {"columns": 2, "fieldname": "outstanding_amount", "fieldtype": "Currency", "in_list_view": 1, "label": "مانده فاکتور", "read_only": 1},
-  {"columns": 2, "fieldname": "allocated_amount", "fieldtype": "Currency", "in_list_view": 1, "label": "مبلغ تخصیص", "reqd": 1}
+  {"columns": 2, "fieldname": "outstanding_amount", "fieldtype": "Currency", "length": 24, "in_list_view": 1, "label": "مانده فاکتور", "read_only": 1},
+  {"columns": 2, "fieldname": "allocated_amount", "fieldtype": "Currency", "length": 24, "in_list_view": 1, "label": "مبلغ تخصیص", "reqd": 1}
  ],
  "istable": 1,
  "module": "SmartProcess Accounting",
