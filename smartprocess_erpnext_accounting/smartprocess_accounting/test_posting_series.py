@@ -93,6 +93,17 @@ class TestPostingSeriesDatabase(AccountingFixtureTestCase):
 
 		self.assertEqual(getseries("SP-POST-2099-", 5), "00011")
 
+	def test_controller_syncs_an_explicit_name_before_insert(self):
+		# The import path sets the name before insert; before_insert must advance the
+		# series counter before the document row is written, so a concurrent automatic
+		# name can never allocate the same number.
+		doc = frappe.new_doc(POSTING_DOCTYPE)
+		doc.name = "SP-POST-2097-00021"
+		doc.run_method("before_insert")
+		from frappe.model.naming import getseries
+
+		self.assertEqual(getseries("SP-POST-2097-", 5), "00022")
+
 	def test_lock_is_released_after_naming_error_and_rollback(self):
 		lock_name = "sp-post-series-2099"
 		try:

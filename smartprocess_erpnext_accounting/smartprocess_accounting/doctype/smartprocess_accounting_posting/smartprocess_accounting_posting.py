@@ -26,8 +26,12 @@ class SmartProcessAccountingPosting(AccountsController):
 	def validate(self):
 		validate_posting_unit(self)
 
-	def after_insert(self):
-		# Imported names can be ahead of the counter; advance it without decreasing it.
+	def before_insert(self):
+		# Imported names can be ahead of the counter. Advance the yearly counter
+		# before the row insert so the series row lock is taken first. Taking it in
+		# after_insert (document row, then counter) can deadlock with concurrent
+		# automatic naming, which locks the series row and then inserts its document.
+		# The name is empty for an automatic name, so this is a no-op on that path.
 		sync_series_for_name(self.name)
 
 	def before_submit(self):
