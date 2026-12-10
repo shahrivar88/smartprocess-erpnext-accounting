@@ -850,6 +850,32 @@ test("Balance summary comes from the server, keeps balance and maximum apart and
 	assert.equal(frm.doc.balance_targets[0].target_account, "My USD - SP", "a user target is never replaced");
 });
 
+test("Repeated Balance summaries never append a destination to an existing conversion", async () => {
+	const row = targetRow({ conversion_amount: 1640000000, target_rate: 2679999.346341, target_amount: 611.94, target_party: "CUST-USD", target_account: "Debtors USD - SP" });
+	const frm = balanceForm({ balance_targets: [row], off_balance_conversion: 1 });
+	const original = { ...row };
+	responses.get_balance_summary = SUMMARY;
+	for (let i = 0; i < 4; i++) {
+		await spBalanceForm.loadSummary(frm);
+		assert.equal(frm.doc.balance_targets.length, 1);
+		assert.deepEqual(row, original);
+	}
+});
+
+test("Balance suggestions do not fill a partially entered or manually added destination", async () => {
+	const partial = targetRow({ conversion_amount: 100, target_rate: 0, target_party: "", target_account: "" });
+	const frm = balanceForm({ balance_targets: [partial] });
+	responses.get_balance_summary = SUMMARY;
+	await spBalanceForm.loadSummary(frm);
+	assert.equal(frm.doc.balance_targets.length, 1);
+	assert.equal(partial.target_account, "");
+	const blank = targetRow({ target_party: "", target_account: "", conversion_amount: 0, target_rate: 0, target_amount: 0 });
+	frm.doc.balance_targets.push(blank);
+	await spBalanceForm.loadSummary(frm);
+	assert.equal(frm.doc.balance_targets.length, 2);
+	assert.equal(blank.target_account, "");
+});
+
 test("Balance summary errors are shown on the source and a stale answer is dropped", async () => {
 	const frm = balanceForm();
 	responses.get_balance_summary = { error: "Source Account must be in the Company currency IRR." };

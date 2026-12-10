@@ -479,10 +479,18 @@ const spBalanceForm = {
 	// A suggestion fills only an empty destination row.
 	async prefill(frm, suggestion) {
 		const state = this.state(frm);
-		if (!suggestion?.target_account || state.prefilling) {
+		if (!suggestion?.target_account || state.prefilling || !this.isBalance(frm) || frm.doc.docstatus !== 0) {
 			return;
 		}
-		let row = this.targetRows(frm).find((entry) => !entry.target_account && !entry.target_party);
+		const rows = this.targetRows(frm);
+		// Summary refresh must never create another destination for an existing conversion.
+		// Only initialize a single untouched placeholder (party type may be defaulted).
+		if (rows.length > 1 || rows.some((entry) => this.TARGET_FIELDS
+			.filter((field) => field !== "target_party_type")
+			.some((field) => entry[field] != null && entry[field] !== "" && Number(entry[field]) !== 0))) {
+			return;
+		}
+		let row = rows[0];
 		if (!row) {
 			row = frm.add_child(this.TARGET_TABLE, {
 				company_currency: this.companyCurrency(frm),
