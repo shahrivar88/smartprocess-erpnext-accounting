@@ -59,7 +59,7 @@ const spConversionForm = {
 
 	setup(frm) {
 		const legs = spConversionLegs;
-		frm.set_query("source_receipt", () => ({ filters: legs.SOURCE_FILTERS }));
+		frm.set_query("source_receipt", () => ({ query: legs.method("source_document_query.source_document_query"), filters: legs.SOURCE_FILTERS }));
 		frm.set_query("target_currency", () => ({ filters: legs.currencyFilters(this.state(frm).companyCurrency) }));
 		for (const grid of this.TABLES) {
 			frm.set_query("target_party_type", grid.table, () => ({ filters: { name: ["in", legs.documentPartyTypes()] } }));

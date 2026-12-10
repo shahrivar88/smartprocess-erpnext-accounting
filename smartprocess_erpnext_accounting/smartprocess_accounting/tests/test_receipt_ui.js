@@ -11,6 +11,7 @@ const MODULES = {
 	spFlowText: "flow_text.js",
 	spReceiptNumbers: "receipt_numbers.js",
 	spReceiptForm: "receipt_form.js",
+	spReceiptPartyTitles: "receipt_party_titles.js",
 	spReceiptOperation: "receipt_operation.js",
 	spReceiptHeader: "receipt_header.js",
 	spReceiptPayerHeader: "receipt_payer_header.js",

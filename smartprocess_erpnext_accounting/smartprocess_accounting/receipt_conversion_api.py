@@ -313,8 +313,8 @@ def get_conversion_party_titles(conversion_name: str) -> dict:
 	"""Display titles for the parties of a saved Conversion; one small read-only call."""
 	doc = frappe.get_doc(CONVERSION_DOCTYPE, conversion_name)
 	frappe.has_permission(CONVERSION_DOCTYPE, "read", doc=doc.name, throw=True)
-	rows = []
-	for table in ("payer_rows", "receiver_rows", "legs"):
+	rows = [doc.as_dict()]
+	for table in ("payer_rows", "receiver_rows", "legs", "balance_targets"):
 		rows.extend(row.as_dict() for row in (doc.get(table) or []))
 	return _party_titles(rows)
 
@@ -591,7 +591,9 @@ def _party_titles(legs: list[dict]) -> dict:
 
 
 def _party_title(party_type: str, party: str) -> str:
-	title_field = frappe.get_meta(party_type).title_field
+	from smartprocess_erpnext_accounting.smartprocess_accounting.v2_api import PARTY_DISPLAY_FIELDS
+
+	title_field = PARTY_DISPLAY_FIELDS.get(party_type) or frappe.get_meta(party_type).title_field
 	if not title_field or not frappe.has_permission(party_type, "read", doc=party):
 		return party
 	return frappe.db.get_value(party_type, party, title_field) or party

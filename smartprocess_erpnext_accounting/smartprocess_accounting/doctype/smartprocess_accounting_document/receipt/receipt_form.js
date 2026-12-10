@@ -123,7 +123,9 @@ const spReceiptForm = {
 		spReceiptSummary.render(frm);
 		spReceiptSummary.schedule(frm, 0);
 		spReceiptSettlement.refresh(frm);
+		await spReceiptPartyTitles.loadPartyTitles(frm);
 	},
+
 
 	validate(frm) {
 		if (!spReceiptConfig.isFlow(frm.doc)) {
@@ -143,6 +145,9 @@ const spReceiptForm = {
 		frm.fields_dict.receipt_summary?.$wrapper.toggleClass("sp-receipt-wide-grid", isFlow);
 		this.ownColumns(grid);
 		const properties = isFlow ? this.receiptGridProperties(frm.doc) : this.genericGridProperties();
+		for (const field of ["receipt_recipient", "debit_party", "credit_party"]) {
+			properties.push([field, "formatter", spReceiptPartyTitles.partyFormatter]);
+		}
 		const latest = new Map(properties.map(([fieldname, property, value]) => [`${fieldname}:${property}`, [fieldname, property, value]]));
 		let changed = false;
 		for (const [fieldname, property, value] of latest.values()) {

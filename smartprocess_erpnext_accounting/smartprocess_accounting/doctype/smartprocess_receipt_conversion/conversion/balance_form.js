@@ -109,6 +109,20 @@ const spBalanceForm = {
 				await this.preview(frm, true);
 			}
 		}
+		if (!frm.doc.__islocal && frm.doc.name && !frm.doc.name.startsWith("new-")) {
+			const doc = frm.doc;
+			try {
+				const titles = await frappe.xcall(spConversionLegs.method("receipt_conversion_api.get_conversion_party_titles"), { conversion_name: doc.name });
+				if (frm.doc === doc && this.isBalance(frm)) {
+					spConversionLegs.setTitles(frm.docname, titles);
+					this.applyFormatters(frm);
+					frm.refresh_field(this.TARGET_TABLE);
+					frm.refresh_field("source_party");
+				}
+			} catch (_) {
+				// Display-only enhancement: leave the original link intact.
+			}
+		}
 	},
 
 	applyLayout(frm) {
@@ -212,7 +226,10 @@ const spBalanceForm = {
 		const names = [frm.docname, ...this.targetRows(frm).map((row) => row.name)];
 		for (const [fieldname, formatter] of Object.entries(this.formatters())) {
 			const base = frappe.meta.docfield_map?.["SmartProcess Balance Conversion Target"]?.[fieldname];
-			const docfields = [base, ...names.map((name) => frappe.meta.get_docfield("SmartProcess Balance Conversion Target", fieldname, name))];
+			const grid = frm.fields_dict[this.TARGET_TABLE]?.grid;
+			const docfields = [base, ...names.map((name) => frappe.meta.get_docfield("SmartProcess Balance Conversion Target", fieldname, name)),
+				grid?.fields_map?.[fieldname], ...(grid?.docfields || []).filter(df => df.fieldname === fieldname),
+				...(grid?.grid_rows || []).flatMap(row => (row.docfields || []).filter(df => df.fieldname === fieldname))];
 			for (const docfield of docfields) {
 				if (docfield) {
 					docfield.formatter = formatter;

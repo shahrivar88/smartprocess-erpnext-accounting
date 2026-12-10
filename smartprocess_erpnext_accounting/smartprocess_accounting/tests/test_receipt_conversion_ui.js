@@ -1674,6 +1674,18 @@ test("a server suggestion never overwrites a manually edited target", async () =
 	assert.equal(Number(frm.doc.legs.find((leg) => leg.source_side === "Payer").conversion_amount), 5000000);
 });
 
+test("saved balance targets display party titles without changing IDs or amounts", async () => {
+	const row = {name: "target-row", parent: "SX-TEST", target_party_type: "Customer", target_party: "CU-040008", conversion_amount: 18000000000, target_rate: 2925000};
+	const frm = form({name: "SX-TEST", conversion_mode: "Balance", docstatus: 1, balance_targets: [row]});
+	responses.get_conversion_party_titles = {Customer: {"CU-040008": "امیر اسعد عزیزی $"}};
+	await spBalanceForm.refresh(frm);
+	assert.equal(spBalanceForm.formatters().target_party(row.target_party, {}, row), "امیر اسعد عزیزی $");
+	assert.equal(row.target_party, "CU-040008");
+	assert.equal(row.conversion_amount, 18000000000);
+	assert.equal(row.target_rate, 2925000);
+	assert.equal(frm.doc.balance_targets.length, 1);
+});
+
 (async () => {
 	for (const [name, run] of tests) {
 		reset();

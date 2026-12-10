@@ -134,7 +134,11 @@ const spConversionLegs = {
 
 	setTitles(parent, titles) {
 		if (parent) {
-			this._titles[parent] = titles || {};
+			this._titles[parent] ||= {};
+			for (const [type, entries] of Object.entries(titles || {})) {
+				Object.assign(this._titles[parent][type] ||= {}, entries);
+				for (const [name, title] of Object.entries(entries)) frappe.utils?.add_link_title?.(type, name, title);
+			}
 		}
 	},
 
@@ -145,7 +149,7 @@ const spConversionLegs = {
 		const party_type = row[`${prefix}_party_type`];
 		const party = row[`${prefix}_party`];
 		const titles = this._titles[row.parent] || {};
-		return (party_type && party && titles[party_type]?.[party]) || party || "";
+		return (party_type && party && titles[party_type]?.[party]) || frappe.utils?.get_link_title?.(party_type, party) || party || "";
 	},
 
 	escape(value) {
