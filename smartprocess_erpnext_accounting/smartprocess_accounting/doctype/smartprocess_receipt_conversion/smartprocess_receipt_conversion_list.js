@@ -1,6 +1,16 @@
 // Keep display titles scoped to the fetched list rows. Filters use the stored party ID.
 const spConversionListTitles = new WeakMap();
 
+function spAddConversionDocstatusSort(listview) {
+	const selector = listview.sort_selector;
+	if (!selector?.args?.options || selector.args.options.some((option) => option.fieldname === "docstatus")) {
+		return;
+	}
+	selector.args.options.unshift({ fieldname: "docstatus", label: __("وضعیت سند") });
+	selector.labels = selector.labels || {};
+	selector.labels.docstatus = __("وضعیت سند");
+}
+
 async function spLoadConversionListTitles(listview) {
 	const rows = listview.data;
 	const groups = new Map();
@@ -39,6 +49,23 @@ async function spLoadConversionListTitles(listview) {
 frappe.listview_settings["SmartProcess Receipt Conversion"] = {
 	add_fields: ["source_party_type"],
 	refresh: spLoadConversionListTitles,
+	custom_filter_configs() {
+		return [
+			{
+				fieldname: "docstatus",
+				label: __("وضعیت سند"),
+				fieldtype: "Select",
+				options: [
+					{ value: "0", label: __("پیش‌نویس") },
+					{ value: "1", label: __("ثبت‌شده") },
+					{ value: "2", label: __("لغوشده") },
+				],
+			},
+		];
+	},
+	onload(listview) {
+		spAddConversionDocstatusSort(listview);
+	},
 	formatters: {
 		source_party(value, df, doc) {
 			if (!value) return "";

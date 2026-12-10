@@ -809,6 +809,25 @@ test("conversion list resolves titles by type, preserves party IDs and falls bac
 	}
 });
 
+test("conversion list exposes the standard docstatus filter and sort option", () => {
+	const previous = globalThis.__;
+	globalThis.__ = (text) => text;
+	try {
+		const settings = frappe.listview_settings["SmartProcess Receipt Conversion"];
+		const [status] = settings.custom_filter_configs();
+		assert.equal(status.fieldname, "docstatus");
+		assert.deepEqual(status.options.map((option) => option.value), ["0", "1", "2"]);
+		assert.deepEqual(status.options.map((option) => option.label), ["پیش‌نویس", "ثبت‌شده", "لغوشده"]);
+		const sort_selector = { args: { options: [] }, labels: {} };
+		settings.onload({ sort_selector });
+		assert.equal(sort_selector.args.options[0].fieldname, "docstatus");
+		assert.equal(sort_selector.args.options[0].label, "وضعیت سند");
+	} finally {
+		if (previous === undefined) delete globalThis.__;
+		else globalThis.__ = previous;
+	}
+});
+
 test("Balance summary comes from the server, keeps balance and maximum apart and prefills only an empty target", async () => {
 	const frm = balanceForm();
 	responses.get_balance_summary = SUMMARY;

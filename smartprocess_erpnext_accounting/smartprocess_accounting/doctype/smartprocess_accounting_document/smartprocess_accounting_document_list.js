@@ -11,6 +11,29 @@ const spOperationList = {
 		const text = frappe.format(value, df, { inline: true }, doc);
 		return weighted ? `${text} <span class="text-muted">(ترکیبی وزنی)</span>` : text;
 	},
+
+	docstatusFilter() {
+		return {
+			fieldname: "docstatus",
+			label: __("وضعیت سند"),
+			fieldtype: "Select",
+			options: [
+				{ value: "0", label: __("پیش‌نویس") },
+				{ value: "1", label: __("ثبت‌شده") },
+				{ value: "2", label: __("لغوشده") },
+			],
+		};
+	},
+
+	addDocstatusSort(listview) {
+		const selector = listview.sort_selector;
+		if (!selector?.args?.options || selector.args.options.some((option) => option.fieldname === "docstatus")) {
+			return;
+		}
+		selector.args.options.unshift({ fieldname: "docstatus", label: __("وضعیت سند") });
+		selector.labels = selector.labels || {};
+		selector.labels.docstatus = __("وضعیت سند");
+	},
 };
 
 frappe.listview_settings["SmartProcess Accounting Document"] = {
@@ -69,11 +92,13 @@ frappe.listview_settings["SmartProcess Accounting Document"] = {
 					{ value: "", label: __("همه عملیات") },
 				],
 			},
+			spOperationList.docstatusFilter(),
 		];
 	},
 
 	onload(listview) {
 		listview.page?.wrapper?.addClass?.("sp-operation-list");
+		spOperationList.addDocstatusSort(listview);
 		// The title field is standard-filtered by Frappe; keep its list column but
 		// remove it from the permanent filter strip. It stays in the Filter menu.
 		const title_filter = listview.page?.fields_dict?.[listview.meta?.title_field];

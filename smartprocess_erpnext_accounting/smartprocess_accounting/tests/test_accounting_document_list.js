@@ -20,10 +20,12 @@ function make_listview(can_create) {
 			return this.value;
 		},
 	};
+	const sort_selector = { args: { options: [{ fieldname: "modified", label: "modified" }] }, labels: {} };
 	const listview = {
 		can_create,
 		settings,
 		created: 0,
+		sort_selector,
 		page: {
 			set_primary_action: (label, click, icon) => calls.push({ label, click, icon }),
 			fields_dict: { operation_type: type_field },
@@ -38,7 +40,7 @@ function make_listview(can_create) {
 			}
 		},
 	};
-	return { listview, calls, type_field };
+	return { listview, calls, type_field, sort_selector };
 }
 
 // The Type filter offers the unfiltered list plus the three live operations.
@@ -57,11 +59,21 @@ function make_listview(can_create) {
 	);
 }
 
+// The status quick filter uses the standard docstatus values and the same strip.
+{
+	const [, status] = settings.custom_filter_configs();
+	assert.equal(status.fieldname, "docstatus");
+	assert.deepEqual(status.options.map((option) => option.value), ["0", "1", "2"]);
+	assert.deepEqual(status.options.map((option) => option.label), ["پیش‌نویس", "ثبت‌شده", "لغوشده"]);
+}
+
 // Only the create button's label changes; it still opens the standard new form.
 {
-	const { listview, calls, type_field } = make_listview(true);
+	const { listview, calls, type_field, sort_selector } = make_listview(true);
 	settings.onload(listview);
 	assert.equal(type_field.value, "", "the unfiltered view stays the default");
+	assert.equal(sort_selector.args.options[0].fieldname, "docstatus");
+	assert.equal(sort_selector.args.options[0].label, "وضعیت سند");
 
 	assert.equal(calls.at(-1).label, "افزودن رسید هوشمند");
 	assert.equal(calls.at(-1).icon, "add");
