@@ -273,12 +273,7 @@ class ReceiptConversionService:
 			if leg.target_party:
 				if not source_type:
 					_leg_error(leg, _("A row without a source Party cannot set a target Party."))
-				if leg.target_party_type and (leg.target_party_type or None) != source_type:
-					_leg_error(
-						leg,
-						_("Target Party Type must match the source Party Type {0}.").format(source_type),
-					)
-				leg.target_party_type = source_type
+				leg.target_party_type = leg.target_party_type or source_type
 			else:
 				leg.target_party_type = None
 		party_entries.append((source.party_type, source.party, source.account_currency, _("Leg {0}").format(leg.idx)))

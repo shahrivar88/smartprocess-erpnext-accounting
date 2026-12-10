@@ -59,6 +59,21 @@ class TestBalanceConversion(ConversionFixtures):
 		self.assertLeg(conversion, leg, (self.receivable, "debit", HUNDRED_M), (self.target_receivable, "credit", "1111.11"))
 		self.assertPicture(balance=0, maximum=0)
 
+	def test_customer_to_financial_intermediary_balance_conversion(self):
+		# Existing guarded fixture transaction; no master or posting survives rollback.
+		fi = frappe.get_doc({
+			"doctype": "SmartProcess Financial Intermediary",
+			"intermediary_name": "SP FX Balance " + frappe.generate_hash(length=10),
+			"default_company": self.company,
+			"default_currency": self.target,
+		}).insert()
+		self.credit_receipt(HUNDRED_M)
+		conversion = self.balance(HUNDRED_M, target_party_type=fi.doctype, target_party=fi.name)
+		self.assertEqual(conversion.balance_targets[0].target_party_type, fi.doctype)
+		self.assertEqual(conversion.legs[0].target_party, fi.name)
+		self.assertEqual(conversion.legs[0].target_party_type, fi.doctype)
+		self.assertLeg(conversion, conversion.legs[0], (self.receivable, "debit", HUNDRED_M), (self.target_receivable, "credit", "1111.11"), target_party=fi.name)
+
 	def test_debit_balance_partial_posts_source_credit_and_target_debit(self):
 		receipt = self.debit_receipt(HUNDRED_M)
 		self.assertEqual(self.picture().side, "debit")
@@ -89,7 +104,7 @@ class TestBalanceConversion(ConversionFixtures):
 			[(self.source_posting(first), HUNDRED_M), (self.source_posting(second), D("20000000"))],
 		)
 		self.assertEqual(len(self.gl(conversion)), 4)
-		self.assertLeg(conversion, conversion.legs[0], (self.receivable, "debit", HUNDRED_M), (self.target_receivable, "credit", "1111.11"))
+		self.assertLeg(conversion, conversion.legs[0], (self.receivable, "debit", HUNDRED_M), (self.target_receivable, "credit", "1111.11"), target_party=fi.name)
 		self.assertLeg(conversion, conversion.legs[1], (self.receivable, "debit", "20000000"), (self.target_receivable, "credit", "222.22"))
 		self.assertEqual(D(str(conversion.target_amount)), D("1333.33"))
 		self.assertEqual((self.converted(first), self.converted(second)), (HUNDRED_M, D("20000000")))
@@ -451,7 +466,7 @@ class TestBalanceConversion(ConversionFixtures):
 		picture = self.picture()
 		self.assertEqual((abs(picture.as_of_balance), picture.max_convertible), (D(str(balance)), D(str(maximum))))
 
-	def assertLeg(self, conversion, leg, reversal, target):
+	def assertLeg(self, conversion, leg, reversal, target, *, target_party=None):
 		"""One source reversal + one target line per Leg, balanced in base, never aggregated."""
 		rows = [row for row in self.gl(conversion) if row.voucher_detail_no == leg.name]
 		self.assertEqual(len(rows), 2)
@@ -460,7 +475,7 @@ class TestBalanceConversion(ConversionFixtures):
 		source_row, target_row = by_account[reversal[0]], by_account[target[0]]
 		self.assertEqual(self.amount(source_row, reversal[1]), (D(str(reversal[2])), base))
 		self.assertEqual(self.amount(target_row, target[1]), (D(str(target[2])), base))
-		self.assertEqual((source_row.party, target_row.party), (self.party, self.target_customer))
+		self.assertEqual((source_row.party, target_row.party), (self.party, target_party or self.target_customer))
 		self.assertEqual((source_row.against_voucher_type, source_row.against_voucher), (POSTING, leg.source_posting))
 		self.assertEqual((target_row.against_voucher_type, target_row.against_voucher), (None, None))
 		rate = D(str(leg.posting_exchange_rate))

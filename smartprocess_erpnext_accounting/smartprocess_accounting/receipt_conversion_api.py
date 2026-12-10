@@ -229,8 +229,7 @@ def _target_suggestion_map(company: str, target_currency: str | None, sources: l
 	"""One batched lookup for every source key in a document.
 
 	The first submitted, permission-readable, still-valid target wins per key.
-	``Draft`` and ``Cancelled`` documents never enter the memory. Target type is
-	part of the compatibility check, so a suggestion never changes the source type.
+	``Draft`` and ``Cancelled`` documents never enter the memory. Destination type is independent; each candidate is checked for validity.
 	"""
 	if not target_currency or not sources:
 		return {}
@@ -305,7 +304,7 @@ def _suggestion_matches(source, row) -> bool:
 	if source_type:
 		if not row.get("target_party"):
 			return target_type is None
-		return target_type == source_type
+		return bool(target_type)
 	return target_type is None and not row.get("target_party")
 
 
@@ -490,10 +489,11 @@ def preview_conversion_sides(company: str, target_currency: str, legs: str | lis
 		source_type = row.get("source_party_type") or None
 		target_type = row.get("target_party_type") or None
 		if source_type and row.get("target_party"):
-			if target_type != source_type:
-				issues.append(_("Target Party Type must match the source Party Type {0}.").format(source_type))
+			row.target_party_type = target_type or source_type
 		elif not source_type and (target_type or row.get("target_party")):
 			issues.append(_("A row without a source Party cannot set a target Party."))
+		elif not row.get("target_party"):
+			row.target_party_type = None
 		if amount is None or amount < 0 or not has_company_places(amount, company_places):
 			issues.append(_("Conversion Amount is not valid in the Company currency."))
 		if rate is None or rate <= 0:

@@ -812,7 +812,7 @@ class TestConversionSourceOperations(ConversionFixtures):
 		self.assertEqual(receiver_suggestion["target_account"], self.target_receiver)
 		self.assertIsNone(receiver_suggestion["target_party_type"])
 
-	def test_target_party_type_is_derived_from_the_source_party(self):
+	def test_target_party_type_defaults_to_source_but_rejects_invalid_party(self):
 		payment = self.payment()
 		draft = make_receipt_conversion(payment.name, self.target)
 		draft.conversion_rows_mode = 1
@@ -847,6 +847,29 @@ class TestConversionSourceOperations(ConversionFixtures):
 			)
 			bad.append("receiver_rows", bad_row)
 			bad.insert()
+
+	def test_customer_to_financial_intermediary_receipt_conversion(self):
+		fi = frappe.get_doc({
+			"doctype": "SmartProcess Financial Intermediary",
+			"intermediary_name": "SP FX Receipt " + frappe.generate_hash(length=10),
+			"default_company": self.company,
+			"default_currency": self.target,
+		}).insert()
+		payment = self.payment()
+		draft = make_receipt_conversion(payment.name, self.target)
+		receiver = next(leg for leg in draft.legs if leg.source_side == "Receiver")
+		row = receiver.as_dict()
+		row.update({
+			"conversion_amount": "40000000", "target_rate": "90000",
+			"target_party_type": fi.doctype, "target_party": fi.name,
+			"target_account": self.target_receivable,
+		})
+		draft.conversion_rows_mode = 1
+		draft.legs = []
+		draft.append("receiver_rows", row)
+		draft.insert().submit()
+		self.assertEqual(draft.legs[0].target_party_type, fi.doctype)
+		self.assertEqual(draft.legs[0].target_party, fi.name)
 
 	def test_source_summary_lists_both_sides_and_party_titles(self):
 		payment = self.payment()

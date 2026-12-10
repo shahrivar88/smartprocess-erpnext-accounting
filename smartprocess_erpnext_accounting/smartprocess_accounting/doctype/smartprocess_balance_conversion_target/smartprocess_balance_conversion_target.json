@@ -9,7 +9,7 @@
   {"columns":3,"fieldname":"conversion_amount","fieldtype":"Currency","in_list_view":1,"label":"مبلغ تبدیل","options":"company_currency","reqd":1},
   {"columns":1,"fieldname":"target_rate","fieldtype":"Float","in_list_view":1,"label":"نرخ","precision":"12","reqd":1},
   {"columns":2,"fieldname":"target_amount","fieldtype":"Currency","in_list_view":1,"label":"مبلغ ارز مقصد","options":"target_currency","read_only":1},
-  {"columns":2,"fieldname":"target_party_type","fieldtype":"Link","in_list_view":0,"label":"نوع طرف مقصد","options":"DocType","read_only":1},
+  {"columns":2,"fieldname":"target_party_type","fieldtype":"Link","in_list_view":0,"label":"نوع طرف مقصد","options":"DocType"},
   {"columns":3,"fieldname":"target_party","fieldtype":"Dynamic Link","in_list_view":1,"label":"طرف‌حساب مقصد","options":"target_party_type"},
   {"columns":4,"fieldname":"target_account","fieldtype":"Link","in_list_view":1,"label":"معین مقصد","options":"Account","reqd":1},
   {"fieldname":"company_currency","fieldtype":"Link","hidden":1,"label":"ارز پایه شرکت","options":"Currency","read_only":1},

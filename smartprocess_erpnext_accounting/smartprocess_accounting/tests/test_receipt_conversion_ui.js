@@ -555,10 +555,10 @@ test("leg grid columns are the agreed compact set, in order", () => {
 	]);
 	const width = columns.reduce((total, fieldname) => total + field(legMeta, fieldname).columns, 0);
 	assert.ok(width > 10, "past 10 columns Frappe scrolls the grid instead of truncating headers");
-	for (const fieldname of ["source_side", "source_account", "original_amount", "already_converted", "remaining_amount", "target_amount", "target_party_type"]) {
+	for (const fieldname of ["source_side", "source_account", "original_amount", "already_converted", "remaining_amount", "target_amount"]) {
 		assert.equal(field(legMeta, fieldname).read_only, 1, fieldname);
 	}
-	for (const fieldname of ["conversion_amount", "target_rate", "target_account", "target_party"]) {
+	for (const fieldname of ["conversion_amount", "target_rate", "target_account", "target_party", "target_party_type"]) {
 		assert.ok(!field(legMeta, fieldname).read_only, fieldname);
 	}
 	assert.equal(field(legMeta, "posting_exchange_rate").hidden, 1);
@@ -1388,10 +1388,10 @@ test("the two side grids carry the Receipt input and the audit legs stay read-on
 		assert.equal(field(conversionMeta, fieldname).fieldtype, "Table", fieldname);
 		assert.equal(field(conversionMeta, fieldname).options, LEG, fieldname);
 	}
-	for (const fieldname of ["source_side", "source_account", "original_amount", "already_converted", "remaining_amount", "target_amount", "target_party_type"]) {
+	for (const fieldname of ["source_side", "source_account", "original_amount", "already_converted", "remaining_amount", "target_amount"]) {
 		assert.equal(field(legMeta, fieldname).read_only, 1, fieldname);
 	}
-	for (const fieldname of ["conversion_amount", "target_rate", "target_account", "target_party"]) {
+	for (const fieldname of ["conversion_amount", "target_rate", "target_account", "target_party", "target_party_type"]) {
 		assert.ok(!field(legMeta, fieldname).read_only, fieldname);
 	}
 });
@@ -1525,7 +1525,7 @@ test("a submitted legacy Balance doc renders its stored row without today's bala
 	}
 });
 
-test("the target Party Type follows the source Party Type in both grids", async () => {
+test("the target Party Type defaults to the source but preserves an explicit destination type", async () => {
 	const frm = form();
 	await selectCurrency(frm, "USD");
 	const receiver = frm.doc.legs.find((leg) => leg.source_side === "Receiver");
@@ -1533,9 +1533,22 @@ test("the target Party Type follows the source Party Type in both grids", async 
 	await spConversionForm.partyChanged(frm, LEG, receiver.name);
 	assert.equal(receiver.target_party_type, "Customer");
 	const payer = frm.doc.legs.find((leg) => leg.source_side === "Payer");
-	Object.assign(payer, { conversion_amount: 1000000, target_rate: 90000, target_party: "CUST-3" });
+	Object.assign(payer, { conversion_amount: 1000000, target_rate: 90000, target_party: "FI-3", target_party_type: "SmartProcess Financial Intermediary" });
 	await spConversionForm.partyChanged(frm, LEG, payer.name);
-	assert.equal(payer.target_party_type, "Customer");
+	assert.equal(payer.target_party_type, "SmartProcess Financial Intermediary");
+	await settle();
+});
+
+test("changing destination type clears only dependent destination fields, not amount or rate", async () => {
+	const frm = balanceForm();
+	const row = targetRow({target_party_type: "SmartProcess Financial Intermediary", target_party: "OLD", target_account: "OLD-ACCOUNT", conversion_amount: 1000000, target_rate: 90000});
+	frm.doc.balance_targets = [row];
+	await spBalanceForm.targetPartyTypeChanged(frm, LEG, row.name);
+	assert.equal(row.target_party_type, "SmartProcess Financial Intermediary");
+	assert.equal(row.target_party, "");
+	assert.equal(row.target_account, "");
+	assert.equal(row.conversion_amount, 1000000);
+	assert.equal(row.target_rate, 90000);
 	await settle();
 });
 

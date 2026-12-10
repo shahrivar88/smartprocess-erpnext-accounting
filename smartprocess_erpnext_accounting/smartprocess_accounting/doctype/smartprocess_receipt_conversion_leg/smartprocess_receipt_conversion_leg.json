@@ -19,7 +19,7 @@
   {"columns":2,"fieldname":"original_amount","fieldtype":"Currency","label":"مبلغ اصلی","options":"company_currency","precision":"9","read_only":1,"in_list_view":0},
   {"columns":2,"fieldname":"already_converted","fieldtype":"Currency","label":"قبلاً تبدیل‌شده","options":"company_currency","precision":"9","read_only":1,"in_list_view":0},
   {"columns":1,"fieldname":"fill_remaining","fieldtype":"Button","in_list_view":0,"label":"کل مانده"},
-  {"fieldname":"target_party_type","fieldtype":"Link","label":"نوع طرف مقصد","options":"DocType","in_list_view":0,"read_only":1},
+  {"fieldname":"target_party_type","fieldtype":"Link","label":"نوع طرف مقصد","options":"DocType","in_list_view":0},
   {"fieldname":"source_party_type","fieldtype":"Link","label":"نوع طرف مبدا","options":"DocType","read_only":1,"in_list_view":0},
   {"fieldname":"source_pair","fieldtype":"Data","label":"شناسه ردیف سند مبدأ","read_only":1,"reqd":1,"search_index":1,"in_list_view":0},
   {"fieldname":"source_posting","fieldtype":"Link","label":"سند ثبت مبدا","options":"SmartProcess Accounting Posting","read_only":1,"in_list_view":0},

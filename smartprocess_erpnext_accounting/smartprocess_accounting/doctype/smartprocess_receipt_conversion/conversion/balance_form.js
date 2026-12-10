@@ -308,7 +308,7 @@ const spBalanceForm = {
 	},
 
 	async targetPartyTypeChanged(frm, cdt, cdn) {
-		if (!cdt || !cdn) {
+		if (!cdt || !cdn || this.state(frm).prefilling || frm.doc.docstatus !== 0) {
 			return;
 		}
 		this.schedulePreview(frm);
@@ -316,6 +316,7 @@ const spBalanceForm = {
 		if (row.target_party) {
 			await frappe.model.set_value(cdt, cdn, "target_party", "");
 		}
+		if (row.target_account) await frappe.model.set_value(cdt, cdn, "target_account", "");
 	},
 
 	async targetPartyChanged(frm, cdt, cdn) {
@@ -323,7 +324,7 @@ const spBalanceForm = {
 			return;
 		}
 		const row = frappe.get_doc(cdt, cdn);
-		row.target_party_type = row.target_party ? frm.doc.source_party_type || null : undefined;
+		if (row.target_party && !row.target_party_type) row.target_party_type = frm.doc.source_party_type || null;
 		if (this.state(frm).prefilling || !row.target_party) {
 			this.schedulePreview(frm);
 			return;
@@ -504,7 +505,7 @@ const spBalanceForm = {
 		}
 		state.prefilling = true;
 		try {
-			await frappe.model.set_value(row.doctype, row.name, "target_party_type", suggestion.target_party ? frm.doc.source_party_type || "" : "");
+			await frappe.model.set_value(row.doctype, row.name, "target_party_type", suggestion.target_party ? suggestion.target_party_type || frm.doc.source_party_type || "" : "");
 			await frappe.model.set_value(row.doctype, row.name, "target_party", suggestion.target_party || "");
 			await frappe.model.set_value(row.doctype, row.name, "target_account", suggestion.target_account);
 		} finally {

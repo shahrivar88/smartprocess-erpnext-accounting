@@ -150,12 +150,7 @@ class BalanceConversionService:
 			if row.target_party:
 				if not source_type:
 					_target_error(index, _("A row without a source Party cannot set a target Party."))
-				if row.target_party_type and (row.target_party_type or None) != source_type:
-					_target_error(
-						index,
-						_("Target Party Type must match the source Party Type {0}.").format(source_type),
-					)
-				row.target_party_type = source_type
+				row.target_party_type = row.target_party_type or source_type
 			else:
 				row.target_party_type = None
 			amount = self._target_amount(row, index)

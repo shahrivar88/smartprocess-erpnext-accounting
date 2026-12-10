@@ -239,7 +239,7 @@ const spConversionForm = {
 		row.target_currency = frm.doc.target_currency || "";
 		row.conversion_amount = 0;
 		Object.assign(row, spConversionLegs.clearedTargets());
-		row.target_party_type = row.source_party_type || undefined;
+		row.target_party_type ||= row.source_party_type || undefined;
 		if (spCommonRate.isOn(frm.doc) && spCommonRate.hasRate(frm.doc)) {
 			row.target_rate = frm.doc[spCommonRate.FIELD];
 		}
@@ -282,7 +282,7 @@ const spConversionForm = {
 			delete row.name;
 			row.source_side = grid.side;
 			row.target_currency = frm.doc.target_currency || row.target_currency || "";
-			row.target_party_type = row.source_party_type || undefined;
+			row.target_party_type ||= row.source_party_type || undefined;
 			frm.add_child(grid.table, row);
 		}
 		frm.doc[this.LEGACY_TABLE] = [];
@@ -377,7 +377,7 @@ const spConversionForm = {
 		}
 		for (const row of this.inputRows(frm)) {
 			Object.assign(row, spConversionLegs.clearedTargets(), { target_currency: next });
-			row.target_party_type = row.source_party_type || undefined;
+			row.target_party_type ||= row.source_party_type || undefined;
 		}
 		this.refreshGrids(frm);
 		if (next && this.canLoad(frm)) {
@@ -485,14 +485,14 @@ const spConversionForm = {
 	normalizedRow(frm, leg, side) {
 		const row = spConversionLegs.rowFrom(leg, frm.doc.target_currency, Number(leg.remaining_amount) || 0);
 		row.source_side = side;
-		row.target_party_type = row.source_party_type || undefined;
+		row.target_party_type ||= row.source_party_type || undefined;
 		return row;
 	},
 
 	applySuggestion(row, source) {
 		row.target_party = source.target_party ?? undefined;
 		row.target_account = source.target_account ?? null;
-		row.target_party_type = row.source_party_type || undefined;
+		row.target_party_type = source.target_party_type || row.source_party_type || undefined;
 	},
 
 	applySourceFields(row, server) {
@@ -705,9 +705,11 @@ const spConversionForm = {
 	},
 
 	async partyTypeChanged(frm, cdt, cdn) {
+		if (frm.doc.docstatus !== 0) return;
 		this.targetTouched(frm, cdt, cdn);
 		const row = frappe.get_doc(cdt, cdn);
-		row.target_party_type = row.source_party_type || undefined;
+		if (row.target_party) await frappe.model.set_value(cdt, cdn, "target_party", "");
+		if (row.target_account) await frappe.model.set_value(cdt, cdn, "target_account", "");
 		this.refreshTargetCell(frm, cdn);
 		this.schedulePreview(frm);
 	},
@@ -715,7 +717,7 @@ const spConversionForm = {
 	async partyChanged(frm, cdt, cdn) {
 		this.targetTouched(frm, cdt, cdn);
 		const row = frappe.get_doc(cdt, cdn);
-		row.target_party_type = row.source_party_type || undefined;
+		row.target_party_type ||= row.source_party_type || undefined;
 		this.refreshTargetCell(frm, cdn);
 		if (!row.target_party || row.target_account || !frm.doc.target_currency) {
 			this.schedulePreview(frm);
