@@ -284,11 +284,10 @@ const spReceiptForm = {
 		spReceiptOwnedGrids.add(grid);
 		const setupUserDefinedColumns = grid.setup_user_defined_columns;
 		grid.setup_user_defined_columns = function () {
+			setupUserDefinedColumns?.call(this);
 			if (spReceiptConfig.isFlow(this.frm?.doc)) {
-				this.user_defined_columns = [];
-				return;
+				this.user_defined_columns = spReceiptGridPreferences.visible(this);
 			}
-			return setupUserDefinedColumns.call(this);
 		};
 	},
 };

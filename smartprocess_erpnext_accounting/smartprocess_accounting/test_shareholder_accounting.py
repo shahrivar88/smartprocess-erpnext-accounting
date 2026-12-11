@@ -113,8 +113,9 @@ class TestShareholderFlags(unittest.TestCase):
 		self.assertFalse(state["suggest_current_account"])
 		self.assertFalse(state["show_in_smart_document"])
 		self.assertFalse(state["show_in_party_explorer"])
-		self.assertFalse(sh.in_smart_document())
-		self.assertFalse(sh.show_in_explorer())
+		with patch.object(sh, "_stored", return_value=self.snapshot(**{field: "1" for field in sh.CHILD_FIELDS})):
+			self.assertFalse(sh.in_smart_document())
+			self.assertFalse(sh.show_in_explorer())
 
 	def test_each_child_flag_is_independent_once_the_master_is_on(self):
 		with patch.object(sh, "_stored", return_value=self.snapshot(**{sh.ENABLE_FIELD: "1", sh.SHOW_IN_DOCUMENT_FIELD: "1"})):

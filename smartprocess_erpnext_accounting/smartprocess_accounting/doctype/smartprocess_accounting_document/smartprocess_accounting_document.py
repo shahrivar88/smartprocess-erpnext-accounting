@@ -4,7 +4,11 @@ import frappe
 from erpnext.controllers.accounts_controller import AccountsController
 from frappe import _
 
-from smartprocess_erpnext_accounting.smartprocess_accounting.audit_trail import keep_cancelled_history
+from smartprocess_erpnext_accounting.smartprocess_accounting.audit_trail import (
+	assert_unused_deleted_name,
+	keep_cancelled_history,
+	reserve_deleted_name,
+)
 from smartprocess_erpnext_accounting.smartprocess_accounting.correction import (
 	start_correction as create_correction,
 )
@@ -52,10 +56,14 @@ class SmartProcessAccountingDocument(AccountsController):
 	def company_currency(self, value):
 		self.__dict__["company_currency"] = value
 
+	def autoname(self):
+		reserve_deleted_name(self)
+
 	def before_naming(self):
 		self.naming_series = self._configured_series()
 
 	def validate(self):
+		assert_unused_deleted_name(self)
 		self._guard_lab_writer()
 		self._validate_accounting()
 		apply_display_totals(self)

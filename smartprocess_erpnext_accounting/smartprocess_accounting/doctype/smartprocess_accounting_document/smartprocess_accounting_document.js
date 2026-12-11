@@ -1,7 +1,9 @@
+{% include "smartprocess_erpnext_accounting/public/js/cancelled_document_deletion.js" %}
 {% include "smartprocess_erpnext_accounting/smartprocess_accounting/doctype/smartprocess_accounting_document/receipt/receipt_config.js" %}
 {% include "smartprocess_erpnext_accounting/smartprocess_accounting/doctype/smartprocess_accounting_document/receipt/flow_text.js" %}
 {% include "smartprocess_erpnext_accounting/smartprocess_accounting/doctype/smartprocess_accounting_document/receipt/receipt_numbers.js" %}
 {% include "smartprocess_erpnext_accounting/smartprocess_accounting/doctype/smartprocess_accounting_document/receipt/receipt_party_titles.js" %}
+{% include "smartprocess_erpnext_accounting/smartprocess_accounting/doctype/smartprocess_accounting_document/receipt/receipt_grid_preferences.js" %}
 {% include "smartprocess_erpnext_accounting/smartprocess_accounting/doctype/smartprocess_accounting_document/receipt/receipt_form.js" %}
 {% include "smartprocess_erpnext_accounting/smartprocess_accounting/doctype/smartprocess_accounting_document/receipt/receipt_operation.js" %}
 {% include "smartprocess_erpnext_accounting/smartprocess_accounting/doctype/smartprocess_accounting_document/receipt/receipt_header.js" %}
@@ -41,6 +43,7 @@ for (const side of ["debit", "credit"]) {
 		}
 	},
 	refresh(frm) {
+		void spCancelledDeletion.refresh(frm);
 		// Posting units must cancel only through the Receipt's authorized path; keep
 		// frappe's linked-docs auto-cancel from cancelling them directly.
 		frm.ignore_doctypes_on_cancel_all = ["SmartProcess Accounting Posting", "Payment Entry"];

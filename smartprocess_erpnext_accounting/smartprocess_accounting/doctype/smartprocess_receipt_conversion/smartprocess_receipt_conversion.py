@@ -4,7 +4,11 @@ import frappe
 from frappe import _
 from erpnext.controllers.accounts_controller import AccountsController
 
-from smartprocess_erpnext_accounting.smartprocess_accounting.audit_trail import keep_cancelled_history
+from smartprocess_erpnext_accounting.smartprocess_accounting.audit_trail import (
+	assert_unused_deleted_name,
+	keep_cancelled_history,
+	reserve_deleted_name,
+)
 from smartprocess_erpnext_accounting.smartprocess_accounting.balance_conversion import BalanceConversionService
 from smartprocess_erpnext_accounting.smartprocess_accounting.posting import (
 	assert_native_posting_contract,
@@ -21,6 +25,9 @@ DEFAULT_NAMING_SERIES = "SP-FX-.YYYY.-.#####"
 
 
 class SmartProcessReceiptConversion(AccountsController):
+	def autoname(self):
+		reserve_deleted_name(self)
+
 	def before_naming(self):
 		self.naming_series = self._configured_series()
 
@@ -36,6 +43,7 @@ class SmartProcessReceiptConversion(AccountsController):
 		return value
 
 	def validate(self):
+		assert_unused_deleted_name(self)
 		if self.conversion_mode == BALANCE_MODE:
 			# Balance mode has one header rate; the common-rate option is Receipt-only.
 			self.use_common_rate = 0

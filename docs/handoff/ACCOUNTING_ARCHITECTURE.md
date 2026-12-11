@@ -62,7 +62,7 @@ Implementation: `BalanceConversionService._off_balance_source` in `balance_conve
 ## Cancel
 
 - Submitted Conversion cancel reverses GL/PLE and restores convertible remainder for normal mode.
-- Cancelled Conversion is a permanent audit row (delete blocked).
+- Cancelled Conversion with accounting history is a permanent audit row (delete blocked). The opt-in controlled deletion path is restricted to cancelled documents with no financial history/dependencies, native delete permission, a manager role and a reason.
 
 ## Key modules
 

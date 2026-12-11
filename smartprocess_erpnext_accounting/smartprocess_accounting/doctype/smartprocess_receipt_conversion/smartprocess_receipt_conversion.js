@@ -1,3 +1,4 @@
+{% include "smartprocess_erpnext_accounting/public/js/cancelled_document_deletion.js" %}
 {% include "smartprocess_erpnext_accounting/smartprocess_accounting/doctype/smartprocess_accounting_document/receipt/receipt_numbers.js" %}
 {% include "smartprocess_erpnext_accounting/smartprocess_accounting/doctype/smartprocess_receipt_conversion/conversion/conversion_legs.js" %}
 {% include "smartprocess_erpnext_accounting/smartprocess_accounting/doctype/smartprocess_receipt_conversion/conversion/conversion_sides.js" %}
@@ -11,6 +12,7 @@ frappe.ui.form.on("SmartProcess Receipt Conversion", {
 		spBalanceForm.setup(frm);
 	},
 	async refresh(frm) {
+		void spCancelledDeletion.refresh(frm);
 		await spConversionForm.refresh(frm);
 		const result = await spBalanceForm.refresh(frm);
 		spConversionForm.setModeLabel(frm);

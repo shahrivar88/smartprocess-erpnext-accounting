@@ -22,6 +22,8 @@ Cancelled proofs live in [`docs/archive/`](docs/archive/README.md).
 - Reuse standard ERPNext settings instead of duplicating them.
 - Use Frappe-native UI, permissions, workflow, and audit history.
 - Do not build a spreadsheet-like custom accounting UI.
+- Preserve site/user form customizations, GridView column order and widths, List View settings and saved filters on upgrades. Never reset saved preferences merely to apply defaults. Keep accounting-required fields accessible and use native permissions.
+- Cancelled financial documents may be deleted only via the opt-in, reason-bearing, permission-checked native deletion path when no accounting history or dependencies exist. Never delete posting units or ledger history.
 - Make each change reversible and cover it with tests.
 - Report changed files, tests, risks, and rollback steps at every stage.
 

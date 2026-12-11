@@ -11,6 +11,7 @@ const MODULES = {
 	spFlowText: "flow_text.js",
 	spReceiptNumbers: "receipt_numbers.js",
 	spReceiptForm: "receipt_form.js",
+	spReceiptGridPreferences: "receipt_grid_preferences.js",
 	spReceiptPartyTitles: "receipt_party_titles.js",
 	spReceiptOperation: "receipt_operation.js",
 	spReceiptHeader: "receipt_header.js",
@@ -1101,6 +1102,22 @@ test("36 the preview names the fee only when the Payment carries one", () => {
 		doc,
 	);
 	assert.ok(!withoutFee.includes("کارمزد پرداخت"));
+});
+
+test("native user grid preferences survive switches without writing saved settings", () => {
+	const saved = [{fieldname: "credit_amount", hidden: 1, width: 220, sticky: true}, {fieldname: "receipt_recipient", width: 180}];
+	const grid = {frm: {doc: {operation_type: "Payment"}}, fields_map: {
+		debit_amount: {fieldname: "debit_amount", hidden: 0, columns: 2},
+	}, user_defined_columns: saved, setup_user_defined_columns() {this.user_defined_columns = saved;}};
+	spReceiptForm.ownColumns(grid);
+	grid.setup_user_defined_columns();
+	assert.deepEqual(grid.user_defined_columns.map(df => [df.fieldname, df.width]), [["debit_amount", 220], ["receipt_recipient", 180]]);
+	assert.equal(grid.user_defined_columns[0].sticky, true);
+	assert.equal(saved[0].fieldname, "credit_amount");
+	assert.equal(grid.fields_map.debit_amount.width, undefined);
+	grid.frm.doc.operation_type = "Currency Conversion";
+	grid.setup_user_defined_columns();
+	assert.equal(grid.user_defined_columns, saved);
 });
 
 test("modules stay small and are included by the form", () => {
