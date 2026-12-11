@@ -6,10 +6,10 @@ smartprocess_erpnext_accounting.manual_invoice_rate = {
 
 	async enabled() {
 		if (this._enabled === null) {
-			this._enabled = Boolean(await frappe.db.get_single_value(
+			this._enabled = Boolean(Number(await frappe.db.get_single_value(
 				"SmartProcess Accounting Settings",
 				"enable_manual_invoice_rate_feature",
-			));
+			)));
 		}
 		return this._enabled;
 	},
@@ -23,17 +23,80 @@ smartprocess_erpnext_accounting.manual_invoice_rate = {
 		return !!(frm.doc.currency && company_currency && frm.doc.currency !== company_currency);
 	},
 
+	// A form instance can be reused for another document. Never carry a rate
+	// or manual-entry state across documents, companies or currencies.
+	rate_context(frm) {
+		return JSON.stringify([frm.doc.company, frm.doc.currency, this.company_currency(frm)]);
+	},
+
+	sync_context(frm) {
+		const context = this.rate_context(frm);
+		if (frm._sp_rate_doc !== frm.doc) {
+			frm._sp_rate_doc = frm.doc;
+			frm._sp_rate_context = context;
+			frm._sp_manual_rate = !frm.is_new() && flt(frm.doc.conversion_rate) > 0;
+			frm._sp_user_editing_rate = false;
+		} else if (frm._sp_rate_context !== context) {
+			frm._sp_rate_context = context;
+			frm._sp_manual_rate = false;
+			frm._sp_user_editing_rate = false;
+		}
+	},
+
 	setup(frm) {
 		frm._sp_clearing_rate = false;
-		frm._sp_user_editing_rate = false;
-		frm._sp_last_currency = frm.doc.currency;
-		frm._sp_manual_rate = !frm.is_new() && flt(frm.doc.conversion_rate) > 0;
+		this.sync_context(frm);
+		this.install_rate_guard(frm);
+	},
+
+	// ERPNext posting_date triggers currency(), which asks get_exchange_rate
+	// again even when the currency pair is unchanged. Preserve the explicitly
+	// entered/saved rate at that lookup boundary, before native code can
+	// overwrite it (or recalculate margins/taxes using a zero lookup).
+	// Only this invoice controller instance is wrapped, not ERPNext globals.
+	install_rate_guard(frm) {
+		const controller = frm.cscript;
+		if (!controller || typeof controller.get_exchange_rate !== "function" ||
+			controller._sp_manual_lookup_guard) {
+			return;
+		}
+		const original = controller.get_exchange_rate;
+		const feature = this;
+		controller.get_exchange_rate = function (date, from, to, callback) {
+			if (feature._enabled !== true || frm.doc.docstatus !== 0) {
+				return original.call(this, date, from, to, callback);
+			}
+			feature.sync_context(frm);
+			const doc = frm.doc;
+			const context = feature.rate_context(frm);
+			const same_pair = from === doc.currency && to === feature.company_currency(frm);
+			const protected_rate = () => feature._enabled === true && frm.doc.docstatus === 0 &&
+				same_pair && feature.is_foreign(frm) && frm._sp_manual_rate &&
+				flt(frm.doc.conversion_rate) > 0;
+			if (protected_rate()) {
+				callback(flt(doc.conversion_rate));
+				return Promise.resolve();
+			}
+			return original.call(this, date, from, to, (rate) => {
+				// A late response must not overwrite a new document, a changed
+				// currency pair, or a manual rate entered while awaiting lookup.
+				if (feature._enabled === true && (frm.doc !== doc ||
+					feature.rate_context(frm) !== context ||
+					frm.doc.docstatus !== 0)) {
+					return;
+				}
+				callback(protected_rate() ? flt(frm.doc.conversion_rate) : rate);
+			});
+		};
+		controller._sp_manual_lookup_guard = true;
 	},
 
 	async refresh(frm) {
 		if (!(await this.enabled())) {
 			return;
 		}
+		this.sync_context(frm);
+		this.install_rate_guard(frm);
 		this.schedule_apply(frm);
 		this.bind_input(frm);
 	},
@@ -105,10 +168,8 @@ smartprocess_erpnext_accounting.manual_invoice_rate = {
 			return;
 		}
 		ctrl._sp_rate_bound = true;
-		$input.on("focus.sp_rate", () => {
-			frm._sp_user_editing_rate = true;
-		});
 		$input.on("input.sp_rate change.sp_rate", () => {
+			this.sync_context(frm);
 			frm._sp_user_editing_rate = true;
 			frm._sp_manual_rate = true;
 		});
@@ -118,13 +179,11 @@ smartprocess_erpnext_accounting.manual_invoice_rate = {
 		if (!(await this.enabled())) {
 			return;
 		}
-		if (frm.doc.docstatus !== 0 || !frm.is_new()) {
+		if (frm.doc.docstatus !== 0) {
 			return;
 		}
-		if (frm._sp_last_currency !== frm.doc.currency) {
-			frm._sp_manual_rate = false;
-			frm._sp_last_currency = frm.doc.currency;
-		}
+		this.sync_context(frm);
+		this.install_rate_guard(frm);
 		this.schedule_apply(frm);
 	},
 
@@ -135,6 +194,7 @@ smartprocess_erpnext_accounting.manual_invoice_rate = {
 		if (frm._sp_clearing_rate || frm.doc.docstatus !== 0) {
 			return;
 		}
+		this.sync_context(frm);
 		if (frm._sp_user_editing_rate && flt(frm.doc.conversion_rate) > 0) {
 			frm._sp_manual_rate = true;
 			this.schedule_apply(frm);
@@ -142,8 +202,11 @@ smartprocess_erpnext_accounting.manual_invoice_rate = {
 		}
 		if (frm.is_new() && !frm._sp_manual_rate && this.is_foreign(frm) && flt(frm.doc.conversion_rate) > 0) {
 			frm._sp_clearing_rate = true;
-			frm.set_value("conversion_rate", 0);
-			frm._sp_clearing_rate = false;
+			try {
+				await frm.set_value("conversion_rate", 0);
+			} finally {
+				frm._sp_clearing_rate = false;
+			}
 		}
 		this.schedule_apply(frm);
 	},
@@ -171,16 +234,16 @@ smartprocess_erpnext_accounting.manual_invoice_rate = {
 			smartprocess_erpnext_accounting.manual_invoice_rate.setup(frm);
 		},
 		refresh(frm) {
-			smartprocess_erpnext_accounting.manual_invoice_rate.refresh(frm);
+			return smartprocess_erpnext_accounting.manual_invoice_rate.refresh(frm);
 		},
 		currency(frm) {
-			smartprocess_erpnext_accounting.manual_invoice_rate.currency(frm);
+			return smartprocess_erpnext_accounting.manual_invoice_rate.currency(frm);
 		},
 		conversion_rate(frm) {
-			smartprocess_erpnext_accounting.manual_invoice_rate.conversion_rate(frm);
+			return smartprocess_erpnext_accounting.manual_invoice_rate.conversion_rate(frm);
 		},
 		validate(frm) {
-			smartprocess_erpnext_accounting.manual_invoice_rate.validate(frm);
+			return smartprocess_erpnext_accounting.manual_invoice_rate.validate(frm);
 		},
 	});
 });

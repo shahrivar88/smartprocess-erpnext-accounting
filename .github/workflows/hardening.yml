@@ -25,6 +25,7 @@ jobs:
           node-version: "20"
       - name: Isolated JavaScript contracts
         run: |
+          node smartprocess_erpnext_accounting/smartprocess_accounting/tests/test_manual_invoice_conversion_rate.js
           node smartprocess_erpnext_accounting/smartprocess_accounting/tests/test_receipt_ui.js
           node smartprocess_erpnext_accounting/smartprocess_accounting/tests/test_settlement_workbench.js
           node smartprocess_erpnext_accounting/smartprocess_accounting/tests/test_receipt_conversion_ui.js
