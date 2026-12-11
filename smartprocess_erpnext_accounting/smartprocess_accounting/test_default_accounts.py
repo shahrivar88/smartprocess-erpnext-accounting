@@ -211,9 +211,18 @@ class TestDefaultAccountReader(unittest.TestCase):
 		with self.assertRaises(ValueError):
 			da.get_default_account("A", "USD", "Expense")
 
-	def test_shareholder_current_requires_a_payable_account(self):
-		self.assertIsNone(rules().row_problem(row(1, "A", "USD", "Shareholder Current", "Creditors USD - A")))
-		self.assertEqual(
-			rules().row_problem(row(1, "A", "USD", "Shareholder Current", "Debtors - A")),
-			_(da.MSG_TYPE).format(1, "Debtors - A", _("Payable"), _("Receivable")),
-		)
+	def test_shareholder_current_accepts_both_ledger_types_only(self):
+		for account, currency in (("Creditors USD - A", "USD"), ("Debtors - A", "USD"), ("Debtors IRR - A", "IRR")):
+			self.assertIsNone(rules().row_problem(row(1, "A", currency, "Shareholder Current", account)))
+		for account, currency, actual in (("Bank USD - A", "USD", "Bank"), ("Cash IRR - A", "IRR", "Cash"), ("Sales - A", "IRR", "Income Account")):
+			self.assertEqual(
+				rules().row_problem(row(1, "A", currency, "Shareholder Current", account)),
+				_(da.MSG_TYPE).format(1, account, f"{_('Receivable')} / {_('Payable')}", _(actual)),
+			)
+		for account in ("Old Debtors - A", "Debtors Group - A", "Debtors USD - B", "Debtors USD - A"):
+			self.assertIsNotNone(rules().row_problem(row(1, "A", "USD", "Shareholder Current", account)))
+
+	def test_shareholder_current_reader_accepts_receivable_and_payable(self):
+		for account in ("Debtors - A", "Creditors USD - A"):
+			self.assertEqual(self.read(account, purpose="Shareholder Current")[0], account)
+		self.assertEqual(self.read("Debtors IRR - A", currency="IRR", purpose="Shareholder Current")[0], "Debtors IRR - A")

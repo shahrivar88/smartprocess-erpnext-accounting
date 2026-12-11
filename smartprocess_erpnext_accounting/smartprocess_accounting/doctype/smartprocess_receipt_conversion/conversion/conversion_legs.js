@@ -12,7 +12,7 @@ const spConversionLegs = {
 		"SmartProcess Financial Intermediary": "Receivable",
 		Supplier: "Payable",
 		Employee: "Payable",
-		Shareholder: "Payable",
+		Shareholder: ["in", ["Receivable", "Payable"]],
 	},
 	documentPartyTypes() {
 		const flags = (typeof frappe !== "undefined" && frappe.boot?.smartprocess_accounting?.shareholder_accounting) || {};

@@ -523,6 +523,7 @@ test("account and party filters follow the target currency and the chosen Party"
 	});
 	assert.equal(spConversionLegs.accountFilters("SP", "USD", "Customer", "CUST-1").account_type, "Receivable");
 	assert.equal(spConversionLegs.accountFilters("SP", "USD", "Supplier", "SUP-1").account_type, "Payable");
+	assert.deepEqual(spConversionLegs.accountFilters("SP", "USD", "Shareholder", "SH-1").account_type, ["in", ["Receivable", "Payable"]]);
 	assert.deepEqual(spConversionLegs.currencyFilters("IRR"), { enabled: 1, name: ["!=", "IRR"] });
 });
 
@@ -550,6 +551,7 @@ test("leg grid columns are the agreed compact set, in order", () => {
 		"conversion_amount",
 		"target_rate",
 		"target_amount",
+		"target_party_type",
 		"target_party",
 		"target_account",
 	]);

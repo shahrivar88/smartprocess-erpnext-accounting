@@ -162,7 +162,8 @@ class TestDefaultAccountPickerFilter(unittest.TestCase):
 
 	def test_client_account_types_match_the_server(self):
 		for purpose, account_type in da.ACCOUNT_TYPES.items():
-			self.assertEqual(self.filters({"account_purpose": purpose})["account_type"], account_type)
+			expected = ["in", list(account_type)] if isinstance(account_type, tuple) else account_type
+			self.assertEqual(self.filters({"account_purpose": purpose})["account_type"], expected)
 
 
 @unittest.skipUnless(which("node"), "node is not available")

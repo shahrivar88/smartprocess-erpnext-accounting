@@ -68,8 +68,8 @@ class TestShareholderSettingsContract(unittest.TestCase):
 		for fieldname in sh.CHILD_FIELDS:
 			self.assertIn("کلید اصلی", fields[fieldname]["description"], fieldname)
 
-	def test_shareholder_current_is_payable_and_not_an_invoice_purpose(self):
-		self.assertEqual(da.ACCOUNT_TYPES[sh.CURRENT_PURPOSE], "Payable")
+	def test_shareholder_current_accepts_both_ledger_types_and_not_an_invoice_purpose(self):
+		self.assertEqual(da.ACCOUNT_TYPES[sh.CURRENT_PURPOSE], ("Receivable", "Payable"))
 		self.assertNotIn(sh.CURRENT_PURPOSE, da.OPERATIONAL_PURPOSES)
 		options = load(ROW_JSON)["fields"]
 		purpose = next(df for df in options if df["fieldname"] == "account_purpose")

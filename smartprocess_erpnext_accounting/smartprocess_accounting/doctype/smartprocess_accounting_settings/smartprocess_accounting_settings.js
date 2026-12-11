@@ -4,7 +4,7 @@ const SP_DEFAULT_ACCOUNT_TYPES = {
 	Payable: "Payable",
 	Bank: "Bank",
 	Cash: "Cash",
-	"Shareholder Current": "Payable",
+	"Shareholder Current": ["in", ["Receivable", "Payable"]],
 };
 // Purpose labels are translated with this context so the global "Receivable"/"Payable" labels stay untouched.
 const SP_DEFAULT_ACCOUNT_ROW = "SmartProcess Default Account";

@@ -24,13 +24,13 @@ ERPNEXT_FIRST = "ERPNext First"
 PRIORITIES = (SMARTPROCESS_FIRST, ERPNEXT_FIRST)
 DEFAULT_PRIORITY = ERPNEXT_FIRST
 
-# Account Purpose -> the standard Account.account_type it requires.
+# Account Purpose -> accepted standard Account.account_type(s).
 ACCOUNT_TYPES = {
 	"Receivable": "Receivable",
 	"Payable": "Payable",
 	"Bank": "Bank",
 	"Cash": "Cash",
-	"Shareholder Current": "Payable",
+	"Shareholder Current": ("Receivable", "Payable"),
 }
 # Invoice forms only read Receivable and Payable. Bank/Cash are stored only.
 # Shareholder Current is read by shareholder_accounting, not by invoices.
@@ -141,9 +141,10 @@ class DefaultAccountRules:
 		if cint(account.is_group):
 			return _(MSG_GROUP).format(row.idx, name)
 		expected = ACCOUNT_TYPES[row.account_purpose]
-		if account.account_type != expected:
+		allowed = expected if isinstance(expected, tuple) else (expected,)
+		if account.account_type not in allowed:
 			actual = _(account.account_type) if account.account_type else _(MSG_NO_TYPE)
-			return _(MSG_TYPE).format(row.idx, name, _(expected), actual)
+			return _(MSG_TYPE).format(row.idx, name, " / ".join(_(kind) for kind in allowed), actual)
 		if account.account_currency != row.currency:
 			return _(MSG_CURRENCY).format(row.idx, name, account.account_currency, row.currency)
 		return None
