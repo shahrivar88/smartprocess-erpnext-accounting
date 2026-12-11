@@ -7,12 +7,12 @@
  "engine": "InnoDB",
  "field_order": ["party_type", "party", "company", "mapping_column", "currency", "account"],
  "fields": [
-  {"fieldname":"party_type","fieldtype":"Link","in_list_view":1,"label":"Party Type","options":"DocType","reqd":1},
-  {"fieldname":"party","fieldtype":"Dynamic Link","in_list_view":1,"label":"Party","options":"party_type","reqd":1},
-  {"fieldname":"company","fieldtype":"Link","in_list_view":1,"label":"Company","options":"Company","reqd":1},
+  {"fieldname":"party_type","fieldtype":"Link","in_list_view":1,"label":"Party Type","options":"DocType","reqd":1,"in_standard_filter":1},
+  {"fieldname":"party","fieldtype":"Dynamic Link","in_list_view":1,"label":"Party","options":"party_type","reqd":1,"in_standard_filter":1},
+  {"fieldname":"company","fieldtype":"Link","in_list_view":1,"label":"Company","options":"Company","reqd":1,"in_standard_filter":1},
   {"fieldname":"mapping_column","fieldtype":"Column Break"},
-  {"fieldname":"currency","fieldtype":"Link","in_list_view":1,"label":"Currency","options":"Currency","reqd":1},
-  {"fieldname":"account","fieldtype":"Link","in_list_view":1,"label":"Account","options":"Account","reqd":1}
+  {"fieldname":"currency","fieldtype":"Link","in_list_view":1,"label":"Currency","options":"Currency","reqd":1,"in_standard_filter":1},
+  {"fieldname":"account","fieldtype":"Link","in_list_view":1,"label":"Account","options":"Account","reqd":1,"in_standard_filter":1}
  ],
  "links": [],
  "modified": "2026-10-27 23:30:00.000000",

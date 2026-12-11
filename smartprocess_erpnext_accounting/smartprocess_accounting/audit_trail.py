@@ -9,14 +9,13 @@ SETTINGS = "SmartProcess Accounting Settings"
 FLAG = "allow_cancelled_document_deletion"
 DOCTYPES = ("SmartProcess Accounting Document", "SmartProcess Receipt Conversion")
 ROLES = {"Accounts Manager", "System Manager"}
-PROTECTED = "Cancelled {0} {1} is a permanent accounting audit record and cannot be deleted."
 
 
 def deletion_problem(doc):
 	if doc.doctype not in DOCTYPES or cint(doc.docstatus) != 2:
 		return _("Only cancelled SmartProcess financial documents are eligible.")
 	if not cint(frappe.db.get_single_value(SETTINGS, FLAG)):
-		return _(PROTECTED).format(_(doc.doctype), doc.name)
+		return _("Controlled deletion is disabled in SmartProcess Accounting Settings.")
 	if not ROLES.intersection(frappe.get_roles()) or not frappe.has_permission(doc.doctype, "delete", doc=doc):
 		return _("You do not have permission to delete this cancelled document.")
 	# Never allow the parent AccountsController to erase ledger history, including
@@ -25,13 +24,13 @@ def deletion_problem(doc):
 		return _("Disable automatic linked ledger deletion before attempting this operation.")
 	for table in ("GL Entry", "Payment Ledger Entry", "Stock Ledger Entry"):
 		if frappe.db.exists(table, {"voucher_type": doc.doctype, "voucher_no": doc.name}):
-			return _(PROTECTED).format(_(doc.doctype), doc.name)
+			return _("Deletion blocked: accounting history exists in {0}.").format(_(table))
 	if frappe.db.exists("GL Entry", {"against_voucher_type": doc.doctype, "against_voucher": doc.name}) or frappe.db.exists(
 		"Payment Ledger Entry", {"against_voucher_type": doc.doctype, "against_voucher_no": doc.name}
 	):
-		return _(PROTECTED).format(_(doc.doctype), doc.name)
+		return _("Deletion blocked: a ledger entry references this document.")
 	if frappe.db.exists("SmartProcess Accounting Posting", {"source_document": doc.name}):
-		return _(PROTECTED).format(_(doc.doctype), doc.name)
+		return _("Deletion blocked: an internal Accounting Posting exists. The audit history must be retained.")
 	if doc.get("settlement_payment_entry") or doc.get("amended_from") or doc.get("source_receipt"):
 		return _("Linked or amended accounting documents cannot be deleted.")
 	if frappe.db.exists(doc.doctype, {"amended_from": doc.name}):
@@ -81,7 +80,8 @@ def _read_doc(doctype, name):
 @frappe.whitelist(methods=["POST"])
 def can_delete_cancelled(doctype, name):
 	doc = _read_doc(doctype, name)
-	return {"allowed": deletion_problem(doc) is None}
+	problem = deletion_problem(doc)
+	return {"allowed": problem is None, "reason": problem}
 
 
 @frappe.whitelist(methods=["POST"])

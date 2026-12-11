@@ -10,8 +10,14 @@ const spCancelledDeletion = {
 		const args = { doctype: doc.doctype, name: doc.name };
 		try {
 			const result = await frappe.xcall(`${this.api}.can_delete_cancelled`, args);
-			if (frm.doc !== doc || Number(doc.docstatus) !== 2 || !result?.allowed) return;
-			frm.page.add_menu_item(this.label, () => this.ask(frm, args), true);
+			if (frm.doc !== doc || Number(doc.docstatus) !== 2) return;
+			if (result?.allowed) {
+				frm.page.add_menu_item(this.label, () => this.ask(frm, args), true);
+			} else {
+				frm.page.add_menu_item("علت عدم امکان حذف", () => frappe.msgprint({
+					title: "حذف سند لغوشده", message: frappe.utils.escape_html(result?.reason || "حذف مجاز نیست."),
+				}), true);
+			}
 		} catch (_) {
 			// Fail closed; no delete action is exposed on a failed permission check.
 		}

@@ -14,8 +14,8 @@
   {"depends_on":"eval:doc.conversion_mode!=='Balance'","fieldname":"source_receipt","fieldtype":"Link","in_list_view":1,"in_standard_filter":1,"label":"سند مبدأ","mandatory_depends_on":"eval:doc.conversion_mode!=='Balance'","options":"SmartProcess Accounting Document","search_index":1},
   {"fieldname":"company","fieldtype":"Link","in_standard_filter":1,"label":"شرکت","options":"Company","read_only_depends_on":"eval:doc.conversion_mode!=='Balance'","reqd":1},
   {"fieldname":"column_break_header","fieldtype":"Column Break"},
-  {"default":"Today","fieldname":"posting_date","fieldtype":"Date","in_list_view":1,"label":"تاریخ تبدیل","reqd":1},
-  {"fieldname":"target_currency","fieldtype":"Link","in_list_view":1,"label":"ارز مقصد","options":"Currency","reqd":1},
+  {"default":"Today","fieldname":"posting_date","fieldtype":"Date","in_list_view":1,"label":"تاریخ تبدیل","reqd":1,"in_standard_filter":1},
+  {"fieldname":"target_currency","fieldtype":"Link","in_list_view":1,"label":"ارز مقصد","options":"Currency","reqd":1,"in_standard_filter":1},
   {"default":"0","depends_on":"eval:doc.conversion_mode!=='Balance'","fieldname":"use_common_rate","fieldtype":"Check","label":"نرخ ارز یکسان"},
   {"depends_on":"eval:doc.conversion_mode!=='Balance' && doc.use_common_rate","fieldname":"common_target_rate","fieldtype":"Float","label":"نرخ ارز مشترک","mandatory_depends_on":"eval:doc.conversion_mode!=='Balance' && doc.use_common_rate","precision":"12"},
   {"default":"0","fieldname":"conversion_rows_mode","fieldtype":"Check","hidden":1,"label":"ورودی دو جدول سمت","read_only":1},
@@ -73,6 +73,5 @@
  "sort_field": "posting_date",
  "sort_order": "DESC",
  "states": [],
- "title_field": "source_receipt",
  "track_changes": 1
 }

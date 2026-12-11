@@ -71,7 +71,7 @@ function make_listview(can_create) {
 {
 	const { listview, calls, type_field, sort_selector } = make_listview(true);
 	settings.onload(listview);
-	assert.equal(type_field.value, "", "the unfiltered view stays the default");
+	assert.equal(type_field.value, "Transfer", "saved operation filters are never reset");
 	assert.equal(sort_selector.args.options[0].fieldname, "docstatus");
 	assert.equal(sort_selector.args.options[0].label, "وضعیت سند");
 

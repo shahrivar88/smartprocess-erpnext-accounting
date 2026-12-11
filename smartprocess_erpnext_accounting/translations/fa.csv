@@ -183,3 +183,7 @@ Shareholder Current,جاری سهامداران,SmartProcess Default Account
 ارز {0} غیرفعال است.,ارز {0} غیرفعال است.,
 Set a default Cost Center for Company {0} before posting to a Profit and Loss Account.,پیش از ثبت روی حساب سود و زیان، Cost Center پیش‌فرض شرکت {0} را تنظیم کنید.,
 Document {0} has only Expense or Income sides; those accounts are not convertible.,سند {0} فقط سمت هزینه یا درآمد دارد؛ این حساب‌ها قابل تبدیل نیستند.,
+Controlled deletion is disabled in SmartProcess Accounting Settings.,حذف کنترل‌شده در تنظیمات حسابداری هوشمند غیرفعال است.,
+Deletion blocked: accounting history exists in {0}.,حذف مسدود است: سابقه مالی در {0} وجود دارد.,
+Deletion blocked: a ledger entry references this document.,حذف مسدود است: یک ثبت دفتر به این سند ارجاع دارد.,
+Deletion blocked: an internal Accounting Posting exists. The audit history must be retained.,حذف مسدود است: ثبت حسابداری داخلی وجود دارد و سابقه حسابرسی باید حفظ شود.,

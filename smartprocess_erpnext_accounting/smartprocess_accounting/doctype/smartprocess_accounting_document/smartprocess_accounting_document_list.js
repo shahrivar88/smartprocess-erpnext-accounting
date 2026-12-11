@@ -36,13 +36,41 @@ const spOperationList = {
 	},
 };
 
+// Display-only lookup; the click/filter still uses the original stored ID.
+const spOperationPartyTitles = new WeakMap();
+
+function spOperationPartyCell(field, value, doc) {
+	if (!value) return "";
+	const escape = frappe.utils.escape_html;
+	const title = spOperationPartyTitles.get(doc)?.[field] || value;
+	return `<a class="filterable ellipsis" data-filter="${field},=,${escape(value)}" data-sp-party-row="${escape(doc.name)}" data-sp-party-field="${field}">${escape(title)}</a>`;
+}
+
+async function spLoadOperationPartyTitles(listview) {
+	const rows = listview.data || [];
+	if (!rows.length || !listview.$result) return;
+	const names = rows.map(row => row.name);
+	try {
+		const result = await frappe.xcall("smartprocess_erpnext_accounting.smartprocess_accounting.source_document_query.get_operation_list_party_titles", {document_names: names});
+		if (rows !== listview.data) return;
+		for (const row of rows) spOperationPartyTitles.set(row, result?.[row.name] || {});
+		listview.$result.find("[data-sp-party-row][data-sp-party-field]").each(function () {
+			const title = result?.[this.dataset.spPartyRow]?.[this.dataset.spPartyField];
+			if (title) this.textContent = title;
+		});
+	} catch (_) { /* Leave original IDs visible on denied or failed reads. */ }
+}
+
 frappe.listview_settings["SmartProcess Accounting Document"] = {
 	add_label: "افزودن رسید هوشمند",
+	refresh: spLoadOperationPartyTitles,
 
 	// The list's Type filter. Historical conversion documents stay in the data
 	// and open from any view, but the filter offers only the live operations
 	// plus the unfiltered list.
 	formatters: {
+		payer_party(value, df, doc) { return spOperationPartyCell("payer_party", value, doc); },
+		receiver_party(value, df, doc) { return spOperationPartyCell("receiver_party", value, doc); },
 		payment_fee_total(value, df, doc) {
 			if (doc.operation_type !== "Payment") {
 				return "";
@@ -97,18 +125,9 @@ frappe.listview_settings["SmartProcess Accounting Document"] = {
 	},
 
 	onload(listview) {
+		if (typeof smartprocess !== "undefined") smartprocess.operationList.install(listview);
 		listview.page?.wrapper?.addClass?.("sp-operation-list");
 		spOperationList.addDocstatusSort(listview);
-		// The title field is standard-filtered by Frappe; keep its list column but
-		// remove it from the permanent filter strip. It stays in the Filter menu.
-		const title_filter = listview.page?.fields_dict?.[listview.meta?.title_field];
-		title_filter?.$wrapper?.addClass?.("hide");
-		// The "all" option is last, but an empty filter stays the default.
-		const type_filter = listview.page.fields_dict.operation_type;
-		if (type_filter && !type_filter.__sp_all_default) {
-			type_filter.__sp_all_default = true;
-			type_filter.set_value("");
-		}
 		const set_primary_action = listview.set_primary_action.bind(listview);
 		listview.set_primary_action = () => {
 			set_primary_action();

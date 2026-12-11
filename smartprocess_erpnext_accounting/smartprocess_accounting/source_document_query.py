@@ -96,3 +96,53 @@ def get_operation_party_titles(document_name):
                 if name not in entries:
                     entries[name] = _party_title(kind, name)
     return titles
+
+
+@frappe.whitelist(methods=["POST"])
+def get_operation_list_party_titles(document_names):
+    """Resolve list labels from the actual typed sides, not an untyped ID lookup."""
+    names = frappe.parse_json(document_names)
+    if not isinstance(names, list) or len(names) > 100 or any(not isinstance(n, str) for n in names):
+        frappe.throw("Invalid document list.")
+    if not names:
+        return {}
+    docs = frappe.get_list(RECEIPT_DOCTYPE, filters={"name": ["in", names]},
+        fields=["name", "operation_type", "receipt_payer", "receipt_payer_type", "payer_party", "receiver_party"],
+        limit_page_length=len(names))
+    if not docs:
+        return {}
+    pairs = frappe.get_all(PAIR_DOCTYPE, filters={"parent": ["in", [d.name for d in docs]],
+        "parenttype": RECEIPT_DOCTYPE, "parentfield": "operational_pairs"},
+        fields=["parent", "receipt_recipient", "receipt_recipient_type", "debit_party", "debit_party_type",
+            "credit_party", "credit_party_type"], limit_page_length=0)
+    grouped = {}
+    for row in pairs:
+        grouped.setdefault(row.parent, []).append(row)
+    cache = {}
+    result = {}
+    for doc in docs:
+        if not frappe.has_permission(RECEIPT_DOCTYPE, "read", doc=doc.name):
+            continue
+        labels = {}
+        for field, side in (("payer_party", "credit"), ("receiver_party", "debit")):
+            value = doc.get(field)
+            if not value:
+                continue
+            candidates = set()
+            header_side = "credit" if doc.operation_type == "Payment" else "debit"
+            if side == header_side and doc.receipt_payer == value and doc.receipt_payer_type in PARTY_DISPLAY_FIELDS:
+                candidates.add(doc.receipt_payer_type)
+            for row in grouped.get(doc.name, []):
+                if row.get(side + "_party") == value and row.get(side + "_party_type") in PARTY_DISPLAY_FIELDS:
+                    candidates.add(row.get(side + "_party_type"))
+                if side != header_side and not row.get(side + "_party") and row.receipt_recipient == value and row.receipt_recipient_type in PARTY_DISPLAY_FIELDS:
+                    candidates.add(row.receipt_recipient_type)
+            if len(candidates) != 1:
+                continue
+            kind = candidates.pop()
+            key = (kind, value)
+            if key not in cache:
+                cache[key] = _party_title(kind, value)
+            labels[field] = cache[key]
+        result[doc.name] = labels
+    return result

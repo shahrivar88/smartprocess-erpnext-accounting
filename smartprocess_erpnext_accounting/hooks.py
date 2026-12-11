@@ -44,11 +44,12 @@ extend_doctype_class = {
 
 app_include_css = [
 	"/assets/smartprocess_erpnext_accounting/css/party_account_explorer.css?v=0.12.2",
-	"/assets/smartprocess_erpnext_accounting/css/operation_list.css?v=0.12.5",
+	"/assets/smartprocess_erpnext_accounting/css/operation_list.css?v=1.0.0",
 	"/assets/smartprocess_erpnext_accounting/css/receipt_form.css?v=0.9.4",
 ]
 
 app_include_js = [
+	"/assets/smartprocess_erpnext_accounting/js/operation_list_common.js?v=1.0.0",
 	"/assets/smartprocess_erpnext_accounting/js/smartprocess_numeric.js?v=0.9.4",
 	"/assets/smartprocess_erpnext_accounting/js/native_rate_fields.js?v=0.9.4",
 	"/assets/smartprocess_erpnext_accounting/js/accounting_grid_input.js?v=0.9.4",

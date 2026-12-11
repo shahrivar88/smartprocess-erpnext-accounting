@@ -11,7 +11,7 @@ from frappe.utils import nowdate
 
 from .conversion_test_support import HUNDRED_M, POSTING, RECEIPT, ConversionFixtures
 
-AUDIT_MESSAGE = "permanent accounting audit record"
+AUDIT_MESSAGE = r"permanent accounting audit record|Controlled deletion is disabled|Deletion blocked"
 
 _PREVIOUS_LANG = None
 

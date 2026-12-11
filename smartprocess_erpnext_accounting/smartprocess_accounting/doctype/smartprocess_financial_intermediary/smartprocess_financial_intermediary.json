@@ -23,7 +23,7 @@
   {"fieldname":"intermediary_category","fieldtype":"Select","in_list_view":1,"in_standard_filter":1,"label":"دسته","options":"\nExchange Office\nMoney Transfer Agent\nBrokerage Firm\nPayment Agent\nOther Intermediary"},
   {"fieldname":"identity_column","fieldtype":"Column Break"},
   {"fieldname":"legal_name","fieldtype":"Data","in_global_search":1,"label":"نام حقوقی / تجاری"},
-  {"description":"شرکتی که هنگام ایجاد سند برای این واسطه پیشنهاد می‌شود.","fieldname":"default_company","fieldtype":"Link","label":"شرکت پیش‌فرض","options":"Company"},
+  {"description":"شرکتی که هنگام ایجاد سند برای این واسطه پیشنهاد می‌شود.","fieldname":"default_company","fieldtype":"Link","label":"شرکت پیش‌فرض","options":"Company","in_standard_filter":1},
   {"description":"ارز پیشنهادی برای سند جدید، وقتی واسطه در آن شرکت هنوز گردش یا حساب پیش‌فرض ندارد. ارز ثبت همیشه ارز حساب معین است.","fieldname":"default_currency","fieldtype":"Link","ignore_user_permissions":1,"in_standard_filter":1,"label":"ارز پیش‌فرض","no_copy":1,"options":"Currency"},
   {"default":"0","description":"واسطه غیرفعال در اسناد جدید قابل انتخاب نیست؛ اسناد و مانده‌های قبلی دست نمی‌خورند.","fieldname":"disabled","fieldtype":"Check","in_list_view":1,"in_standard_filter":1,"label":"غیرفعال"},
   {"collapsible":1,"fieldname":"registration_section","fieldtype":"Section Break","label":"شناسه‌های قانونی"},

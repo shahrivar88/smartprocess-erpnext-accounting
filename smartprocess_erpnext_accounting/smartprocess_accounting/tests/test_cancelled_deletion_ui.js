@@ -10,10 +10,12 @@ const frm = {doc: {docstatus: 2, doctype: "SmartProcess Accounting Document", na
 (async () => {
 	await action.refresh(frm);
 	assert.equal(hidden, 1);
-	assert.equal(menu.length, 0);
+	assert.equal(menu.length, 1);
+	assert.equal(menu[0][0], "علت عدم امکان حذف");
 	allowed = true;
 	await action.refresh(frm);
-	assert.equal(menu.length, 1);
+	assert.equal(menu.length, 2);
+	assert.equal(menu[1][0], action.label);
 	assert.equal(calls[0][1].name, "TEST");
 	frm.doc.docstatus = 0;
 	await action.refresh(frm);
