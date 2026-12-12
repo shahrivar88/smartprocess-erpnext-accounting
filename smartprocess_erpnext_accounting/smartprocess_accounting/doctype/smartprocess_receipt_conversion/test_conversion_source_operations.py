@@ -8,6 +8,7 @@ rolls back, and the fixtures reuse the proof Company masters.
 from __future__ import annotations
 
 from decimal import Decimal
+from unittest.mock import patch
 
 import frappe
 from frappe.utils import nowdate
@@ -637,6 +638,31 @@ class TestConversionSourceOperations(ConversionFixtures):
 		self.assertEqual(len(stored.legs), 1)
 		self.assertEqual(Decimal(str(stored.target_amount)), Decimal("556"))
 		self.assertEqual(Decimal(str(stored.balance_remaining)), Decimal("50000000"))
+
+	def test_saved_legacy_balance_draft_submits_directly_from_database(self):
+		self.transfer()
+		values = self.balance_values(self.customer)
+		values.update({"conversion_amount": "50000000", "target_rate": "90000"})
+		doc = frappe.get_doc(values)
+		# Create the header-only fixture that predates the destination grid.
+		with patch.object(type(doc), "validate"):
+			doc.insert()
+
+		saved_draft = frappe.get_doc(CONVERSION, doc.name)
+		self.assertEqual(saved_draft.docstatus, 0)
+		self.assertFalse(saved_draft.balance_targets)
+		saved_draft.submit()  # The same load-and-submit path as the list action.
+
+		stored = frappe.get_doc(CONVERSION, saved_draft.name)
+		self.assertEqual(stored.docstatus, 1)
+		self.assertEqual(len(stored.balance_targets), 1)
+		target = stored.balance_targets[0]
+		self.assertEqual(target.docstatus, 1)
+		self.assertEqual(target.target_account, values["target_account"])
+		self.assertEqual(Decimal(str(target.conversion_amount)), Decimal("50000000"))
+		self.assertEqual(Decimal(str(target.target_rate)), Decimal("90000"))
+		self.assertEqual(len(stored.legs), 1)
+		self.assertEqual(len(self.gl(stored)), 2)
 
 	def test_balance_multi_target_posts_each_destination(self):
 		self.transfer()

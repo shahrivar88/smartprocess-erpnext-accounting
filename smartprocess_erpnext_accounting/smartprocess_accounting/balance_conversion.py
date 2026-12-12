@@ -104,12 +104,16 @@ class BalanceConversionService:
 		self.target_places = self.lookups.amount_precision(doc.target_currency)
 
 	def _backfill_legacy_target(self) -> None:
-		"""A v0.8.2 draft/API request has one target in the header; mirror it on save only."""
+		"""Mirror a legacy header on draft save or direct submission of a saved draft."""
 		doc = self.doc
-		if doc.docstatus != 0 or doc.get("balance_targets") or not doc.get("target_account"):
+		if doc.get("balance_targets") or not doc.get("target_account"):
 			return
-		legacy = (doc.get("conversion_amount"), doc.get("target_rate"), doc.get("target_account"))
-		if not any(value not in (None, "") and value != 0 for value in legacy):
+		if doc.docstatus == 1:
+			# Frappe sets docstatus before validation, including submissions from a list.
+			previous = doc.get_doc_before_save()
+			if previous is None or previous.docstatus != 0 or previous.get("balance_targets"):
+				return
+		elif doc.docstatus != 0:
 			return
 		doc.append(
 			"balance_targets",
