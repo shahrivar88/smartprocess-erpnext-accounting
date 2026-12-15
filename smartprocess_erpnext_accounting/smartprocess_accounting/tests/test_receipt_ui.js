@@ -1120,6 +1120,68 @@ test("native user grid preferences survive switches without writing saved settin
 	assert.equal(grid.user_defined_columns, saved);
 });
 
+test("saved grid preferences add the active exchange-rate column for a foreign payer", () => {
+	const fields_map = {
+		credit_amount: {fieldname: "credit_amount", hidden: 0},
+		debit_amount: {fieldname: "debit_amount", hidden: 0},
+		credit_account: {fieldname: "credit_account", hidden: 0},
+		debit_account: {fieldname: "debit_account", hidden: 0},
+		credit_exchange_rate: {fieldname: "credit_exchange_rate", hidden: 0, in_list_view: 0, label: "نرخ ارز"},
+		debit_exchange_rate: {fieldname: "debit_exchange_rate", hidden: 0, in_list_view: 0, label: "نرخ ارز"},
+	};
+	const grid = (operation_type, currency, user_defined_columns, map = fields_map) => ({
+		frm: {doc: {operation_type, company_currency: "IRR", receipt_credit_currency: currency}},
+		fields_map: map,
+		user_defined_columns,
+	});
+	const savedFor = (side) => [
+		{fieldname: "receipt_recipient", hidden: 0, width: 180, sticky: true},
+		{fieldname: "credit_amount", hidden: side === "credit" ? 0 : 1, width: 220, sticky: false},
+		{fieldname: "credit_account", hidden: side === "credit" ? 0 : 1, width: 140},
+	];
+	for (const [operation_type, side] of [["Transfer", "credit"], ["Receipt", "credit"], ["Payment", "debit"]]) {
+		const saved = savedFor(side);
+		const snapshot = JSON.stringify(saved);
+		const columns = spReceiptGridPreferences.visible(grid(operation_type, "USD", saved));
+		assert.deepEqual(columns.map((df) => df.fieldname), [
+			"receipt_recipient",
+			`${side}_amount`,
+			`${side}_exchange_rate`,
+			`${side}_account`,
+		], operation_type);
+		assert.equal(columns[0].width, 180);
+		assert.equal(columns[0].sticky, true);
+		assert.equal(columns[1].width, 220);
+		assert.equal(columns[2].in_list_view, 1);
+		assert.equal(columns[2].hidden, 0);
+		assert.equal(columns[2].label, "نرخ ارز");
+		assert.equal(JSON.stringify(saved), snapshot, "saved preferences must not be mutated");
+		const unchanged = spReceiptGridPreferences.visible(grid(operation_type, "IRR", saved));
+		assert.deepEqual(unchanged.map((df) => df.fieldname), ["receipt_recipient", `${side}_amount`, `${side}_account`], operation_type);
+	}
+	const noAmount = spReceiptGridPreferences.visible(grid("Receipt", "USD", [
+		{fieldname: "receipt_recipient", hidden: 0, width: 180},
+		{fieldname: "credit_account", hidden: 0, width: 140},
+	]));
+	assert.deepEqual(noAmount.map((df) => df.fieldname), ["receipt_recipient", "credit_account", "credit_exchange_rate"]);
+	assert.equal(noAmount[2].in_list_view, 1);
+	const existingRate = spReceiptGridPreferences.visible(grid("Receipt", "USD", [
+		{fieldname: "credit_amount", hidden: 0, width: 220},
+		{fieldname: "credit_exchange_rate", hidden: 1, width: 99, sticky: true},
+		{fieldname: "credit_account", hidden: 0, width: 140},
+	]));
+	assert.deepEqual(existingRate.map((df) => df.fieldname), ["credit_amount", "credit_exchange_rate", "credit_account"]);
+	assert.equal(existingRate[1].width, 99);
+	assert.equal(existingRate[1].sticky, true);
+	assert.deepEqual(spReceiptGridPreferences.visible(grid("Payment", "USD", [])), []);
+	const hiddenRate = {...fields_map, credit_exchange_rate: {...fields_map.credit_exchange_rate, hidden: 1}};
+	assert.deepEqual(
+		spReceiptGridPreferences.visible(grid("Receipt", "USD", [{fieldname: "credit_amount", hidden: 0}], hiddenRate)).map((df) => df.fieldname),
+		["credit_amount"],
+	);
+	assert.equal(fields_map.credit_exchange_rate.in_list_view, 0);
+});
+
 test("modules stay small and are included by the form", () => {
 	for (const file of Object.values(MODULES)) {
 		const lines = read(path.join(RECEIPT_DIR, file)).split("\n").length;
