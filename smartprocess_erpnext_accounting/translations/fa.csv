@@ -187,3 +187,7 @@ Controlled deletion is disabled in SmartProcess Accounting Settings.,حذف کن
 Deletion blocked: accounting history exists in {0}.,حذف مسدود است: سابقه مالی در {0} وجود دارد.,
 Deletion blocked: a ledger entry references this document.,حذف مسدود است: یک ثبت دفتر به این سند ارجاع دارد.,
 Deletion blocked: an internal Accounting Posting exists. The audit history must be retained.,حذف مسدود است: ثبت حسابداری داخلی وجود دارد و سابقه حسابرسی باید حفظ شود.,
+
+Netting,تهاتر
+Transfer Balance,انتقال مانده
+Offset Balances,تهاتر متقابل

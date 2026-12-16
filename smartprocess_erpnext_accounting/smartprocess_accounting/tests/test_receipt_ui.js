@@ -1046,16 +1046,16 @@ test("33 Shareholder stays out of new documents until both settings flags are on
 	globalThis.frappe.boot = previous;
 });
 
-test("32 new documents offer Transfer, Receipt and Payment in that order", () => {
-	assert.equal(spReceiptConfig.operationTypeOptions({}), "Transfer\nReceipt\nPayment");
-	assert.equal(spReceiptConfig.operationTypeOptions({ operation_type: "Receipt" }), "Transfer\nReceipt\nPayment");
-	assert.equal(spReceiptConfig.operationTypeOptions({ operation_type: "Payment" }), "Transfer\nReceipt\nPayment");
-	assert.equal(spReceiptConfig.operationTypeOptions({ operation_type: "Transfer" }), "Transfer\nReceipt\nPayment");
+test("32 new documents offer Transfer, Receipt, Payment and Netting in that order", () => {
+	assert.equal(spReceiptConfig.operationTypeOptions({}), "Transfer\nReceipt\nPayment\nNetting");
+	assert.equal(spReceiptConfig.operationTypeOptions({ operation_type: "Receipt" }), "Transfer\nReceipt\nPayment\nNetting");
+	assert.equal(spReceiptConfig.operationTypeOptions({ operation_type: "Payment" }), "Transfer\nReceipt\nPayment\nNetting");
+	assert.equal(spReceiptConfig.operationTypeOptions({ operation_type: "Transfer" }), "Transfer\nReceipt\nPayment\nNetting");
 	assert.equal(
 		spReceiptConfig.operationTypeOptions({ operation_type: "Currency Conversion" }),
-		"Transfer\nReceipt\nPayment\nCurrency Conversion",
+		"Transfer\nReceipt\nPayment\nNetting\nCurrency Conversion",
 	);
-	assert.equal(docField("operation_type").options, "Transfer\nReceipt\nPayment\nCurrency Conversion");
+	assert.equal(docField("operation_type").options, "Transfer\nReceipt\nPayment\nNetting\nCurrency Conversion");
 	assert.ok(
 		!docField("operation_type").in_standard_filter,
 		"the curated list filter is supplied by the list script, not the raw Select options",

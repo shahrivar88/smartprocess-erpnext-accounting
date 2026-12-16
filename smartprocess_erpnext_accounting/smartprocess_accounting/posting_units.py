@@ -14,7 +14,7 @@ from frappe import _
 from frappe.utils import cint, getdate
 
 from smartprocess_erpnext_accounting.smartprocess_accounting.posting import (
-	FLOW_OPERATIONS,
+	POSTING_UNIT_OPERATIONS,
 	PostingLine,
 	cancel_voucher,
 	post_lines,
@@ -94,9 +94,9 @@ def validate_posting_unit(posting) -> None:
 	if not posting.source_document:
 		frappe.throw(_("Source document is required."))
 	source = frappe.get_doc(SOURCE_DOCTYPE, posting.source_document)
-	if source.operation_type not in FLOW_OPERATIONS:
+	if source.operation_type not in POSTING_UNIT_OPERATIONS:
 		frappe.throw(
-			_("Posting units can only reference {0} documents.").format(", ".join(FLOW_OPERATIONS))
+			_("Posting units can only reference {0} documents.").format(", ".join(POSTING_UNIT_OPERATIONS))
 		)
 	if source.company != posting.company:
 		frappe.throw(_("Posting unit Company must match its source document."))

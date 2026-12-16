@@ -33,7 +33,7 @@ TOTAL_FIELDS = (
 
 def apply_display_totals(doc) -> None:
 	operation = doc.get("operation_type") if hasattr(doc, "get") else getattr(doc, "operation_type", None)
-	if operation not in FLOW_OPERATIONS:
+	if operation not in (*FLOW_OPERATIONS, "Netting"):
 		_clear(doc)
 		return
 	company_currency = doc.get("company_currency") if hasattr(doc, "get") else None
@@ -42,10 +42,12 @@ def apply_display_totals(doc) -> None:
 	payer_side = header_side if operation == "Payment" else row_side
 	receiver_side = row_side if operation == "Payment" else header_side
 	rows = list(doc.get("operational_pairs") or [])
-	payer = _side(rows, payer_side, company_currency, header=payer_side == header_side, doc=doc)
-	receiver = _side(rows, receiver_side, company_currency, header=receiver_side == header_side, doc=doc)
-	payer_party, payer_account = _identity(rows, payer_side, header=payer_side == header_side, doc=doc)
-	receiver_party, receiver_account = _identity(rows, receiver_side, header=receiver_side == header_side, doc=doc)
+	payer_header = operation != "Netting" and payer_side == header_side
+	receiver_header = operation != "Netting" and receiver_side == header_side
+	payer = _side(rows, payer_side, company_currency, header=payer_header, doc=doc)
+	receiver = _side(rows, receiver_side, company_currency, header=receiver_header, doc=doc)
+	payer_party, payer_account = _identity(rows, payer_side, header=payer_header, doc=doc)
+	receiver_party, receiver_account = _identity(rows, receiver_side, header=receiver_header, doc=doc)
 	_put(doc, "payer_party", payer_party)
 	_put(doc, "payer_account", payer_account)
 	_put(doc, "receiver_party", receiver_party)
