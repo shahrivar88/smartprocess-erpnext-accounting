@@ -3,7 +3,7 @@
 // Ledger Account → Amount → Rate. Base Amount comes from the server preview.
 // Field changes never run the full preview; a ledger whose currency
 // disagrees with the header is rejected immediately.
-const SP_RECEIPT_COPIED_FIELDS = ["exchange_rate", "receipt_recipient_type", "receipt_recipient", "account"];
+const SP_RECEIPT_COPIED_FIELDS = ["exchange_rate", "receipt_recipient", "account"];
 
 const spReceiptRowEvents = {
 	rows(frm) {
@@ -46,7 +46,7 @@ const spReceiptRowEvents = {
 	// A filled row keeps a stored currency that disagrees with the header, so
 	// the server reports it instead of the form silently rewriting it.
 	async applyDefaults(frm, row) {
-		const defaultType = spReceiptForm.state(frm).payerTypeDefault;
+		const defaultType = spReceiptTableType.value(frm) || spReceiptForm.state(frm).payerTypeDefault;
 		if (!row.receipt_recipient_type && defaultType) {
 			await this.setRowValue(row, "receipt_recipient_type", defaultType);
 		}
@@ -153,7 +153,8 @@ const spReceiptRowEvents = {
 		const previous = index > 0 ? rows[index - 1] : null;
 		const row = frappe.get_doc(cdt, cdn);
 		await spReceiptTableType.rowAdded(frm, row);
-		const copied = SP_RECEIPT_COPIED_FIELDS.map((name) => (name.startsWith("receipt_") ? name : spReceiptConfig.rowField(frm.doc, name)));
+		const sameType = previous?.receipt_recipient_type === row.receipt_recipient_type;
+		const copied = (sameType ? SP_RECEIPT_COPIED_FIELDS : ["exchange_rate"]).map((name) => (name.startsWith("receipt_") ? name : spReceiptConfig.rowField(frm.doc, name)));
 		await spReceiptForm.quietly(frm, async () => {
 			for (const fieldname of previous ? copied : []) {
 				if (previous[fieldname]) {
@@ -183,7 +184,7 @@ const spReceiptRowEvents = {
 			await this.setRowValue(row, "receipt_recipient", "");
 			await this.setRowValue(row, spReceiptConfig.rowField(frm.doc, "account"), "");
 		});
-		await spReceiptTableType.rowTypeChanged(frm, row);
+		await spReceiptTableType.rowTypeChanged(frm);
 		spReceiptSummary.schedule(frm);
 	},
 

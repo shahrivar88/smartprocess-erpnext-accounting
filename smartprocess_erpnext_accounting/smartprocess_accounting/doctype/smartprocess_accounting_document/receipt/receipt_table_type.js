@@ -1,6 +1,5 @@
-// The party type control above the rows mirrors the LAST row's type. It is a
-// UI helper only: every row keeps its own type/name/account and is the source
-// of truth for posting. Changing the helper never touches earlier rows.
+// The type above the grid applies to every row. Keep the typed row payload for
+// posting and leave legacy mixed-type documents intact until explicitly edited.
 const spReceiptTableType = {
 	field: "receipt_row_party_type",
 
@@ -8,9 +7,8 @@ const spReceiptTableType = {
 		return frm.doc[spReceiptConfig.TABLE] || [];
 	},
 
-	lastRow(frm) {
-		const rows = this.rows(frm);
-		return rows.length ? rows[rows.length - 1] : null;
+	types(frm) {
+		return [...new Set(this.rows(frm).map(row => row.receipt_recipient_type).filter(Boolean))];
 	},
 
 	value(frm) {
@@ -18,18 +16,19 @@ const spReceiptTableType = {
 	},
 
 	async initialize(frm) {
-		if (!spReceiptConfig.isFlow(frm.doc)) {
-			return;
-		}
+		if (!spReceiptConfig.isFlow(frm.doc)) return;
 		frm.set_df_property(this.field, "label", spFlowText.of(frm.doc).rows.receipt_recipient_type);
 		frm.set_query(this.field, () => ({
 			query: spReceiptConfig.method("v2_api.receipt_recipient_type_query"),
 		}));
-		await this.syncFromLastRow(frm);
+		await this.syncFromRows(frm);
 	},
 
 	async setHelper(frm, value) {
-		if (this.value(frm) === (value || "")) {
+		if (this.value(frm) === (value || "")) return;
+		if (frm.doc.docstatus !== 0) {
+			frm.doc[this.field] = value || "";
+			frm.refresh_field(this.field);
 			return;
 		}
 		await spReceiptForm.quietly(frm, () =>
@@ -37,60 +36,74 @@ const spReceiptTableType = {
 		);
 	},
 
-	async syncFromLastRow(frm) {
-		const row = this.lastRow(frm);
-		await this.setHelper(frm, row ? row.receipt_recipient_type : "");
+	async syncFromRows(frm) {
+		const types = this.types(frm);
+		frm.set_df_property(this.field, "description", types.length > 1
+			? __("ردیف‌های این سند نوع‌های متفاوت دارند. انتخاب نوع جدید آن را به همهٔ ردیف‌ها اعمال می‌کند.")
+			: "");
+		if (types.length) {
+			await this.setHelper(frm, types.length === 1 ? types[0] : "");
+		}
 	},
 
-	// Changing the helper retargets only the last row; its amount and
-	// description stay, while a name/account for the old type cannot.
 	async changed(frm) {
-		if (frm.doc.docstatus !== 0 || spReceiptForm.isQuiet(frm) || !spReceiptConfig.isFlow(frm.doc)) {
-			return;
-		}
-		const row = this.lastRow(frm);
-		if (!row) {
-			return;
-		}
+		if (frm.doc.docstatus !== 0 || spReceiptForm.isQuiet(frm) || !spReceiptConfig.isFlow(frm.doc)) return;
 		const type = this.value(frm);
-		if ((row.receipt_recipient_type || "") === type) {
+		const account = spReceiptConfig.rowField(frm.doc, "account");
+		const suggested = spReceiptConfig.rowField(frm.doc, "suggested_account");
+		const affected = this.rows(frm).filter(row => (row.receipt_recipient_type || "") !== type);
+		if (!type || !affected.length) {
+			await this.syncFromRows(frm);
 			return;
+		}
+		if (affected.some(row => row.receipt_recipient || row[account])) {
+			const confirmed = await new Promise(resolve => {
+				frappe.confirm(
+					__("با تغییر نوع طرف، انتخاب طرف و معین ردیف‌های ناسازگار پاک می‌شود. ادامه می‌دهید؟"),
+					() => resolve(true), () => resolve(false),
+				);
+			});
+			if (!confirmed) {
+				await this.syncFromRows(frm);
+				return;
+			}
 		}
 		await spReceiptForm.quietly(frm, async () => {
-			await spReceiptRowEvents.setRowValue(row, "receipt_recipient_type", type || null);
-			await spReceiptRowEvents.setRowValue(row, "receipt_recipient", "");
-			await spReceiptRowEvents.setRowValue(row, spReceiptConfig.rowField(frm.doc, "account"), "");
+			for (const row of affected) {
+				await spReceiptRowEvents.setRowValue(row, "receipt_recipient_type", type);
+				await spReceiptRowEvents.setRowValue(row, "receipt_recipient", "");
+				await spReceiptRowEvents.setRowValue(row, account, "");
+				await spReceiptRowEvents.setRowValue(row, suggested, "");
+			}
 		});
+		await this.syncFromRows(frm);
+		frm.refresh_field(spReceiptConfig.TABLE);
 		spReceiptSummary.schedule(frm);
 	},
 
-	// A new row starts from the helper value (or the configured default).
 	async rowAdded(frm, row) {
-		if (!spReceiptConfig.isFlow(frm.doc)) {
-			return;
+		if (!spReceiptConfig.isFlow(frm.doc)) return;
+		const types = this.types(frm);
+		const type = this.value(frm)
+			|| (types.length === 1 ? types[0] : spReceiptForm.state(frm).payerTypeDefault);
+		if (type) {
+			await spReceiptForm.quietly(frm, () =>
+				spReceiptRowEvents.setRowValue(row, "receipt_recipient_type", type),
+			);
 		}
-		const type = this.value(frm) || spReceiptForm.state(frm).payerTypeDefault || "";
-		if (type && !row.receipt_recipient_type) {
-			await spReceiptRowEvents.setRowValue(row, "receipt_recipient_type", type);
-		}
-		await this.syncFromLastRow(frm);
+		await this.syncFromRows(frm);
 	},
 
-	// Editing any row's type updates the helper only for the last row.
-	async rowTypeChanged(frm, row) {
-		if (frm.doc.docstatus !== 0 || !spReceiptConfig.isFlow(frm.doc)) {
-			return;
-		}
-		if (row === this.lastRow(frm)) {
-			await this.setHelper(frm, row.receipt_recipient_type || "");
+	async rowTypeChanged(frm) {
+		if (frm.doc.docstatus === 0 && !spReceiptForm.isQuiet(frm) && spReceiptConfig.isFlow(frm.doc)) {
+			await this.syncFromRows(frm);
 		}
 	},
 
 	async rowRemoved(frm) {
-		if (frm.doc.docstatus !== 0) {
-			return;
+		if (frm.doc.docstatus === 0 && spReceiptConfig.isFlow(frm.doc)) {
+			await this.syncFromRows(frm);
 		}
-		await this.syncFromLastRow(frm);
 	},
 };
 
