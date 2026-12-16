@@ -117,6 +117,7 @@ frappe.listview_settings["SmartProcess Accounting Document"] = {
 					{ value: "Transfer", label: __("انتقال") },
 					{ value: "Receipt", label: __("دریافت") },
 					{ value: "Payment", label: __("پرداخت") },
+					{ value: "Netting", label: __("تهاتر") },
 					{ value: "", label: __("همه عملیات") },
 				],
 			},

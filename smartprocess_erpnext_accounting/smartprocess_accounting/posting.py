@@ -36,6 +36,7 @@ from smartprocess_erpnext_accounting.smartprocess_accounting.v2_validation impor
 SETTINGS_DOCTYPE = "SmartProcess Accounting Settings"
 # Operation types that post one date-grouped posting unit per row date.
 FLOW_OPERATIONS = ("Receipt", "Payment", "Transfer")
+POSTING_UNIT_OPERATIONS = (*FLOW_OPERATIONS, "Netting")
 
 
 @dataclass(frozen=True)
@@ -90,7 +91,7 @@ def validate_document(doc) -> list[PostingLine]:
 				_("Company Currency Amount"),
 				_("Debit and Credit must balance exactly after Company-currency rounding."),
 			)
-		if doc.operation_type in FLOW_OPERATIONS and not _conserves_currency(debit, credit, fee):
+		if doc.operation_type in POSTING_UNIT_OPERATIONS and not _conserves_currency(debit, credit, fee):
 			_pair_error(
 				number,
 				_("Pair"),
@@ -225,8 +226,12 @@ def post_document(doc) -> None:
 			return
 		_submit_by_units(doc)
 		return
-	lines = validate_document(doc)
-	post_lines(doc, lines)
+	if doc.operation_type == "Netting":
+		from .posting_units import submit_by_units
+
+		submit_by_units(doc)
+		return
+	post_lines(doc, validate_document(doc))
 
 
 def _submit_by_units(doc) -> None:
@@ -247,7 +252,7 @@ def _submit_by_units(doc) -> None:
 
 def _cancel_by_units(doc) -> None:
 	"""Each flow operation type owns its cancellation entry point."""
-	if doc.operation_type == "Transfer":
+	if doc.operation_type in ("Transfer", "Netting"):
 		from smartprocess_erpnext_accounting.smartprocess_accounting.transfer_posting import (
 			cancel_transfer,
 		)
@@ -287,7 +292,7 @@ def cancel_document(doc) -> None:
 def posted_by_units(doc) -> bool:
 	"""Receipt and Transfer always post by posting unit. A Payment submitted before
 	Payment V1 posted its GL on the document itself and keeps that reversal."""
-	if doc.operation_type in ("Receipt", "Transfer"):
+	if doc.operation_type in ("Receipt", "Transfer", "Netting"):
 		return True
 	if doc.operation_type not in FLOW_OPERATIONS:
 		return False

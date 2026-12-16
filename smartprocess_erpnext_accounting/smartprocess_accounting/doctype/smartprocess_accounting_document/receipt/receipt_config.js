@@ -59,8 +59,8 @@ const spReceiptConfig = {
 	},
 
 	// Schema still stores Currency Conversion for history.
-	// New documents only offer the live Receipt, Transfer and Payment operations.
-	ACTIVE_OPERATIONS: ["Transfer", "Receipt", "Payment"],
+	// New documents only offer the live accounting operations.
+	ACTIVE_OPERATIONS: ["Transfer", "Receipt", "Payment", "Netting"],
 
 	operationTypeOptions(doc) {
 		const current = doc?.operation_type || "";

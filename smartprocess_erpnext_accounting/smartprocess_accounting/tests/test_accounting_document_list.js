@@ -51,11 +51,11 @@ function make_listview(can_create) {
 	assert.equal(config.label, "نوع");
 	assert.deepEqual(
 		config.options.map((option) => option.value),
-		["Transfer", "Receipt", "Payment", ""],
+		["Transfer", "Receipt", "Payment", "Netting", ""],
 	);
 	assert.deepEqual(
 		config.options.map((option) => option.label),
-		["انتقال", "دریافت", "پرداخت", "همه عملیات"],
+		["انتقال", "دریافت", "پرداخت", "تهاتر", "همه عملیات"],
 	);
 }
 
