@@ -20,12 +20,18 @@ const spReceiptOperation = {
 			await spReceiptForm.quietly(frm, () => frm.set_value("operation_type", previous));
 			return;
 		}
+		if (previous === "Netting") {
+			frm.clear_table(spReceiptConfig.TABLE);
+		}
 		await this.retargetSides(frm, previous, current);
 		state.operationType = current;
 		return this.rebuild(frm);
 	},
 
 	hasEnteredValues(frm, operationType) {
+		if (operationType === "Netting") {
+			return Boolean(frm.doc.netting_amount || frm.doc.netting_source_account || frm.doc.netting_target_account);
+		}
 		const previous = { ...frm.doc, operation_type: operationType || frm.doc.operation_type };
 		if (spReceiptHeader.hasReceiptData(previous)) {
 			return true;
@@ -38,7 +44,7 @@ const spReceiptOperation = {
 
 	confirm(previous, current, escape = (value) => frappe.utils.escape_html(value)) {
 		const label = (type) =>
-			type === "Payment" ? "پرداخت" : type === "Receipt" ? "دریافت" : type === "Transfer" ? "انتقال" : type || "—";
+			type === "Payment" ? "پرداخت" : type === "Receipt" ? "دریافت" : type === "Transfer" ? "انتقال" : type === "Netting" ? "تهاتر" : type || "—";
 		const message = __(spFlowText.of({ operation_type: current }).operationChange, [
 			escape(label(previous)),
 			escape(label(current)),

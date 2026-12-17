@@ -16,6 +16,7 @@ from smartprocess_erpnext_accounting.smartprocess_accounting.display_totals impo
 from smartprocess_erpnext_accounting.smartprocess_accounting.incomplete_operation_rules import (
 	submit_block_reason,
 )
+from smartprocess_erpnext_accounting.smartprocess_accounting.netting import canonicalize_netting
 from smartprocess_erpnext_accounting.smartprocess_accounting.payment import canonicalize_payment
 from smartprocess_erpnext_accounting.smartprocess_accounting.posting import (
 	FLOW_OPERATIONS,
@@ -35,12 +36,14 @@ SERIES_FIELDS = {
 	"Receipt": "receipt_naming_series",
 	"Payment": "payment_naming_series",
 	"Transfer": "transfer_naming_series",
+	"Netting": "netting_naming_series",
 	"Currency Conversion": "currency_conversion_naming_series",
 }
 SERIES_DEFAULTS = {
 	"Receipt": "SP-REC-.YYYY.-.#####",
 	"Payment": "SP-PAY-.YYYY.-.#####",
 	"Transfer": "SP-TRF-.YYYY.-.#####",
+	"Netting": "SP-NET-.YYYY.-.#####",
 	"Currency Conversion": "SP-FX-.YYYY.-.#####",
 }
 
@@ -71,7 +74,7 @@ class SmartProcessAccountingDocument(AccountsController):
 	def before_submit(self):
 		self._reject_incomplete_submit()
 		require_posting_enabled()
-		self._validate_accounting()
+		self._validate_accounting(lock_netting=True)
 		apply_display_totals(self)
 		if self.operation_type in FLOW_OPERATIONS:
 			post_document(self)
@@ -172,7 +175,8 @@ class SmartProcessAccountingDocument(AccountsController):
 
 		release_lab_writer_lock(self)
 
-	def _validate_accounting(self):
+	def _validate_accounting(self, *, lock_netting=False):
+		canonicalize_netting(self, lock=lock_netting)
 		canonicalize_receipt(self)
 		canonicalize_transfer(self)
 		canonicalize_payment(self)

@@ -118,7 +118,7 @@ const spReceiptForm = {
 		spReceiptRowQueries.installPayerTypeOrder(frm);
 		await spReceiptHeader.initialize(frm);
 		await spReceiptRowEvents.initializeRows(frm);
-		await spReceiptTableType.syncFromLastRow(frm);
+		await spReceiptTableType.syncFromRows(frm);
 		this.configureGrid(frm, isFlow);
 		spReceiptSummary.render(frm);
 		spReceiptSummary.schedule(frm, 0);
@@ -186,6 +186,7 @@ const spReceiptForm = {
 		for (const fieldname of SP_RECEIPT_GRID_FIELDS) {
 			properties.push([fieldname, "hidden", 0]);
 		}
+		properties.push(["receipt_recipient_type", "hidden", 1], ["receipt_recipient_type", "reqd", 0]);
 		for (const fieldname of ["receipt_posting_date", "receipt_currency", "receipt_recipient_type", row("description")]) {
 			properties.push([fieldname, "in_list_view", 0]);
 		}
@@ -203,7 +204,7 @@ const spReceiptForm = {
 		for (const [fieldname, label] of Object.entries(labels)) {
 			properties.push([fieldname, "label", label]);
 		}
-		for (const fieldname of ["receipt_recipient_type", row("account"), row("amount")]) {
+		for (const fieldname of [row("account"), row("amount")]) {
 			properties.push([fieldname, "reqd", 1]);
 		}
 		properties.push(

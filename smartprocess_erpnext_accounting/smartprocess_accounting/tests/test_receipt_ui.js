@@ -607,8 +607,12 @@ test("17 read-only Base Amount cell drops trailing zeros only when the global se
 	}
 });
 
-test("6a the party type above the rows mirrors the last row and is not a grid column", async () => {
-	assert.equal(gridProperty("receipt_recipient_type", "in_list_view", { operation_type: "Receipt" }), 0);
+test("6a the party type above the rows reflects a common type and is hidden from both grid and row editor", async () => {
+	for (const operation_type of ["Receipt", "Transfer", "Payment"]) {
+		assert.equal(gridProperty("receipt_recipient_type", "in_list_view", { operation_type }), 0);
+		assert.equal(gridProperty("receipt_recipient_type", "hidden", { operation_type }), 1);
+		assert.equal(gridProperty("receipt_recipient_type", "reqd", { operation_type }), 0);
+	}
 	const first = row("tt-1", {
 		receipt_recipient_type: "Customer", receipt_recipient: "C1", credit_account: "AR", credit_amount: 10, credit_description: "one",
 	});
@@ -618,7 +622,7 @@ test("6a the party type above the rows mirrors the last row and is not a grid co
 	assert.equal(first.receipt_recipient_type, "Customer");
 });
 
-test("6b changing the top type changes only the last row and keeps its amount", async () => {
+test("6b changing the top type changes all rows and keeps their amounts", async () => {
 	const first = row("tt-2", {
 		receipt_recipient_type: "Customer", receipt_recipient: "C1", credit_account: "AR", credit_amount: 10, credit_description: "one",
 	});
@@ -631,7 +635,7 @@ test("6b changing the top type changes only the last row and keeps its amount", 
 	await spReceiptTableType.changed(frm);
 	assert.deepEqual(
 		[first.receipt_recipient_type, first.receipt_recipient, first.credit_account, first.credit_amount],
-		["Customer", "C1", "AR", 10],
+		["Employee", "", "", 10],
 	);
 	assert.deepEqual(
 		[second.receipt_recipient_type, second.receipt_recipient, second.credit_account, second.credit_amount, second.credit_description],
@@ -639,7 +643,7 @@ test("6b changing the top type changes only the last row and keeps its amount", 
 	);
 });
 
-test("6d the top type controls only the last row in Receipt, Transfer and Payment", async () => {
+test("6d the top type controls all rows in Receipt, Transfer and Payment", async () => {
 	for (const operation_type of ["Receipt", "Transfer", "Payment"]) {
 		reset();
 		const first = row(`first-${operation_type}`, { receipt_recipient_type: "Customer", credit_amount: 10, debit_amount: 10 });
@@ -647,39 +651,36 @@ test("6d the top type controls only the last row in Receipt, Transfer and Paymen
 		const frm = form({ operation_type }, [first, last]);
 		frm.doc.receipt_row_party_type = "Supplier";
 		await spReceiptTableType.changed(frm);
-		assert.equal(first.receipt_recipient_type, "Customer", operation_type);
+		assert.equal(first.receipt_recipient_type, "Supplier", operation_type);
 		assert.equal(last.receipt_recipient_type, "Supplier", operation_type);
 		assert.equal(last.credit_amount ?? last.debit_amount, 20, operation_type);
 	}
 });
 
-test("6c the same type clears nothing; row events and removal keep the helper in sync", async () => {
-	const only = row("tt-4", { receipt_recipient_type: "Customer", receipt_recipient: "C1", credit_account: "AR" });
-	const frm = form({}, [only]);
+test("6c new rows inherit the header and mixed legacy rows remain intact", async () => {
+	reset();
+	const first = row("tt-4", { receipt_recipient_type: "Customer", receipt_recipient: "C1", credit_account: "AR" });
+	const frm = form({}, [first]);
 	await spReceiptTableType.initialize(frm);
-	frm.doc.receipt_row_party_type = "Customer";
-	await spReceiptTableType.changed(frm);
-	assert.deepEqual([only.receipt_recipient, only.credit_account], ["C1", "AR"]);
-
 	const added = row("tt-5", {});
-	frm.doc.receipt_row_party_type = "Supplier";
-	frm.doc.operational_pairs = [only, added];
+	frm.doc.operational_pairs.push(added);
 	await spReceiptTableType.rowAdded(frm, added);
-	assert.equal(added.receipt_recipient_type, "Supplier");
-	assert.equal(frm.doc.receipt_row_party_type, "Supplier");
+	assert.equal(added.receipt_recipient_type, "Customer");
 
-	const earlier = row("tt-6", { receipt_recipient_type: "Customer" });
-	frm.doc.operational_pairs = [earlier, only, added];
-	earlier.receipt_recipient_type = "Employee";
-	await spReceiptTableType.rowTypeChanged(frm, earlier);
-	assert.equal(frm.doc.receipt_row_party_type, "Supplier", "an earlier row never moves the helper");
-	added.receipt_recipient_type = "Account";
-	await spReceiptTableType.rowTypeChanged(frm, added);
-	assert.equal(frm.doc.receipt_row_party_type, "Account", "editing the last row moves the helper");
-
-	frm.doc.operational_pairs = [earlier, only];
+	const mixed = row("tt-6", { receipt_recipient_type: "Supplier", receipt_recipient: "S1" });
+	frm.doc.operational_pairs.push(mixed);
+	await spReceiptTableType.initialize(frm);
+	assert.equal(frm.doc.receipt_row_party_type, "");
+	assert.equal(mixed.receipt_recipient_type, "Supplier");
+	frm.doc.receipt_row_party_type = "Employee";
+	confirmAnswer = false;
+	await spReceiptTableType.changed(frm);
+	assert.equal(frm.doc.receipt_row_party_type, "");
+	assert.equal(first.receipt_recipient, "C1");
+	assert.equal(mixed.receipt_recipient, "S1");
+	frm.doc.operational_pairs.pop();
 	await spReceiptTableType.rowRemoved(frm);
-	assert.equal(frm.doc.receipt_row_party_type, "Customer", "removing the last row follows the new last row");
+	assert.equal(frm.doc.receipt_row_party_type, "Customer");
 });
 
 test("18 Payment rows edit the debit side; the Receipt grid stays on the credit side", () => {
@@ -1046,16 +1047,16 @@ test("33 Shareholder stays out of new documents until both settings flags are on
 	globalThis.frappe.boot = previous;
 });
 
-test("32 new documents offer Transfer, Receipt and Payment in that order", () => {
-	assert.equal(spReceiptConfig.operationTypeOptions({}), "Transfer\nReceipt\nPayment");
-	assert.equal(spReceiptConfig.operationTypeOptions({ operation_type: "Receipt" }), "Transfer\nReceipt\nPayment");
-	assert.equal(spReceiptConfig.operationTypeOptions({ operation_type: "Payment" }), "Transfer\nReceipt\nPayment");
-	assert.equal(spReceiptConfig.operationTypeOptions({ operation_type: "Transfer" }), "Transfer\nReceipt\nPayment");
+test("32 new documents offer Transfer, Receipt, Payment and Netting in that order", () => {
+	assert.equal(spReceiptConfig.operationTypeOptions({}), "Transfer\nReceipt\nPayment\nNetting");
+	assert.equal(spReceiptConfig.operationTypeOptions({ operation_type: "Receipt" }), "Transfer\nReceipt\nPayment\nNetting");
+	assert.equal(spReceiptConfig.operationTypeOptions({ operation_type: "Payment" }), "Transfer\nReceipt\nPayment\nNetting");
+	assert.equal(spReceiptConfig.operationTypeOptions({ operation_type: "Transfer" }), "Transfer\nReceipt\nPayment\nNetting");
 	assert.equal(
 		spReceiptConfig.operationTypeOptions({ operation_type: "Currency Conversion" }),
-		"Transfer\nReceipt\nPayment\nCurrency Conversion",
+		"Transfer\nReceipt\nPayment\nNetting\nCurrency Conversion",
 	);
-	assert.equal(docField("operation_type").options, "Transfer\nReceipt\nPayment\nCurrency Conversion");
+	assert.equal(docField("operation_type").options, "Transfer\nReceipt\nPayment\nNetting\nCurrency Conversion");
 	assert.ok(
 		!docField("operation_type").in_standard_filter,
 		"the curated list filter is supplied by the list script, not the raw Select options",
@@ -1180,6 +1181,31 @@ test("saved grid preferences add the active exchange-rate column for a foreign p
 		["credit_amount"],
 	);
 	assert.equal(fields_map.credit_exchange_rate.in_list_view, 0);
+});
+
+test("saved columns cannot bring back row type or suppress the Payment fee", () => {
+	for (const operation_type of ["Receipt", "Transfer", "Payment"]) {
+		const payment = operation_type === "Payment";
+		const amount = payment ? "debit_amount" : "credit_amount";
+		const fee = {fieldname: "payment_fee", hidden: 0, label: "کارمزد"};
+		const storedType = {fieldname: "receipt_recipient_type", hidden: 0, width: 130};
+		const storedAmount = {fieldname: amount, hidden: 0, width: 210, sticky: true};
+		const saved = [storedType, storedAmount];
+		const grid = {
+			frm: {doc: {operation_type, company_currency: "IRR", receipt_credit_currency: "IRR"}},
+			fields_map: {payment_fee: fee},
+			user_defined_columns: saved,
+		};
+		const columns = spReceiptGridPreferences.visible(grid);
+		assert.deepEqual(columns.map(df => df.fieldname), payment ? [amount, "payment_fee"] : [amount]);
+		assert.equal(columns[0].width, 210);
+		assert.equal(columns[0].sticky, true);
+		assert.deepEqual(saved, [storedType, storedAmount]);
+		grid.user_defined_columns = [storedType, storedAmount, {...fee, width: 112}];
+		const explicit = spReceiptGridPreferences.visible(grid);
+		assert.deepEqual(explicit.map(df => df.fieldname), payment ? [amount, "payment_fee"] : [amount]);
+		if (payment) assert.equal(explicit[1].width, 112);
+	}
 });
 
 test("modules stay small and are included by the form", () => {

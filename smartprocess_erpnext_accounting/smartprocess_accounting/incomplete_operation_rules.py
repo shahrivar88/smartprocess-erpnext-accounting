@@ -3,7 +3,7 @@
 
 """Server rules that stop the incomplete Currency Conversion from posting.
 
-Metadata Select options are Receipt, Payment, Transfer, Currency Conversion.
+Metadata Select options also include Netting.
 Receipt, Payment and Transfer each stay on their own posting path. Currency
 Conversion must throw before post_document.
 
@@ -13,7 +13,7 @@ Unknown or empty operation_type must not fall through to generic posting.
 from __future__ import annotations
 
 INCOMPLETE_OPERATIONS = frozenset({"Currency Conversion"})
-SUPPORTED_OPERATIONS = frozenset({"Receipt", "Payment", "Transfer"})
+SUPPORTED_OPERATIONS = frozenset({"Receipt", "Payment", "Transfer", "Netting"})
 KNOWN_OPERATIONS = SUPPORTED_OPERATIONS | INCOMPLETE_OPERATIONS
 
 
