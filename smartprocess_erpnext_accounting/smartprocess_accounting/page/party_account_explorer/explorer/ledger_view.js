@@ -26,44 +26,26 @@ const pae_ledger_view = {
 			{ key: "debit", label: __("بدهکار ارزی"), width: 130, numeric: true, sortable: true },
 			{ key: "credit", label: __("بستانکار ارزی"), width: 130, numeric: true, sortable: true },
 			{ key: "balance", label: __("مانده ارزی"), width: 140, numeric: true, sortable: true },
-			{ key: "actions", label: __("جزئیات"), width: 230, sortable: true, help: __("حساب معین و سندی که این ردیف دفتر کل را ثبت کرده است") },
+			{ key: "actions", label: __("جزئیات"), width: 420, sortable: true, help: __("حساب معین و سندی که این ردیف دفتر کل را ثبت کرده است") },
 		];
 	},
 
-	header(context, summary) {
-		const currency = context.currency;
-		const base = context.company_currency;
-		const kpi = (label, value_base, value, extra, nature) => `<div class="sp-kpi ${extra || ""}">
-			<div class="sp-kpi-label">${label}</div>
-			<div class="sp-kpi-value">${pae_format.amount(value_base, base, true)} <span class="sp-kpi-currency">${pae_format.text(base)}</span>${nature ? ` <span class="sp-kpi-nature">${pae_format.text(nature)}</span>` : ""}</div>
-			<div class="sp-kpi-base">${__("ارزی")}: ${pae_format.amount(value, currency, true)} ${pae_format.text(currency)}</div>
-		</div>`;
-		const period = `${pae_format.date(context.from_date) || __("ابتدا")} ${__("تا")} ${pae_format.date(context.to_date)}`;
+	identity(context, type_label) {
+		const party_type = context.by_account ? "" : type_label || (context.party_type ? __(context.party_type) : "");
 		const meta = (label, value) => `<span class="sp-meta-item"><span class="sp-meta-label">${label}</span>${value}</span>`;
-		const warning = summary.other_currency_rows
+		return `<span class="sp-ledger-party">${pae_format.text(party_type)}${party_type ? " " : ""}<bdi>${pae_format.text(context.party_name)}</bdi></span>
+			${meta(__("شرکت"), pae_format.text(context.company))}
+			${meta(__("ارز حساب"), pae_format.text(context.currency))}
+			${context.account && !context.by_account ? meta(__("حساب"), pae_format.text(context.account)) : ""}`;
+	},
+
+	warning(summary) {
+		return summary.other_currency_rows
 			? `<div class="sp-ledger-warning">${__(
 					"{0} ردیف با ارزی غیر از ارز حساب ثبت شده است. همه ردیف‌ها نمایش داده می‌شوند و این ردیف‌ها برچسب «ارز ثبت» دارند.",
 					[summary.other_currency_rows]
 			  )}</div>`
 			: "";
-		return `<div class="sp-ledger-header">
-			<div class="sp-ledger-identity">
-				<div class="sp-ledger-party">${pae_format.text(context.party_name)}</div>
-				<div class="sp-ledger-meta">
-					${meta(__("شرکت"), pae_format.text(context.company))}
-					${meta(__("ارز حساب"), pae_format.text(currency))}
-					${context.account && !context.by_account ? meta(__("حساب"), pae_format.text(context.account)) : ""}
-					${meta(__("دوره"), period)}
-				</div>
-			</div>
-			<div class="sp-kpis">
-				${kpi(__("مانده اول دوره"), summary.opening_base, summary.opening)}
-				${kpi(__("گردش بدهکار"), summary.period_debit_base, summary.period_debit)}
-				${kpi(__("گردش بستانکار"), summary.period_credit_base, summary.period_credit)}
-				${kpi(__("مانده پایان دوره"), summary.closing_base, summary.closing, "sp-kpi-strong", summary.nature)}
-			</div>
-			${warning}
-		</div>`;
 	},
 
 	toolbar(filters) {
@@ -132,12 +114,12 @@ const pae_ledger_view = {
 		if (!row.first) {
 			return "<td></td>";
 		}
-		const account = row.account ? `<div class="sp-detail-account" title="${pae_format.text(row.account)}">${pae_format.text(row.account)}</div>` : "";
-		return `<td class="sp-details-cell">
+		const account = row.account ? `<span class="sp-detail-account" title="${pae_format.text(row.account)}">${pae_format.text(row.account)}</span>` : "";
+		return `<td class="sp-details-cell"><div class="sp-detail-line">
 			${account}
-			<div class="sp-voucher">${pae_ledger_view.voucher(row.voucher)}</div>
+			<span class="sp-voucher">${pae_ledger_view.voucher(row.voucher)}</span>
 			<button class="btn btn-default btn-xs sp-detail-btn">${__("جزئیات")}</button>
-		</td>`;
+		</div></td>`;
 	},
 
 	cell(key, row, context) {
@@ -199,18 +181,23 @@ const pae_ledger_view = {
 	// Opening / carry-forward / totals rows: a label in the document column, amounts in place.
 	balance_row(css, columns, context, values) {
 		const base_keys = ["debit_base", "credit_base", "balance_base"];
+		const label_key = columns.find((column) => column.key === "document")?.key || columns[0]?.key;
+		const cell_value = (key) => {
+			if (key === "date") {
+				return pae_format.date(values.date);
+			}
+			if (key in values && (base_keys.includes(key) || ["debit", "credit", "balance"].includes(key))) {
+				return pae_format.amount(values[key], base_keys.includes(key) ? context.company_currency : context.currency, true);
+			}
+			return "";
+		};
 		const cells = columns.map((column) => {
-			if (column.key === "document") {
-				return `<td class="sp-strong">${pae_format.text(values.label)}${values.nature ? ` <span class="sp-kpi-nature">${pae_format.text(values.nature)}</span>` : ""}</td>`;
+			const value = cell_value(column.key);
+			if (column.key === label_key) {
+				const nature = values.nature ? ` <span class="sp-kpi-nature">${pae_format.text(values.nature)}</span>` : "";
+				return `<td class="sp-strong">${pae_format.text(values.label)}${nature}${value ? ` ${value}` : ""}</td>`;
 			}
-			if (column.key === "date") {
-				return `<td>${pae_format.date(values.date)}</td>`;
-			}
-			if (column.key in values && (base_keys.includes(column.key) || ["debit", "credit", "balance"].includes(column.key))) {
-				const currency = base_keys.includes(column.key) ? context.company_currency : context.currency;
-				return `<td class="sp-strong">${pae_format.amount(values[column.key], currency, true)}</td>`;
-			}
-			return "<td></td>";
+			return value && column.key !== "date" ? `<td class="sp-strong">${value}</td>` : `<td>${value}</td>`;
 		});
 		return `<tr class="${css}">${cells.join("")}</tr>`;
 	},

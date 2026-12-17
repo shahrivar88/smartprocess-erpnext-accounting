@@ -12,61 +12,29 @@
 
 /* ---- ledger header ---- */
 
-.sp-party-explorer .sp-ledger-header {
+.sp-ledger-identity {
 	display: flex;
-	flex-direction: column;
-	gap: 12px;
-	margin: 4px 0 14px;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px 16px;
+	min-width: 0;
+	margin-block-end: 8px;
+	color: var(--text-muted, #6c7680);
 }
 
-.sp-party-explorer .sp-ledger-party {
+.sp-ledger-identity .sp-ledger-party {
+	color: var(--text-color, #1f272e);
 	font-size: 1.1rem;
 	font-weight: 600;
 }
 
-.sp-party-explorer .sp-ledger-meta {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 6px 20px;
-	align-items: center;
-	margin-top: 4px;
-	color: var(--text-muted, #6c7680);
+.sp-ledger-identity .sp-meta-item {
 	font-size: 0.82rem;
-	word-break: break-word;
 }
 
-.sp-party-explorer .sp-meta-label {
+.sp-ledger-identity .sp-meta-label {
 	margin-inline-end: 6px;
 	color: var(--text-light, #8d99a6);
-}
-
-.sp-party-explorer .sp-kpis {
-	display: grid;
-	grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-	border: 1px solid var(--border-color, #e2e6e9);
-	border-radius: var(--border-radius-md, 8px);
-	background: var(--card-bg, #fff);
-	overflow: hidden;
-}
-
-.sp-party-explorer .sp-kpi {
-	padding: 10px 14px;
-	border-inline-start: 1px solid var(--border-color, #e2e6e9);
-}
-
-.sp-party-explorer .sp-kpi:first-child {
-	border-inline-start: 0;
-}
-
-.sp-party-explorer .sp-kpi-label {
-	color: var(--text-muted, #6c7680);
-	font-size: 0.75rem;
-	margin-bottom: 4px;
-}
-
-.sp-party-explorer .sp-kpi-value {
-	font-size: 1rem;
-	font-weight: 400;
 }
 
 .sp-party-explorer .sp-kpi-nature {
@@ -79,18 +47,9 @@
 	font-weight: 400;
 }
 
-.sp-party-explorer .sp-kpi-strong {
-	background: var(--subtle-accent, #f8f8f8);
-}
-
-.sp-party-explorer .sp-kpi-base {
-	margin-top: 2px;
-	color: var(--text-muted, #6c7680);
-	font-size: 0.75rem;
-}
-
 .sp-party-explorer .sp-ledger-warning {
 	padding: 8px 12px;
+	margin-bottom: 8px;
 	border-radius: var(--border-radius, 6px);
 	background: var(--bg-orange, #fff5e6);
 	color: var(--text-on-orange, #8a4b00);
@@ -268,8 +227,15 @@ body.sp-col-resizing {
 	text-decoration: underline;
 }
 
-.sp-party-explorer .sp-voucher,
+.sp-party-explorer .sp-detail-line {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	white-space: nowrap;
+}
+
 .sp-party-explorer .sp-detail-account {
+	min-width: 0;
 	white-space: nowrap;
 	overflow: hidden;
 	text-overflow: ellipsis;
@@ -281,8 +247,9 @@ body.sp-col-resizing {
 	font-size: 0.75rem;
 }
 
-.sp-party-explorer .sp-details-cell .sp-detail-btn {
-	margin-top: 2px;
+.sp-party-explorer .sp-detail-line .sp-voucher,
+.sp-party-explorer .sp-detail-line .sp-detail-btn {
+	flex-shrink: 0;
 }
 
 .sp-party-explorer .sp-kpi-currency {
@@ -429,6 +396,37 @@ body[data-route="party-account-explorer"] .main-section {
 	min-width: 0;
 }
 
+[data-page-route="party-account-explorer"] .page-form.sp-ledger-filters {
+	align-items: center;
+	gap: 0 14px;
+	padding-inline-start: 16px;
+}
+
+[data-page-route="party-account-explorer"] .sp-ledger-filters .frappe-control[data-fieldtype="Date"] {
+	flex: 0 1 132px;
+	min-width: 116px;
+}
+
+.sp-overview-period {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 4px 10px;
+	margin-inline: 12px auto;
+}
+
+.sp-overview-period .frappe-control {
+	margin: 0;
+}
+
+.sp-overview-period .frappe-control[data-fieldtype="Date"] {
+	width: 126px;
+}
+
+.sp-overview-period .frappe-control .form-group {
+	margin-bottom: 0;
+}
+
 @media (max-width: 768px) {
 	.sp-party-explorer {
 		padding-inline-start: 0;
@@ -438,8 +436,14 @@ body[data-route="party-account-explorer"] .main-section {
 		max-height: none;
 	}
 
-	.sp-party-explorer .sp-kpis {
-		grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+	.sp-overview-period {
+		order: 3;
+		flex-basis: 100%;
+		margin: 0;
+	}
+
+	.page-head-content:has(.sp-overview-period:not([style*="display: none"])) {
+		flex-wrap: wrap !important;
 	}
 
 	[data-page-route="party-account-explorer"] .page-form .frappe-control {
@@ -474,5 +478,13 @@ body[data-route*="Unallocatable"] .dt-cell:not(.dt-cell--header) .dt-cell__conte
 	body[data-route*="party-account-explorer"] .sp-table td {
 		white-space: normal;
 		word-break: break-word;
+	}
+
+	body[data-route*="party-account-explorer"] .sp-ledger-filters.sp-explorer-filters {
+		display: flex !important;
+	}
+
+	body[data-route*="party-account-explorer"] .sp-ledger-filters .frappe-control {
+		display: none !important;
 	}
 }

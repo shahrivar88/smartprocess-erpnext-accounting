@@ -51,6 +51,7 @@ class PartyAccountExplorer {
 		this.make_filters();
 		this.make_layout();
 		this.page.set_primary_action(__("نمایش"), () => this.refresh());
+		this.page.add_menu_item(__("تنظیم ستون‌ها"), () => this.configure_columns());
 		this.page.add_menu_item(__("خروجی اکسل"), () => this.export_file("xlsx"));
 		this.page.add_menu_item(__("خروجی PDF"), () => this.export_file("pdf"));
 		this.ensure_desk_sidebar();
@@ -147,6 +148,9 @@ class PartyAccountExplorer {
 	}
 
 	make_layout() {
+		this.page.page_form.addClass("sp-explorer-filters");
+		this.$ledger_identity = $('<div class="sp-ledger-identity"></div>').prependTo(this.page.page_form);
+		this.$overview_period = $('<div class="sp-overview-period"></div>').insertAfter(this.page.get_title_area().closest(".page-title"));
 		this.$wrap = $('<div class="sp-party-explorer"></div>').appendTo(this.page.main);
 		this.$overview = $('<div class="sp-overview"></div>').appendTo(this.$wrap);
 		this.$ledger = $('<div class="sp-ledger"></div>').appendTo(this.$wrap);
@@ -370,6 +374,14 @@ class PartyAccountExplorer {
 		const overview_only = ["company", "party_type", "party", "account", "currency", "hide_zero"];
 		overview_only.forEach((name) => this[name].$wrapper.toggle(mode === "overview"));
 		this.show_items.$wrapper.toggle(mode === "ledger");
+		this.$ledger_identity.toggle(mode === "ledger");
+		this.$overview_period.toggle(mode === "overview");
+		this.page.page_form.toggleClass("sp-ledger-filters", mode === "ledger");
+		const $period = mode === "ledger" ? this.page.page_form : this.$overview_period;
+		this.from_date.$wrapper.appendTo($period);
+		this.to_date.$wrapper.appendTo($period);
+		this.hide_zero.$wrapper.appendTo(this.$overview_period);
+		this.show_items.$wrapper.appendTo(this.page.page_form);
 		this.$overview.toggle(mode === "overview");
 		this.$ledger.toggle(mode === "ledger");
 		this.page.set_title(__(PAE_TITLE));
@@ -459,7 +471,7 @@ class PartyAccountExplorer {
 	render_overview() {
 		const data = this.overview;
 		const company_currency = data.company_currency;
-		const columns = pae_ledger_view.overview_columns(data.by_account, data.mixed);
+		const columns = this.prefs.visible_columns("overview", pae_ledger_view.overview_columns(data.by_account, data.mixed));
 		const cells = (row) => columns.map((column) => pae_ledger_view.overview_cell(column.key, row, company_currency)).join("");
 		const rows = data.rows
 			.map((row, index) => `<tr class="sp-row-link" data-index="${index}" title="${__("نمایش ریزگردش")}">${cells(row)}</tr>`)
@@ -467,14 +479,12 @@ class PartyAccountExplorer {
 		const totals = (data.totals || [])
 			.map((total) => `<tr class="sp-total-row">${cells({ ...total, party_name: `${__("جمع")} (${total.row_count} ${__("ردیف")})` })}</tr>`)
 			.join("");
-		const period = `${pae_format.date(data.from_date) || "—"} ${__("تا")} ${pae_format.date(data.to_date)}`;
 		const note = data.mixed
 			? __("برای دیدن ریزگردش، روی ردیف کلیک کنید. هر ردیف یا یک طرف حساب است یا یک حساب دفتر کل که همان تراکنش طرف حساب نیست.")
 			: data.by_account
 				? __("برای دیدن ریزگردش، روی ردیف حساب کلیک کنید. هر ردیف همه ردیف‌های دفتر کل یک حساب است؛ ستون‌های ساده به ارز پایه و ستون‌های ارزی به ارز حساب از دفتر کل خوانده می‌شوند.")
 				: __("برای دیدن ریزگردش، روی ردیف طرف حساب کلیک کنید. هر ردیف جمع حساب‌های هم‌ارز طرف حساب است؛ ستون‌های ساده به ارز پایه و ستون‌های ارزی به ارز حساب از دفتر کل خوانده می‌شوند.");
 		this.$overview.html(`
-			<div class="sp-ledger-meta"><span>${__("دوره")}: ${period}</span></div>
 			<div class="sp-table-wrap table-responsive">
 				<table class="table table-bordered sp-table sp-overview-table">
 					${pae_ledger_view.colgroup(columns, this.prefs, "overview")}
@@ -487,6 +497,15 @@ class PartyAccountExplorer {
 			<p class="text-muted small">${note}</p>
 		`);
 		this.prefs.attach(this.$overview.find("table.sp-overview-table"), "overview");
+	}
+
+	configure_columns() {
+		if (this.mode === "ledger" && this.ledger) {
+			this.prefs.configure("ledger", pae_ledger_view.columns(this.ledger.context), () => this.render_ledger_table());
+		} else if (this.mode === "overview" && this.overview) {
+			const { by_account, mixed } = this.overview;
+			this.prefs.configure("overview", pae_ledger_view.overview_columns(by_account, mixed), () => this.render_overview());
+		}
 	}
 
 	pager_html(has_previous, has_next, page_number) {
@@ -535,6 +554,7 @@ class PartyAccountExplorer {
 		if (key === this.ledger_key) {
 			return;
 		}
+		this.$ledger_identity.empty();
 		this.ledger_key = key;
 		this.cursors = [null];
 		this.reset_ledger_view();
@@ -586,10 +606,11 @@ class PartyAccountExplorer {
 	render_ledger() {
 		const { context, summary } = this.ledger;
 		const focused = document.activeElement && document.activeElement.classList.contains("sp-ledger-search");
-		this.columns = pae_ledger_view.columns(context);
+		const type_label = this.ledger_types.find((entry) => entry.value === context.party_type)?.label;
+		this.$ledger_identity.html(pae_ledger_view.identity(context, type_label));
 		this.groups = pae_ledger_rows.groups(this.ledger.rows, this.page_index * PAE_PAGE_LENGTH, this.show_items.get_value());
 		this.$ledger.html(`
-			${pae_ledger_view.header(context, summary)}
+			${pae_ledger_view.warning(summary)}
 			${pae_ledger_view.toolbar(this.filters)}
 			<div class="sp-table-wrap table-responsive sp-ledger-wrap"></div>
 			${this.pager_html(this.page_index > 0, this.ledger.has_more, this.page_index + 1)}
@@ -608,7 +629,7 @@ class PartyAccountExplorer {
 	render_ledger_table() {
 		const data = this.ledger;
 		const context = data.context;
-		const columns = this.columns;
+		const columns = this.prefs.visible_columns("ledger", pae_ledger_view.columns(context));
 		const rows = [];
 		// A filtered or sorted page after the first has no meaningful carry-forward row.
 		const windowed = data.filtered || data.sorted;

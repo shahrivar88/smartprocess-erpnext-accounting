@@ -239,6 +239,18 @@ function invoice_line(extra) {
 	assert.match(at("balance"), />15</);
 	assert.match(at("debit_base"), />500</);
 	assert.match(at("balance_base"), />1500</);
+	const balance_only = columns.filter((column) => column.key === "balance");
+	assert.match(pae_ledger_view.balance_row("sp-total-row", balance_only, CONTEXT, values), /جمع گردش کل دوره.*>15</);
+}
+
+{
+	const context = { ...CONTEXT, party_type: "Supplier", party_name: "امیری $ احسان", company: "SmartProcess", from_date: "2026-12-01" };
+	const identity = pae_ledger_view.identity(context, "تأمین‌کننده");
+	assert.match(identity, /تأمین‌کننده <bdi>امیری \$ احسان<\/bdi>/);
+	assert.match(identity, /SmartProcess/);
+	assert.doesNotMatch(identity, /2026-12-01|دوره|مانده/);
+	const row = { first: true, account: "حساب‌های پرداختنی تجاری دلاری", voucher: { doctype: "Purchase Invoice", name: "PI-1", number: "PI-1" } };
+	assert.match(pae_ledger_view.details(row), /sp-detail-line[\s\S]*حساب‌های پرداختنی تجاری دلاری[\s\S]*<a[^>]*>PI-1<\/a>[\s\S]*<button[^>]*>جزئیات<\/button>/);
 }
 
 // Page 1: party name only, the account currency, then base and account-currency columns; totals per currency.
@@ -261,7 +273,13 @@ function invoice_line(extra) {
 (async () => {
 	const saved = [];
 	const store = {
-		get: () => Promise.resolve({ column_widths: { ledger: { debit: 5000, bad: "x" }, overview: { party: 200 } } }),
+		get: () => Promise.resolve({
+			column_widths: { ledger: { debit: 5000, bad: "x" }, overview: { party: 200 } },
+			column_layouts: {
+				ledger: [{ key: "credit", visible: true }, { key: "number", visible: false }, { key: "obsolete", visible: true }],
+				overview: [{ key: "ledger_kind", visible: true }, { key: "currency", visible: true }],
+			},
+		}),
 		save: (key, field, value) => {
 			saved.push([key, field, value]);
 			return Promise.resolve();
@@ -281,6 +299,28 @@ function invoice_line(extra) {
 	clearTimeout(prefs.timer);
 	assert.equal(prefs.width("ledger", "credit", 140), 140, "a reset column returns to its default");
 	assert.match(pae_ledger_view.colgroup(pae_ledger_view.columns(CONTEXT), prefs, "ledger"), /data-col="debit" style="width:900px"/);
+	const ledger_columns = pae_ledger_view.columns(CONTEXT);
+	const overview_columns = pae_ledger_view.overview_columns();
+	assert.deepEqual(prefs.visible_columns("ledger", ledger_columns).slice(0, 2).map(({ key }) => key), ["credit", "date"]);
+	assert.equal(prefs.visible_columns("ledger", ledger_columns).some(({ key }) => key === "number"), false);
+	assert.equal(prefs.visible_columns("overview", overview_columns)[0].key, "currency");
+
+	let dialog_options;
+	let rendered = false;
+	frappe.ui = { Dialog: class {
+		constructor(options) { dialog_options = options; }
+		show() {}
+		hide() {}
+	} };
+	prefs.configure("overview", overview_columns, () => { rendered = true; });
+	const rows = dialog_options.fields[0].data.reverse();
+	rows.find((row) => row.column_key === "party").visible = 0;
+	await dialog_options.primary_action({ columns: rows });
+	assert.equal(rendered, true);
+	assert.equal(prefs.visible_columns("overview", overview_columns)[0].key, "closing");
+	assert.equal(prefs.visible_columns("overview", pae_ledger_view.overview_columns(false, true))[0].key, "ledger_kind");
+	assert.equal(prefs.visible_columns("overview", overview_columns).some(({ key }) => key === "party"), false);
+	assert.equal(prefs.visible_columns("ledger", ledger_columns)[0].key, "credit");
 
 	const broken = new PaeColumnPrefs({ get: () => Promise.reject(new Error("offline")), save: () => Promise.resolve() });
 	await broken.load();
