@@ -27,6 +27,26 @@ Cancelled proofs live in [`docs/archive/`](docs/archive/README.md).
 - Make each change reversible and cover it with tests.
 - Report changed files, tests, risks, and rollback steps at every stage.
 
+## AI contribution attribution
+
+For commits with substantive AI assistance, record the tool and the model when
+known with an `AI-assisted-by:` trailer. For example, use
+`AI-assisted-by: OpenCode (DeepSeek)` when that tool and model both participated.
+Keep the human author's normal Git identity.
+
+When a contributing agent has a verified GitHub identity, add its
+`Co-authored-by:` trailer to the same commit. Use each identity only for work
+that agent actually contributed to:
+
+```text
+Co-authored-by: Codex <199175422+chatgpt-codex-connector[bot]@users.noreply.github.com>
+Co-authored-by: opencode-agent[bot] <opencode-agent[bot]@users.noreply.github.com>
+```
+
+Use `AI-assisted-by: DeepSeek` for model attribution when there is no verified
+GitHub author identity for DeepSeek. Add trailers after a blank line at the end
+of the commit message and retain them in the final message when squashing a PR.
+
 ## Test safety
 
 `SmartProcessERP` is the development and test site. `allow_tests` stays enabled.
