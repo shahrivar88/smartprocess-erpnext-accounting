@@ -231,15 +231,19 @@ test("initial rows default to their remaining amounts; edited amounts survive re
 	assert.equal(split.remaining_amount, "25000000");
 });
 
-test("a new Conversion drops Frappe's default Company currency and empty mandatory row", async () => {
+test("a new Conversion drops Frappe's default Company currency and empty mandatory row while loading source rows before target currency", async () => {
 	const frm = form({ __islocal: 1, target_currency: "IRR", legs: [{ doctype: LEG, name: "empty-row" }] });
 	responses.get_company_currency = "IRR";
 	await spConversionForm.refresh(frm);
 	assert.equal(frm.doc.target_currency, "");
-	assert.deepEqual(frm.doc.legs, []);
+	assert.equal(frm.doc.legs.length, 2);
+	assert.deepEqual(calls.xcall.find((call) => call.method.endsWith("get_conversion_legs")).args, {
+		source_receipt: "SP-REC-1",
+		target_currency: null,
+	});
+	assert.ok(frm.doc.legs.every((row) => row.source_pair && row.target_currency === "" && !row.target_rate));
 	assert.equal(frm.tableProperties["payer_rows:cannot_add_rows"], false);
 	assert.equal(frm.tableProperties["payer_rows:cannot_delete_rows"], false);
-	assert.ok(!calls.xcall.some((call) => call.method.endsWith("get_conversion_legs")));
 	await selectCurrency(frm, "USD");
 	assert.equal(calls.confirm.length, 0);
 	assert.equal(frm.doc.legs.length, 2);
@@ -580,7 +584,8 @@ test("header labels are Persian, the Receipt is selectable and Company follows i
 test("the Receipt only gains an unsaved-Conversion button", () => {
 	const receiptForm = read(path.join(DOCTYPE_DIR, "smartprocess_accounting_document", "smartprocess_accounting_document.js"));
 	assert.match(receiptForm, /add_custom_button\("تبدیل ارز", \(\) => startReceiptConversion\(frm\)\)/);
-	assert.match(receiptForm, /frappe\.new_doc\(SP_RECEIPT_CONVERSION, \{ source_receipt: frm\.doc\.name, company: frm\.doc\.company \}\)/);
+	assert.match(receiptForm, /SP_CONVERTIBLE_OPERATIONS = \["Receipt", "Payment", "Transfer"\]/);
+	assert.match(receiptForm, /frappe\.new_doc\(SP_RECEIPT_CONVERSION, \{ source_receipt: frm\.doc\.name, company: frm\.doc\.company, conversion_mode: "Receipt", target_currency: "" \}\)/);
 	assert.match(receiptForm, /frm\.doc\.docstatus === 1/);
 	const conversionForm = read(path.join(CONVERSION_DIR, "conversion", "conversion_form.js"));
 	assert.ok(!/\.save\(|\.savesubmit\(|\.submit\(/.test(conversionForm), "the form never saves or submits by itself");
@@ -1085,9 +1090,28 @@ test("choosing a Receipt directly loads its rows once the target currency is kno
 	assert.deepEqual(calls.xcall[0].args, { source_receipt: "SP-REC-2", target_currency: "USD" });
 	assert.equal(frm.doc.legs.length, 2);
 	assert.equal(calls.confirm.length, 0);
-	const empty = form();
+	const empty = form({ source_receipt: "" });
 	await spConversionForm.receiptChanged(empty);
 	assert.ok(!calls.xcall.some((call) => call.args?.source_receipt === "SP-REC-1"));
+});
+
+test("a prefilled new Conversion loads summary and rows before target currency while target currency and rate stay user inputs", async () => {
+	const frm = form({ __islocal: 1, target_currency: "" });
+	responses.get_conversion_legs = {
+		legs: [serverLeg("Receiver", { target_currency: null }), serverLeg("Payer", { target_currency: null, target_party_type: "Customer" })],
+		summary: [{ source_side: "Receiver", source_party: null, source_party_title: null, source_account: "Bank - SP", source_currency: "IRR", source_posting: "SP-POST-1", pair_index: 1, original_amount: "100000000", already_converted: "0", remaining_amount: "100000000", eligible: true, reason: null }],
+		titles: { Customer: { "CUST-1": "مشتری یک" } },
+	};
+	await spConversionForm.refresh(frm);
+	await settle();
+	assert.deepEqual(calls.xcall.find((call) => call.method.endsWith("get_conversion_legs")).args, {
+		source_receipt: "SP-REC-1",
+		target_currency: null,
+	});
+	assert.equal(frm.doc.target_currency, "");
+	assert.equal(frm.doc.legs.length, 2);
+	assert.ok(frm.doc.legs.every((row) => row.target_currency === "" && row.target_rate === undefined));
+	assert.equal(spConversionForm.state(frm).sourceSummary.length, 1);
 });
 
 test("a new Receipt replaces every row and target input from the previous one", async () => {

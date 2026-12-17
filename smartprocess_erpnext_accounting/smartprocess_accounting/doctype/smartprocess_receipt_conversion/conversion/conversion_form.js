@@ -134,7 +134,7 @@ const spConversionForm = {
 			}
 			return;
 		}
-		if (this.canLoad(frm) && !state.loaded) {
+		if (this.canLoadSource(frm) && !state.loaded) {
 			await this.loadLegs(frm, false);
 			return;
 		}
@@ -327,8 +327,12 @@ const spConversionForm = {
 		return notes.join(" ");
 	},
 
+	canLoadSource(frm) {
+		return frm.doc.docstatus === 0 && spConversionSides.isReceiptMode(frm.doc) && Boolean(frm.doc.source_receipt);
+	},
+
 	canLoad(frm) {
-		return frm.doc.docstatus === 0 && spConversionSides.isReceiptMode(frm.doc) && Boolean(frm.doc.source_receipt && frm.doc.target_currency);
+		return this.canLoadSource(frm) && Boolean(frm.doc.target_currency);
 	},
 
 	async receiptChanged(frm) {
@@ -349,7 +353,7 @@ const spConversionForm = {
 		this.refreshGrids(frm);
 		this.renderSourceSummary(frm);
 		this.renderSideSummaries(frm);
-		if (this.canLoad(frm)) {
+		if (this.canLoadSource(frm)) {
 			await this.loadLegs(frm, false);
 		}
 	},

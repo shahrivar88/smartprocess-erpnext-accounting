@@ -107,11 +107,7 @@ for (const side of ["debit", "credit"]) {
 	},
 });
 
-function isReceiptForm(frm) {
-	return spReceiptConfig.isReceipt(frm.doc);
-}
-
-// Receipt and Payment share the header / row client; only Receipt converts.
+// Receipt and Payment share the header / row client.
 function isFlowForm(frm) {
 	return spReceiptConfig.isFlow(frm.doc);
 }
@@ -131,14 +127,15 @@ function canStartCorrection(frm) {
 }
 
 const SP_RECEIPT_CONVERSION = "SmartProcess Receipt Conversion";
+const SP_CONVERTIBLE_OPERATIONS = ["Receipt", "Payment", "Transfer"];
 
 function canConvertCurrency(frm) {
-	return isReceiptForm(frm) && frm.doc.docstatus === 1 && frappe.model.can_create(SP_RECEIPT_CONVERSION);
+	return SP_CONVERTIBLE_OPERATIONS.includes(frm.doc.operation_type) && frm.doc.docstatus === 1 && frappe.model.can_create(SP_RECEIPT_CONVERSION);
 }
 
-// Opens an unsaved Conversion; nothing is saved until the user saves it.
+// Opens an unsaved Conversion in From Document mode; nothing is saved until the user saves it.
 function startReceiptConversion(frm) {
-	return frappe.new_doc(SP_RECEIPT_CONVERSION, { source_receipt: frm.doc.name, company: frm.doc.company });
+	return frappe.new_doc(SP_RECEIPT_CONVERSION, { source_receipt: frm.doc.name, company: frm.doc.company, conversion_mode: "Receipt", target_currency: "" });
 }
 
 const CORRECTION_TEXT = {

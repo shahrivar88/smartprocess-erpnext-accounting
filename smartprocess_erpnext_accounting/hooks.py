@@ -59,6 +59,10 @@ extend_bootinfo = [
 	"smartprocess_erpnext_accounting.smartprocess_accounting.doctype.smartprocess_accounting_settings.smartprocess_accounting_settings.extend_bootinfo",
 ]
 
+override_whitelisted_methods = {
+	"frappe.desk.search.search_link": "smartprocess_erpnext_accounting.smartprocess_accounting.source_document_query.search_link_override",
+}
+
 doctype_js = {
 	"Sales Invoice": [
 		"public/js/manual_invoice_conversion_rate.js",
