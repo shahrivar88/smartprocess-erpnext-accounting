@@ -6,7 +6,7 @@
   "default_branch": "master",
   "release_tag": "v1.1.0",
   "version": "1.1.0",
-  "commit": "2222222222222222222222222222222222222222",
+  "commit": "848ee6d0fa4ffe16e6d336bc59d1f0b590959392",
   "local_verification": {
     "status": "passed",
     "source": "Local",
@@ -47,7 +47,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "a6392dcb18e7fee7994afeba3b782ce6a799f5c695555f0df54f6fd2910ff936",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
       "size": 13275,
       "binary": false,
       "executable": false
