@@ -1,4 +1,22 @@
+from __future__ import annotations
+
+import hashlib
+from pathlib import Path
+
 app_name = "smartprocess_erpnext_accounting"
+
+def app_asset_url(relative_path: str, app_dir: Path | None = None) -> str:
+	"""Return an app asset URL with a stable content fingerprint.
+
+	The fingerprint is computed from normalized text so Windows and Linux checkouts
+	produce the same URL for identical CSS content.
+	"""
+	root = Path(app_dir) if app_dir is not None else Path(__file__).resolve().parent
+	content = (root / "public" / relative_path).read_bytes().replace(b"\r\n", b"\n")
+	fingerprint = hashlib.sha256(content).hexdigest()[:12]
+	return f"/assets/smartprocess_erpnext_accounting/{relative_path}?v={fingerprint}"
+
+
 app_title = "SmartProcess_ERPNext_Accounting"
 app_publisher = "Smart Process"
 app_description = "گردش حسابداری مستقل «تبدیل» برای ERPNext"
@@ -43,7 +61,7 @@ extend_doctype_class = {
 }
 
 app_include_css = [
-	"/assets/smartprocess_erpnext_accounting/css/party_account_explorer.css?v=0.12.2",
+	app_asset_url("css/party_account_explorer.css"),
 	"/assets/smartprocess_erpnext_accounting/css/operation_list.css?v=1.0.0",
 	"/assets/smartprocess_erpnext_accounting/css/receipt_form.css?v=0.9.4",
 ]
