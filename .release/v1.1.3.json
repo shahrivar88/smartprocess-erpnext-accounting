@@ -1,0 +1,2402 @@
+{
+  "schema_version": 1,
+  "module": "smartprocess_erpnext_accounting",
+  "repo": "shahrivar88/smartprocess-erpnext-accounting",
+  "repo_url": "https://github.com/shahrivar88/smartprocess-erpnext-accounting",
+  "default_branch": "master",
+  "release_tag": "v1.1.3",
+  "version": "1.1.3",
+  "commit": "a42fa443bdce18724887a63817fb04793bdd799f",
+  "local_verification": {
+    "status": "passed",
+    "source": "Local",
+    "clean_source": true,
+    "verified_at": "2026-12-18T22:34:03Z",
+    "method": "Isolated local Git checkout vs merged Git objects, normalized text EOL and byte-exact binaries. Site-less checks only. No Windows Desk or live ERP validation."
+  },
+  "file_count": 397,
+  "files": {
+    ".github/workflows/hardening.yml": {
+      "sha256": "ed13d0712a902a0bd96d712f8a354c5cc5eca44d16227a0698c061065b428f0a",
+      "size": 1139,
+      "binary": false,
+      "executable": false
+    },
+    ".github/workflows/release-gate.yml": {
+      "sha256": "b2599f9e2d82ebcd73fee919df7b1e863a7b8dbc3f2834f6f58cc09b1aaa25fe",
+      "size": 12790,
+      "binary": false,
+      "executable": false
+    },
+    ".gitignore": {
+      "sha256": "efefa2b6b59d142b15bf0b598e04cbf84f2f98059ab90037fc4f91218cbf8548",
+      "size": 149,
+      "binary": false,
+      "executable": false
+    },
+    ".release/v1.1.0.json": {
+      "sha256": "0ef6d7afc37360ccb697c461bccf8fdba406dd97577d819487d5f7d6da534855",
+      "size": 99809,
+      "binary": false,
+      "executable": false
+    },
+    ".release/v1.1.1.json": {
+      "sha256": "062e65d4733eaf2d51b30429476a0a2e3298bd39bd7bc27b5f7ca99b6c1fec4c",
+      "size": 100206,
+      "binary": false,
+      "executable": false
+    },
+    ".release/v1.1.2.json": {
+      "sha256": "eee3701956f84168992ae8cfc09c4e684d1e6fbd1098ae82d571667e20ed51b9",
+      "size": 100398,
+      "binary": false,
+      "executable": false
+    },
+    "AGENTS.md": {
+      "sha256": "1779ac30442197fd8133bd79ccb450a565cba1700b0e8349005c981b4d88ba19",
+      "size": 4612,
+      "binary": false,
+      "executable": false
+    },
+    "CHANGELOG.md": {
+      "sha256": "841b1d300e6a243a40accafac209e21d966b2ad2393fd93fa617043bce1c31fe",
+      "size": 43681,
+      "binary": false,
+      "executable": false
+    },
+    "LICENSE": {
+      "sha256": "b001ace7f997cc91dff7b35894515ba6656b3638e6e1b48cecf2cd788cc76f3e",
+      "size": 1070,
+      "binary": false,
+      "executable": false
+    },
+    "README.md": {
+      "sha256": "ea8fbc7187a619bc0fce0d55b44e6890477ee2d1232bc8f3651f1642d124c51e",
+      "size": 13282,
+      "binary": false,
+      "executable": false
+    },
+    "deployment/compose.mariadb-localhost-only.yaml": {
+      "sha256": "2fff38ab5b93e2a6ca70cb01888954e2b4476f51094845b83092b332f7c5e2c3",
+      "size": 904,
+      "binary": false,
+      "executable": false
+    },
+    "deployment/compose.smartprocess-accounting.yaml": {
+      "sha256": "04635eee220856d57a43b5907cff8708f235dca6cfdef52337fa84fc006a913e",
+      "size": 3304,
+      "binary": false,
+      "executable": false
+    },
+    "docs/ACCOUNTING_FORENSIC_ANALYSIS.md": {
+      "sha256": "8d78fa50867d64a27d9aa3854ce86933bd6a1cf3a8d9e44c2f72df29a8ad1233",
+      "size": 5313,
+      "binary": false,
+      "executable": false
+    },
+    "docs/CURRENT.md": {
+      "sha256": "f519e1ea703fb0517994f4a165514411bde7d6376589d60153406cd639f913f4",
+      "size": 5270,
+      "binary": false,
+      "executable": false
+    },
+    "docs/POSTING_FLOW.md": {
+      "sha256": "5a4862c693fdb68bbd2857ad55e61cc6899a1cc8f5ff7d94da76a55aeb5fc6b6",
+      "size": 1474,
+      "binary": false,
+      "executable": false
+    },
+    "docs/ROLLBACK.md": {
+      "sha256": "5396c68d67529e822168f60fa834eb8980a46e0bf7af2daca157408a3d5b23f7",
+      "size": 1178,
+      "binary": false,
+      "executable": false
+    },
+    "docs/archive/ARCHITECTURE.md": {
+      "sha256": "4bf8a9269f1e73e5da6d98ee9df44910812b6df3c0ad69a3887feb0a2685866b",
+      "size": 1728,
+      "binary": false,
+      "executable": false
+    },
+    "docs/archive/MULTI_CURRENCY_PARTY_PROOF.md": {
+      "sha256": "bbe81544542fede2392571dbdc4cb2fb9b72cc502867c89b880afc6d910a5fdc",
+      "size": 15632,
+      "binary": false,
+      "executable": false
+    },
+    "docs/archive/NATIVE_ACCOUNTING_PROOF.md": {
+      "sha256": "666bfb8cbb33dfad7c6f85dd4de79c0c6f7db941b3d3c326bce22e7576f861c3",
+      "size": 20853,
+      "binary": false,
+      "executable": false
+    },
+    "docs/archive/README.md": {
+      "sha256": "80ec9bdc5bba7b268b1870283f4c34de54f68a807da002a94430adfffcee1535",
+      "size": 858,
+      "binary": false,
+      "executable": false
+    },
+    "docs/archive/TEST_REPORT.md": {
+      "sha256": "3a06e59dab21373531f240ed7fc68a8677b915d363a2b268e9f2e604c762760d",
+      "size": 1881,
+      "binary": false,
+      "executable": false
+    },
+    "docs/archive/UI_PROTOTYPE_01.md": {
+      "sha256": "42edde838aa921d4084f3e3d19673c808e0760be9244f83cccbbf821701a2358",
+      "size": 6040,
+      "binary": false,
+      "executable": false
+    },
+    "docs/cross-app-impact-standard.md": {
+      "sha256": "72898cb30ba724bcb5b1a63a2743341156c842ebcef2def9101b29eecd8cc36d",
+      "size": 2986,
+      "binary": false,
+      "executable": false
+    },
+    "docs/handoff/ACCOUNTING_ARCHITECTURE.md": {
+      "sha256": "0c23fecefee2e2084199cd20cc190b75b85e1c5f5c4d24dbbb085a6d6d3b5d88",
+      "size": 3918,
+      "binary": false,
+      "executable": false
+    },
+    "docs/handoff/CURRENCY_CONVERSION.md": {
+      "sha256": "36a39a9ae914170b60842e89245ae0393483b95c2dcc54bd3c2c793ed30a21c7",
+      "size": 4668,
+      "binary": false,
+      "executable": false
+    },
+    "docs/handoff/CURRENT_STATUS.md": {
+      "sha256": "a3d7b1cee20bac5c3ca048d58200b03ffbb9dc3e30e7cde8891a9b8ba23ec673",
+      "size": 3099,
+      "binary": false,
+      "executable": false
+    },
+    "docs/handoff/NEXT_AGENT_INSTRUCTIONS.md": {
+      "sha256": "679cb34fb5aced6247c88263122a633ed3870816af413b3c93c64b3c6eb8a796",
+      "size": 3587,
+      "binary": false,
+      "executable": false
+    },
+    "docs/handoff/PROJECT_OVERVIEW.md": {
+      "sha256": "15d3c6a4d4e0cec0e88c565dacb4baf0bbad140ff4e05078988ad54c812b19ed",
+      "size": 3100,
+      "binary": false,
+      "executable": false
+    },
+    "docs/handoff/TECHNICAL_NOTES.md": {
+      "sha256": "82d4db808306b2aa1cc33b88930c98f2c4527788f5d0e479bf3eec1a1a4de3de",
+      "size": 3805,
+      "binary": false,
+      "executable": false
+    },
+    "docs/handoff/TESTING.md": {
+      "sha256": "5b5e27b49277217afbadd2641039c8f24a75aee53867a2bafa38c59da127f903",
+      "size": 3662,
+      "binary": false,
+      "executable": false
+    },
+    "docs/handoff/UI_DESIGN_AND_BUGS.md": {
+      "sha256": "ffb95fdf0207c838b62f2bc00833c9f1348e572a569c2ba865789b1475f9831d",
+      "size": 4224,
+      "binary": false,
+      "executable": false
+    },
+    "docs/phase6-isolated-lab/README.md": {
+      "sha256": "9eced065005e98cf7b149620930f809ca0f74410404b5103ac7d79b2291c473c",
+      "size": 971,
+      "binary": false,
+      "executable": false
+    },
+    "docs/phase6-isolated-lab/compose.isolated.yaml": {
+      "sha256": "aac8809ec9ff085274863fa1e5c45030436f3fe3fcf2a6c502f0ad9fbe6bd04b",
+      "size": 4471,
+      "binary": false,
+      "executable": false
+    },
+    "docs/phase6-isolated-lab/hooks.lab.py": {
+      "sha256": "3bc627006cc7c06b6f0372b6626a34511e4968942b9e9db685b780fa274a494e",
+      "size": 3987,
+      "binary": false,
+      "executable": false
+    },
+    "docs/phase6-isolated-lab/hooks.production.py": {
+      "sha256": "a77abf644779675292c2563376719fadd29d18d13f59c2e5649c0822c755a085",
+      "size": 3756,
+      "binary": false,
+      "executable": false
+    },
+    "docs/screenshots/operation-list.png": {
+      "sha256": "fdfc219af324057036fba51a4431fc934668c7de6905c14d5531e5099760cb25",
+      "size": 59258,
+      "binary": true,
+      "executable": false
+    },
+    "docs/screenshots/payment-fee-form.png": {
+      "sha256": "1d8f8ae24418309ea46283925abdc281452414bb76905bf3aa720e30be3f6c8e",
+      "size": 105092,
+      "binary": true,
+      "executable": false
+    },
+    "docs/screenshots/payment-fee-summary.png": {
+      "sha256": "ad3f6f787cc834d0e22ba00fc342065993f83b827e58a00629f5a6b54966f1cb",
+      "size": 95903,
+      "binary": true,
+      "executable": false
+    },
+    "docs/screenshots/v0.8.1/list-settings.png": {
+      "sha256": "e475c97161fda8d4025f00c060d82d859e6c32ee1a32b508492444dea604dbcf",
+      "size": 123172,
+      "binary": true,
+      "executable": false
+    },
+    "docs/screenshots/v0.8.1/payment-form.png": {
+      "sha256": "3a5f0685d7a83f9e4b5e7317380bd170665aa246261696ddc2e2bfaf8b485f5e",
+      "size": 112781,
+      "binary": true,
+      "executable": false
+    },
+    "docs/screenshots/v0.8.1/report-header.png": {
+      "sha256": "5d9f6f011e9ea9a748f87d0b21681bd7543d9da85678577742fc62a80d895ec0",
+      "size": 67250,
+      "binary": true,
+      "executable": false
+    },
+    "docs/screenshots/v0.8.3/balance-reopened.png": {
+      "sha256": "74bf304259b7bcb5861bb5b4859e9d54c2714a2a71fa78b68188317a55be415b",
+      "size": 102663,
+      "binary": true,
+      "executable": false
+    },
+    "docs/screenshots/v0.8.3/balance-row-details.png": {
+      "sha256": "d855caed0d6710c233ccc1aa46295e8d6fbb2985e3b753a459214e8312f52797",
+      "size": 56652,
+      "binary": true,
+      "executable": false
+    },
+    "docs/screenshots/v0.8.3/balance-submitted-grid.png": {
+      "sha256": "23292247f6b4650fc00a68a9d60158d133c33486b3f3fc5ddb10295972959a97",
+      "size": 108189,
+      "binary": true,
+      "executable": false
+    },
+    "docs/screenshots/v0.8.3/balance-submitted-top.png": {
+      "sha256": "4c59751a8727f53131fc4dc5be8c3d76dcf51ccf7156571d244ac0c9253e09cc",
+      "size": 105327,
+      "binary": true,
+      "executable": false
+    },
+    "docs/screenshots/v0.8.3/balance-two-targets-full.png": {
+      "sha256": "3a2abd7855a0c8a55733c76ce0cec5a3a1d4d931f72e021e59276059c76fe685",
+      "size": 77451,
+      "binary": true,
+      "executable": false
+    },
+    "docs/screenshots/v0.8.3/balance-two-targets.png": {
+      "sha256": "995c21736f67b3eb7efd05d6769c50b2c780eba8908c6c0ebfa0f2ba5b5c9adb",
+      "size": 62850,
+      "binary": true,
+      "executable": false
+    },
+    "docs/screenshots/v0.8.3/from-document-payment.png": {
+      "sha256": "371f589e58945ff7bd80f694d9ec70708d9ddf4e7ca572aec9307ca8b88edd20",
+      "size": 51349,
+      "binary": true,
+      "executable": false
+    },
+    "docs/screenshots/v0.8.3/from-document-receipt.png": {
+      "sha256": "639074941c289642e56231a5154a1ad2659f32b6107067865f8bdbd74bc81a39",
+      "size": 51471,
+      "binary": true,
+      "executable": false
+    },
+    "docs/screenshots/v0.8.3/from-document-transfer.png": {
+      "sha256": "a9ed59346e19254ed8fd0e39ae1af02da207cdb10f3c1e8bb38cabcaee97c1d1",
+      "size": 51323,
+      "binary": true,
+      "executable": false
+    },
+    "docs/screenshots/v0.9.0/balance-cancelled.png": {
+      "sha256": "6f4e477f882b6d83d6bef82c0bc5ce1a0514bac4e0e270bb0e80d0af6a7241b3",
+      "size": 90639,
+      "binary": true,
+      "executable": false
+    },
+    "docs/screenshots/v0.9.0/balance-two-targets.png": {
+      "sha256": "cda86be040ed324a96ea2a1dc8090a31fa37e33f5cea04610b785bd870515f66",
+      "size": 79732,
+      "binary": true,
+      "executable": false
+    },
+    "docs/screenshots/v0.9.0/conversion-row-details.png": {
+      "sha256": "b0f9b0b6386e415e1cb5c00b613e8fd223662f3f849917295f54aac99d582a34",
+      "size": 82803,
+      "binary": true,
+      "executable": false
+    },
+    "docs/screenshots/v0.9.0/from-document-memory.png": {
+      "sha256": "0f2c7535cabf26304cb109508e91f4b56ae412cdf47724e9736da0fbb99145d0",
+      "size": 131988,
+      "binary": true,
+      "executable": false
+    },
+    "docs/screenshots/v0.9.0/from-document-saved-reopened.png": {
+      "sha256": "9a8326c3ab2bab9cab5d1119b305568ae004358395165ffb8a49033b3987612c",
+      "size": 147017,
+      "binary": true,
+      "executable": false
+    },
+    "docs/screenshots/v0.9.0/from-document-submitted.png": {
+      "sha256": "87a177181c6afd90b18a217c2b235acd85c8cb462b33c36f59590f56138873f2",
+      "size": 143397,
+      "binary": true,
+      "executable": false
+    },
+    "docs/screenshots/v0.9.0/from-document-two-grids.png": {
+      "sha256": "9a8326c3ab2bab9cab5d1119b305568ae004358395165ffb8a49033b3987612c",
+      "size": 147017,
+      "binary": true,
+      "executable": false
+    },
+    "docs/screenshots/v0.9.0/operation-list-filters.png": {
+      "sha256": "f7ce0a372e41b22db4c5fa4a96cde831ca2b76e770a266ff093696d156fcda05",
+      "size": 217173,
+      "binary": true,
+      "executable": false
+    },
+    "docs/screenshots/v0.9.0/transfer-list.png": {
+      "sha256": "a4d57c793c199905316a236b31f9de5b9e0b8648991e646afd29ad1544a5f664",
+      "size": 112801,
+      "binary": true,
+      "executable": false
+    },
+    "docs/v2/ACCOUNTING_INVARIANTS.md": {
+      "sha256": "b45342bd5024c0814ea2d68b8d24d74770fa1e221cd319af130a92f5e3858b62",
+      "size": 5845,
+      "binary": false,
+      "executable": false
+    },
+    "docs/v2/BLUEPRINT.md": {
+      "sha256": "3bda9af3fd308ae5a9e2024f49cfb65bd0025656370c3d8fdeb907868dfc8f41",
+      "size": 8885,
+      "binary": false,
+      "executable": false
+    },
+    "docs/v2/MIGRATION_AND_ROLLBACK.md": {
+      "sha256": "71a66ced3e641d2043a98b7dcd48e4edf53b53ffdf7106161d0695a987b594da",
+      "size": 4593,
+      "binary": false,
+      "executable": false
+    },
+    "docs/v2/OPERATIONS_MATRIX.md": {
+      "sha256": "b4e94b47b6d62436589b40366817e84db241d4b0cb2f3b25e2e4c19c41a7e90b",
+      "size": 4505,
+      "binary": false,
+      "executable": false
+    },
+    "docs/v2/PARTY_TYPES.md": {
+      "sha256": "3f5b563f5c2b317c35caaa538b47f809b141de9ea58fc53eb6aa003b02ae6fe6",
+      "size": 6268,
+      "binary": false,
+      "executable": false
+    },
+    "docs/v2/PERMISSIONS.md": {
+      "sha256": "9c2a2d02feec87a79a8df82f0a3ea66fb8252e7a8f9f93205b613e28d897b4b8",
+      "size": 4104,
+      "binary": false,
+      "executable": false
+    },
+    "docs/v2/SETTINGS_SPEC.md": {
+      "sha256": "a78de4449ef2cd1cfcc98e02422bb18abd6678fb9510655110d066d1846cc5d0",
+      "size": 4203,
+      "binary": false,
+      "executable": false
+    },
+    "docs/v2/TEST_MATRIX.md": {
+      "sha256": "e8adb594f5ee4c1bee4cba97f4eb675322b888c2bfd6b1746c3d59cadae4a5e6",
+      "size": 7713,
+      "binary": false,
+      "executable": false
+    },
+    "docs/v2/UX_SPEC.md": {
+      "sha256": "c159ebde987120d7e51a5653d3d2c9af81347c2bd0c3945a3945a826ec099047",
+      "size": 5670,
+      "binary": false,
+      "executable": false
+    },
+    "pyproject.toml": {
+      "sha256": "c5799fc675ea64cc855be0450e0e47928547042c731efa792642f49a6596fd0b",
+      "size": 592,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/__init__.py": {
+      "sha256": "bbd13126aa0cbf77d073c5a62d3c38236167428eaee3146b05ce832f2e86d481",
+      "size": 22,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/config/__init__.py": {
+      "sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+      "size": 1,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/config/desktop.py": {
+      "sha256": "6721339ed70439721917cf3bec2611a4122694abcc00b3b094198ad49a52cb79",
+      "size": 314,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/config/docs.py": {
+      "sha256": "1b20ce7214d83d731689249a013698912d18e562372abf9acd49cbde33355262",
+      "size": 80,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/dock/smartprocess_erpnext_accounting/smartprocess_erpnext_accounting.json": {
+      "sha256": "434a291cf859e813dbdc08cb5240ac61a6b79873f8eccaca81a9fea1d6156fa3",
+      "size": 410,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/hooks.py": {
+      "sha256": "376502f0a3ce6532e23c850f6510eab8b340e47bca7b1364000a23cc29f61ae5",
+      "size": 4755,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/install.py": {
+      "sha256": "8949470a8cdb51a5582fe55101aeb2874700ad0c746afc1495530515130584f5",
+      "size": 5880,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/locale/fa.po": {
+      "sha256": "d024cdab2b0f432f37cf199620156ccb976ee5fe7db3ae1f1996e39c712b56e0",
+      "size": 19624,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/modules.txt": {
+      "sha256": "de1601fab97610199112ccd4b382e5d61ea868ee2295eb363f90f167193b0bdf",
+      "size": 24,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/navigation.py": {
+      "sha256": "3fcf052f152f85eae57aeb9d195fb81ca623bdcfc25bef8228418ee62a5db8c5",
+      "size": 1380,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/patches.txt": {
+      "sha256": "0209db5fe5c05e51a52f8bede0e897de2d144aa6671935777dae26dd6a08b268",
+      "size": 404,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/patches/__init__.py": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "size": 0,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/patches/v0_1/__init__.py": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "size": 0,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/patches/v0_1/remove_abandoned_conversion_metadata.py": {
+      "sha256": "feca1a68dbe1427c800d07a095762f1bd78218d59e1451e5e4c725bc1b535881",
+      "size": 2467,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/patches/v0_2/__init__.py": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "size": 0,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/patches/v0_2/absorb_receipt_header_layout.py": {
+      "sha256": "d97f53477e0be0d9a5d689436f431e8bdc20b76b36962fc1eb3ebda3e7dc2ee0",
+      "size": 856,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/patches/v0_3/__init__.py": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "size": 0,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/patches/v0_3/backfill_operation_list_totals.py": {
+      "sha256": "71c10e868a3d9f35c00ff97daaf627dbb8f6513c2dfac12b72f70c3e262bade7",
+      "size": 1270,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/patches/v0_4/__init__.py": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "size": 0,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/patches/v0_4/backfill_list_identities.py": {
+      "sha256": "f00b7d71ef590a3a8c9ca7f924634de326fa01403e4068f50b6033c23bcf71af",
+      "size": 895,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/patches/v0_9_1/__init__.py": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "size": 0,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/patches/v0_9_1/fix_posting_series.py": {
+      "sha256": "9a0bb3fafe0e0ab431bc89bf945a27979eeb2633a61dc6e68d6e6b55fa49efe0",
+      "size": 555,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/public/.gitkeep": {
+      "sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+      "size": 1,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/public/css/operation_list.css": {
+      "sha256": "b34a9760af73a2d93752ab2af91db04ec2bb635550ddb719d7913cce1e96073d",
+      "size": 1397,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/public/css/party_account_explorer.css": {
+      "sha256": "ddd6c5b2a27d77993374d2bff59ecaa9db2f44bd9522d3afc5ed11795b789640",
+      "size": 16159,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/public/css/receipt_form.css": {
+      "sha256": "d9a266e0421839c96782944567afc2ae52598078a12a1175bfae4e89529eb25a",
+      "size": 6879,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/public/js/accounting_grid_input.js": {
+      "sha256": "f04e37ee4d8501f89d80291447995fcae504d4571b92614bdc40de057f293c20",
+      "size": 5845,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/public/js/cancelled_document_deletion.js": {
+      "sha256": "c9edcd799e3ff01f1f4beb517431b0753ee457b63cf7a3875989edbea4dcbb5e",
+      "size": 1545,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/public/js/invoice_default_account.js": {
+      "sha256": "bb5712ccb4349f1cf825cb5052b81f95b81f3d56bfbf4d5b73319406973470de",
+      "size": 8094,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/public/js/manual_invoice_conversion_rate.js": {
+      "sha256": "58b702b8b3238896b8119fe029480cfd3ce912a00be3e3b0ac023be318b494ce",
+      "size": 7397,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/public/js/native_rate_fields.js": {
+      "sha256": "cb00636eebefabc378a6a8dd568484c92c523e5fe450da5eab8b95ea447af41e",
+      "size": 10843,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/public/js/operation_list_common.js": {
+      "sha256": "08ba53cb918b0e5628991b98af3c67e13bcbb359a9231adb4e396f1353f7fada",
+      "size": 4536,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/public/js/purchase_invoice_default_account.js": {
+      "sha256": "bac0ce3784a0c8db04b6c749f699abebeddd9fa5ac24b99a7224b9a0bc157ac1",
+      "size": 4034,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/public/js/sales_invoice_default_account.js": {
+      "sha256": "f359c8b30f1fe1d2842b420f87e0aeb31c707da8abf7af0acd1fc08e66d74f49",
+      "size": 1060,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/public/js/shareholder.js": {
+      "sha256": "0fab8340be830c553313214a8140e3c0d83e81ee4b9fb806181e102723b21cca",
+      "size": 1034,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/public/js/smartprocess_numeric.js": {
+      "sha256": "cdf7e84edda4789c55b5183f50133ba05418f799ca6308a9a083f01b85b096e8",
+      "size": 12377,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/__init__.py": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "size": 0,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/audit_trail.py": {
+      "sha256": "d32f88226d072a5de5351691cb7801d12ddb8d6d9b1702eed9dc195272cf1e38",
+      "size": 5045,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/balance_conversion.py": {
+      "sha256": "5457b0fff7fe4f130ea4a3933073fee6df2dae6f925b4a217bfb1d056512d597",
+      "size": 16341,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/balance_conversion_api.py": {
+      "sha256": "304e620e9fb04b4bebf5a798a4708a4efded8ca13ef5da2bb4071520558f885f",
+      "size": 2733,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/balance_conversion_sources.py": {
+      "sha256": "3b545f4db742fce84d7fb1e959850073bfa067959e56bdac8d7c85a89b8e3c0b",
+      "size": 10470,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/common_party_journal.py": {
+      "sha256": "79bf869a26dd906cfdde43b86728f5b593110e035f32da41128de96e1469e642",
+      "size": 9305,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/company_deletion_guard.py": {
+      "sha256": "9e97e777aef046697195f25a0b63ca92f0b13ec896213e8de35017ea5d26af7e",
+      "size": 3249,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/company_deletion_lock.py": {
+      "sha256": "e59bb55d5e36c746405f8e940e772cdd30b69dd3cb79295c8e7b3c7f253c826d",
+      "size": 5930,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/company_deletion_lock_rules.py": {
+      "sha256": "b899dd9a1c2be9df5c09499466730cd94309bae7511730fe331dbc7370ed5410",
+      "size": 3848,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/company_deletion_rules.py": {
+      "sha256": "d3e302b6238c3bfb70d0ad814aab30cf072b941878e0a924d373572165fc28ba",
+      "size": 3271,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/conversion_consumption.py": {
+      "sha256": "acee85ac6e41816352aa9f78423c6f62eec0275310626abc2123b6c45d401506",
+      "size": 3065,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/correction.py": {
+      "sha256": "36d477a513f69208f18b80884f61a0da2201cc89928307aefa345c8a348e272c",
+      "size": 3831,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/decimal_utils.py": {
+      "sha256": "d9cb66dfeab4dc8f9553f53836eacbd5048752278c4adeedf415fafc59edf447",
+      "size": 825,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/default_accounts.py": {
+      "sha256": "355e83300872cecc28794229337e44a6f31fffc2eb85414f7c11350f212809a3",
+      "size": 6136,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/display_totals.py": {
+      "sha256": "d4e3ea076cd4359872dbbd0767174044b8e045eebe911b097fda58ff5f9a7246",
+      "size": 6961,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/doctype/__init__.py": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "size": 0,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/doctype/smartprocess_accounting_document/__init__.py": {
+      "sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+      "size": 1,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/doctype/smartprocess_accounting_document/netting_form.js": {
+      "sha256": "9ca233684d385d6957c55ca9195867e44d2ad4da72e6c745574d869ae5bca329",
+      "size": 7588,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/doctype/smartprocess_accounting_document/receipt/flow_text.js": {
+      "sha256": "b9a8d8f480a26a647012886f1da389f301bd6ae8e66839e11fd47110540f0a89",
+      "size": 5696,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/doctype/smartprocess_accounting_document/receipt/receipt_config.js": {
+      "sha256": "6f00a29c3c47888120e4a754c5c3791151486d21e315698c57e5f01486229983",
+      "size": 6887,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/doctype/smartprocess_accounting_document/receipt/receipt_conversion_status.js": {
+      "sha256": "3a1b4cc90ba6a5c40228573a0576cf064b38aabb82c739c918cb1c7febf92845",
+      "size": 1743,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/doctype/smartprocess_accounting_document/receipt/receipt_form.js": {
+      "sha256": "54e8f4f1a6444f2aba1fa93bf6d0bb550fd77cd25c5f61087886d542c759deec",
+      "size": 11179,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/doctype/smartprocess_accounting_document/receipt/receipt_grid_preferences.js": {
+      "sha256": "49a521dff38f11746799c41ee0230307498406c53ca0439c244ff73ae1e8088d",
+      "size": 1747,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/doctype/smartprocess_accounting_document/receipt/receipt_header.js": {
+      "sha256": "16ba63d5e0b789e5c014ffdddb28ef2613b2cd973f171b019304905239f99334",
+      "size": 9611,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/doctype/smartprocess_accounting_document/receipt/receipt_numbers.js": {
+      "sha256": "2700b514062e8237b055c1bb2e666bae92e810b63f714b469fef4170942902e2",
+      "size": 5134,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/doctype/smartprocess_accounting_document/receipt/receipt_operation.js": {
+      "sha256": "470fd516e23e8e5294261f659dcdc1e0356723b18cc5f067545004c58be72f8e",
+      "size": 3633,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/doctype/smartprocess_accounting_document/receipt/receipt_party_titles.js": {
+      "sha256": "58a1004962b0f37c4aa250df37d625a0a3b43ab25c697d6c3c6879a4759bda47",
+      "size": 1263,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/doctype/smartprocess_accounting_document/receipt/receipt_payer_header.js": {
+      "sha256": "6fe5a713f53cbd36cfe05e9f97eda2d1f34319eb2108289c35df2c91a19f8200",
+      "size": 3667,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/doctype/smartprocess_accounting_document/receipt/receipt_row_events.js": {
+      "sha256": "732edc8dacaa67fab7d743ac7e073ef45ee2c79f2a413a0cbf26a28a6be436f8",
+      "size": 9537,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/doctype/smartprocess_accounting_document/receipt/receipt_row_queries.js": {
+      "sha256": "5d129b1ddd729766576015ab7466735f97de8f178a1ff4b95111a7ae09987d79",
+      "size": 6572,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/doctype/smartprocess_accounting_document/receipt/receipt_summary.js": {
+      "sha256": "1e5e3437c466806be02f8548e467d89c1c4f7eb37f39fe322eefb73ba57af910",
+      "size": 5876,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/doctype/smartprocess_accounting_document/receipt/receipt_table_type.js": {
+      "sha256": "d9a71dfab00c25a38e747cd3f6ac5a47b5c472814ad90781401223f63d34f754",
+      "size": 3729,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/doctype/smartprocess_accounting_document/receipt/receipt_validation_ui.js": {
+      "sha256": "4154fd080e4dbfe04c517bedf3a7237b9d953b58522bf5d2e645786b205917b2",
+      "size": 3375,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/doctype/smartprocess_accounting_document/receipt/settlement.js": {
+      "sha256": "a7c06df349069b88b995fa636269e8d8dd5a1a15aa6ee986e33cac37de3e7b0f",
+      "size": 2283,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/doctype/smartprocess_accounting_document/smartprocess_accounting_document.js": {
+      "sha256": "bd90f2aca37515afb1114a4d3537e00e2a1b656de62aae3e3bc1614032ae70fc",
+      "size": 12777,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/doctype/smartprocess_accounting_document/smartprocess_accounting_document.json": {
+      "sha256": "d4a184ee87e8b5b308b07a6db5773d74d61835a5abf0760894317933d7ce325a",
+      "size": 15895,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/doctype/smartprocess_accounting_document/smartprocess_accounting_document.py": {
+      "sha256": "86c9b54e5516bd4cce1a647a4767c44aadf100f63b0e18c3173d38e3c2ffdf7c",
+      "size": 6079,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/doctype/smartprocess_accounting_document/smartprocess_accounting_document_list.js": {
+      "sha256": "0d81ab8296eb035d17b135d0cd384d528d569c42975a51cc0f5d4d6120f80d94",
+      "size": 5334,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/doctype/smartprocess_accounting_document/test_correction.py": {
+      "sha256": "7856c905a6b28f85fc47fff2e2c8ed2b900069a23f955ef1032238a5805df1f6",
+      "size": 8897,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/doctype/smartprocess_accounting_document/test_correction_replacement.py": {
+      "sha256": "47e5c86719d24085dfba15d41f3482342966b23938a0efe988116a718095517c",
+      "size": 3046,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/doctype/smartprocess_accounting_document/test_live_readiness.py": {
+      "sha256": "8aa375e96b9e7cb18c6f0786e5a5f077b7cd3b85eabe30f5f8fbaef3e9d915eb",
+      "size": 6983,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/doctype/smartprocess_accounting_document/test_netting.py": {
+      "sha256": "9b4dbb6bbfd89732da87f9de36a39391d7b7da0274f44a8629ed6918cfac08b0",
+      "size": 2372,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/doctype/smartprocess_accounting_document/test_payment_fee_foreign.py": {
+      "sha256": "7cfe99b4f07ca90ec5d4fb9ee7ad255ec1abcde26a8b2b633d8b5ccd57707a1c",
+      "size": 4292,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/doctype/smartprocess_accounting_document/test_payment_lifecycle.py": {
+      "sha256": "0fa6d193d7ce2020bbc5e4628304c37333f99ff74d3f3b2132807ba072a41748",
+      "size": 22518,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/doctype/smartprocess_accounting_document/test_receipt.py": {
+      "sha256": "b77aa71375471fb859c78e8b6dc3843b8770c32b5588571c210bf391b5b21df8",
+      "size": 32019,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/doctype/smartprocess_accounting_document/test_receipt_client_contract.py": {
+      "sha256": "9ef5e5596fd9bdb5d47d844adf643d78c91baa3d978c21ea3be665b65aeb6814",
+      "size": 10035,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/doctype/smartprocess_accounting_document/test_receipt_contract.py": {
+      "sha256": "9962ea3744faef2a08e3a52346c02afa9b35961936e8466a53c198affa748baa",
+      "size": 25443,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/doctype/smartprocess_accounting_document/test_receipt_lifecycle.py": {
+      "sha256": "fd973e1e243b6c6dee2e80e09da355bd2a97e3f4df535ac8c2ace52b82c9420b",
+      "size": 14594,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/doctype/smartprocess_accounting_document/test_receipt_preview.py": {
+      "sha256": "c02d8cb2ddc10c8192596217c9651199e3a0690815685756c5cfd823724215dd",
+      "size": 3426,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/doctype/smartprocess_accounting_document/test_row_details_fields.py": {
+      "sha256": "0140ca350fe0be9f1e2ee67525163ced645b6e6722db5e9d5d5db1dbfd4a009e",
+      "size": 11464,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/doctype/smartprocess_accounting_document/test_settlement_path.py": {
+      "sha256": "63725bcd4395ee1437f379d27d229453dcfff7852fa8e2f09ef5d36c1bd72119",
+      "size": 7416,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/doctype/smartprocess_accounting_document/test_smartprocess_accounting_document.py": {
+      "sha256": "259ee48ce10ffc138b5ebd81183953abd6dbda5abb0ff81501fe3dbf88202a2a",
+      "size": 9473,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/doctype/smartprocess_accounting_document/test_transfer.py": {
+      "sha256": "6cab1719b62e4379139bd4033ac299e09153ff70693c2dfbc8811b0e657b4629",
+      "size": 5464,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/doctype/smartprocess_accounting_document/test_v2_fixture_naming.py": {
+      "sha256": "1cca741cb1b6a13e76b8960de216daa6ba679587786424f90d775145fc6488c1",
+      "size": 6869,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/doctype/smartprocess_accounting_document/v2_test_support.py": {
+      "sha256": "14b3c166b10c5067afe39cd4f50e42d79dddf42e7a04232fd00e5f72923a47cc",
+      "size": 19122,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/doctype/smartprocess_accounting_pair/__init__.py": {
+      "sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+      "size": 1,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/doctype/smartprocess_accounting_pair/smartprocess_accounting_pair.json": {
+      "sha256": "f99f1f2f9763f6f2814335823511cbb183240f0fe6334dff182135a283decddc",
+      "size": 7116,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/doctype/smartprocess_accounting_pair/smartprocess_accounting_pair.py": {
+      "sha256": "767b19f09b122da7dbd3e4a5a1e68e4deac010f9edf394c626136165d2d3b0e2",
+      "size": 95,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/doctype/smartprocess_accounting_posting/__init__.py": {
+      "sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+      "size": 1,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/doctype/smartprocess_accounting_posting/smartprocess_accounting_posting.json": {
+      "sha256": "6051433715167e407f0364f97ef05cbdecdc948084c36aec3a7b95c73a82d422",
+      "size": 1690,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/doctype/smartprocess_accounting_posting/smartprocess_accounting_posting.py": {
+      "sha256": "431e93edf156d843ab20ca3490763ac9cabb056a1bdf89789bf27a071acefeda",
+      "size": 2396,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/doctype/smartprocess_accounting_posting/smartprocess_accounting_posting_list.js": {
+      "sha256": "17e01f361171f8490a9b2b2f79148166683f967e5b633dc44a7503b3b1b07509",
+      "size": 218,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/doctype/smartprocess_accounting_posting_row/__init__.py": {
+      "sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+      "size": 1,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/doctype/smartprocess_accounting_posting_row/smartprocess_accounting_posting_row.json": {
+      "sha256": "08b396395f97423ed8a0b7d40f96752bf57a0c3195a9300a52d26bf527eab9a0",
+      "size": 742,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/doctype/smartprocess_accounting_posting_row/smartprocess_accounting_posting_row.py": {
+      "sha256": "83554359e0fe1915dd0c692375ce6b8d6add7c8286d3dd994ffd1a17449c1b08",
+      "size": 101,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/doctype/smartprocess_accounting_settings/__init__.py": {
+      "sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+      "size": 1,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/doctype/smartprocess_accounting_settings/smartprocess_accounting_settings.js": {
+      "sha256": "bf355e96de469590ab529fb4fd625537369cd2a504f53b0ab67d0eca6341ec54",
+      "size": 12852,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/doctype/smartprocess_accounting_settings/smartprocess_accounting_settings.json": {
+      "sha256": "3deb538010ddcde9b2b958d82c279434079b4d1fd455cf6cd446f5fd99faf4c3",
+      "size": 25773,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/doctype/smartprocess_accounting_settings/smartprocess_accounting_settings.py": {
+      "sha256": "5ce632b781d3dca287cb2656355e3a9a4db272dbccd6d69aef29556aac714af1",
+      "size": 14110,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/doctype/smartprocess_accounting_settings/test_smartprocess_accounting_settings.py": {
+      "sha256": "9380a9a2a0ae5dfeb3d773e4fd321632f1352f5ee0accb56bb55c1b8295fa9ba",
+      "size": 21810,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/doctype/smartprocess_balance_conversion_target/__init__.py": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "size": 0,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/doctype/smartprocess_balance_conversion_target/smartprocess_balance_conversion_target.json": {
+      "sha256": "bd068d67a7fc60e8943df119fce881944f5384ada6cf38d6e8e6d4a4dbd3f785",
+      "size": 1795,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/doctype/smartprocess_balance_conversion_target/smartprocess_balance_conversion_target.py": {
+      "sha256": "6c739163d5bfefb37115f00dc6521b84b89e46d4be4cc08588357bf57aab1132",
+      "size": 104,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/doctype/smartprocess_conversion_row/__init__.py": {
+      "sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+      "size": 1,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/doctype/smartprocess_conversion_row/smartprocess_conversion_row.json": {
+      "sha256": "05bed26f34317484f1097bc3fbb9337575e1f01796d9e8db18b4a088a4692e57",
+      "size": 2094,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/doctype/smartprocess_conversion_row/smartprocess_conversion_row.py": {
+      "sha256": "8205a297b0b10236057b3a3c94674aa7906c799ecb1392bf398e68a234dee9d3",
+      "size": 198,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/doctype/smartprocess_currency_conversion/__init__.py": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "size": 0,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/doctype/smartprocess_currency_conversion/smartprocess_currency_conversion.json": {
+      "sha256": "bf376670102376b95c9975b2ace724e2329d6a450b5b8a77e52446a2e7281db7",
+      "size": 3632,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/doctype/smartprocess_currency_conversion/smartprocess_currency_conversion.py": {
+      "sha256": "be7abdec1a74144380ff9b8674e279dbde4767a38b67974b5af58380423e24a5",
+      "size": 715,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/doctype/smartprocess_currency_conversion/smartprocess_currency_conversion_list.js": {
+      "sha256": "b5e2bfdfe6bcd4bf8ae1a69c0abc0f0f91b2fe0bcb11191ce603360b8b297c05",
+      "size": 219,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/doctype/smartprocess_currency_conversion/test_smartprocess_currency_conversion.py": {
+      "sha256": "e9cce8d0c8034143365362667f64d011df1977098699272f2d2c157fe0bb4f98",
+      "size": 1517,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/doctype/smartprocess_default_account/__init__.py": {
+      "sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+      "size": 1,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/doctype/smartprocess_default_account/smartprocess_default_account.json": {
+      "sha256": "5859e457a8ecf7e747243e4cca02416c6526046a895f9bc8cb6b62c60d3b8dda",
+      "size": 1043,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/doctype/smartprocess_default_account/smartprocess_default_account.py": {
+      "sha256": "97502c00c116d780acfbb8775515ba9f3509720c743c99ed8d5d2b66a67dded9",
+      "size": 200,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/doctype/smartprocess_financial_intermediary/__init__.py": {
+      "sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+      "size": 1,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/doctype/smartprocess_financial_intermediary/smartprocess_financial_intermediary.js": {
+      "sha256": "48dcb416d09f6958949616a3a38d89fffeb9466853faa8dd5b51051ee067c8e1",
+      "size": 272,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/doctype/smartprocess_financial_intermediary/smartprocess_financial_intermediary.json": {
+      "sha256": "959f285f4778d24c438b6c45d20fbd6d5638c6ac7ea54dc79f626c138a7597f2",
+      "size": 5781,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/doctype/smartprocess_financial_intermediary/smartprocess_financial_intermediary.py": {
+      "sha256": "297a5d25a08e7758dae5ad0c12a060611d366e1eeb6d7e13238d4c79e456dc53",
+      "size": 865,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/doctype/smartprocess_financial_intermediary/smartprocess_financial_intermediary_dashboard.py": {
+      "sha256": "989690a07ac4699b59825124f11910f2b080765c3f5918cb0dbe94b51d476f9e",
+      "size": 491,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/doctype/smartprocess_financial_intermediary/smartprocess_financial_intermediary_list.js": {
+      "sha256": "6297df840a26672836ed2f7202df4c69bac594199d7a20e1aa91db25f1d60c95",
+      "size": 140,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/doctype/smartprocess_financial_intermediary/test_smartprocess_financial_intermediary.py": {
+      "sha256": "73546498f2e974a0f0a1ebdf626f20bb03ab41a48d534562aed3dd88a6ac1ab5",
+      "size": 22627,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/doctype/smartprocess_party_currency_account/__init__.py": {
+      "sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+      "size": 1,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/doctype/smartprocess_party_currency_account/smartprocess_party_currency_account.json": {
+      "sha256": "82e04ed40d3820d28b2b40ee7c43cb6d4cde37a7e937f02fd1c5aef747603e7d",
+      "size": 1817,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/doctype/smartprocess_party_currency_account/smartprocess_party_currency_account.py": {
+      "sha256": "08ded72b823520024880e3e7314b0ff326daeee4434651ab38d5877dd7cb83c6",
+      "size": 766,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/doctype/smartprocess_party_currency_account/smartprocess_party_currency_account_list.js": {
+      "sha256": "0e9d2d37559b654d65e7487c618fd0c48d60cefa963f542239c83733829ff990",
+      "size": 406,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/doctype/smartprocess_receipt_conversion/__init__.py": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "size": 0,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/doctype/smartprocess_receipt_conversion/conversion/balance_form.js": {
+      "sha256": "228eb4546e77e2e5e2a1278f19d2dc7cc8bf0a5f2fae8da76b99cd9ba95b5df7",
+      "size": 24074,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/doctype/smartprocess_receipt_conversion/conversion/conversion_form.js": {
+      "sha256": "73b5ef79d491d090495f94920f704f95c0d34f705feedead9f8109ab87cf9709",
+      "size": 35321,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/doctype/smartprocess_receipt_conversion/conversion/conversion_legs.js": {
+      "sha256": "76aac19e00f7070990b762419a38b860adf16e5af633a166512cf086651d3507",
+      "size": 6011,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/doctype/smartprocess_receipt_conversion/conversion/conversion_rate.js": {
+      "sha256": "91afbe8ba637150a3bcdf7f2f1ceecfc04e29388f1869a8d9edc6fcfe845ec9a",
+      "size": 2414,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/doctype/smartprocess_receipt_conversion/conversion/conversion_sides.js": {
+      "sha256": "3ad844cfe81bc34b7264020d9616401b476ec21b9a89833ad215a4f194d08f76",
+      "size": 962,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/doctype/smartprocess_receipt_conversion/conversion_test_support.py": {
+      "sha256": "5258b4f4c33cee87fd65371b8f01e29fc0c97a124907ae2d3d1efeb9525f50b7",
+      "size": 14718,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/doctype/smartprocess_receipt_conversion/smartprocess_receipt_conversion.js": {
+      "sha256": "8c26518dd3f09bdb893c46fd6a9c6daa31fc4cf861fa868303442ca7d5818fcd",
+      "size": 4638,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/doctype/smartprocess_receipt_conversion/smartprocess_receipt_conversion.json": {
+      "sha256": "f4e196c87f27cc46e8764813699e793e620ae6dba50cf1485914edc8fb6f7c50",
+      "size": 11006,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/doctype/smartprocess_receipt_conversion/smartprocess_receipt_conversion.py": {
+      "sha256": "52d05d20fb805550fd0f7fe8f3f486da3db19f1a979d6e388ef33199c7217c3f",
+      "size": 3127,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/doctype/smartprocess_receipt_conversion/smartprocess_receipt_conversion_list.js": {
+      "sha256": "a7986488cbf9d1a36b3d41532bc9a1732caed7240eefd06360fe8658626cf2f4",
+      "size": 3468,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/doctype/smartprocess_receipt_conversion/test_audit_trail.py": {
+      "sha256": "7aef6d11fd64b6153bdf1f4519bb112634834b252d63f88224ec9ed07304688a",
+      "size": 4179,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/doctype/smartprocess_receipt_conversion/test_balance_conversion.py": {
+      "sha256": "7cdde06dc638bb00c554e49a634d3ea597b18fec55f2ecda2bd476d52f59c163",
+      "size": 24058,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/doctype/smartprocess_receipt_conversion/test_balance_conversion_proof.py": {
+      "sha256": "8c21e46eed34a74d6b4263ab6f47f05d417ca6369558d0828d20be52b197acb9",
+      "size": 878,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/doctype/smartprocess_receipt_conversion/test_conversion_source_operations.py": {
+      "sha256": "5f56cf331342e97c8047fb027f012b8223c1b642618b7792a3215ee766cca3d1",
+      "size": 38746,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/doctype/smartprocess_receipt_conversion/test_off_balance_safety.py": {
+      "sha256": "9ceac5b8cfe748415e23cfe8d0323aa8f876b8d84597252553269f3cf12376ba",
+      "size": 8476,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/doctype/smartprocess_receipt_conversion/test_receipt_conversion.py": {
+      "sha256": "2d6e6431fcc9a49bbff4b472d45c30bcbd4c47aa415828f1ad3820510c349387",
+      "size": 36977,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/doctype/smartprocess_receipt_conversion_leg/__init__.py": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "size": 0,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/doctype/smartprocess_receipt_conversion_leg/smartprocess_receipt_conversion_leg.json": {
+      "sha256": "c69bc5177617789782a7019caec90657be4159305fac5dafb9883362411fb8bc",
+      "size": 4101,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/doctype/smartprocess_receipt_conversion_leg/smartprocess_receipt_conversion_leg.py": {
+      "sha256": "904707fd584439e6c560a370b40416ec5088c196f43e2504c1569962ba972916",
+      "size": 101,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/doctype/smartprocess_settlement_allocation/__init__.py": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "size": 0,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/doctype/smartprocess_settlement_allocation/smartprocess_settlement_allocation.json": {
+      "sha256": "8fd3bf593f623f7d06500956c696666722de963cb607edacbd4172b03ed983d0",
+      "size": 1099,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/doctype/smartprocess_settlement_allocation/smartprocess_settlement_allocation.py": {
+      "sha256": "7b7eb5687e06ec4c7d871cd99008582201968cc061324bea208e8d51a0471c65",
+      "size": 101,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/fixture_guard.py": {
+      "sha256": "4b8b7a403a952c17fd6fd4d89ab2d0f7f5fd1b7ce5de1cece0d8ff925f873d42",
+      "size": 1008,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/incomplete_operation_rules.py": {
+      "sha256": "fa1bff9ee9c5d6bbadfbe374915881d6033e7de73fbefadb407521ec022a218c",
+      "size": 1822,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/invoice_conversion_rate.py": {
+      "sha256": "bb6f3cca95e281b817b3977875d8a6195078ea11db7a56773f7b7599f68b0393",
+      "size": 910,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/invoice_conversion_rate_check.py": {
+      "sha256": "77331631d56c335f8579e321f76d21c46409ecf204ac64b614589a32ab049bcc",
+      "size": 444,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/invoice_rate_guard.py": {
+      "sha256": "14d6263ab149f3f166d4fa21a74fe938ad13608063f51007f8e975188523492c",
+      "size": 3430,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/journal_entry_party.py": {
+      "sha256": "84fb8708956ebe3703c3cc4e0c54fc454bdb03025442594b675bb501a1a28bf3",
+      "size": 328,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/lab_standard_writer_guard.py": {
+      "sha256": "4d01ecf8cca3e5994bb4fbb3f58f50256c07213cd391bd5bdb82848039df67c8",
+      "size": 1441,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/netting.py": {
+      "sha256": "ceb7bd37af4d98f7a68ea6cf8f31a643e5a91b5d683416b1ff265f0b36c20edd",
+      "size": 9029,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/netting_rules.py": {
+      "sha256": "56f8bb4ec305881a2d966b2553e5e917575389f91176c25a5b406fbbc0a1dc82",
+      "size": 610,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/page/__init__.py": {
+      "sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+      "size": 1,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/page/party_account_explorer/__init__.py": {
+      "sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+      "size": 1,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/page/party_account_explorer/explorer/column_prefs.js": {
+      "sha256": "aa7e12310b5bd8cd11cb0dabff6524b2f5ca83444d8af9f4a07ef6747383954e",
+      "size": 11094,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/page/party_account_explorer/explorer/detail_view.js": {
+      "sha256": "048222b0624a82b3aad862914c22b886a39534d5b9020e599cb4a7d2aa11f869",
+      "size": 3290,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/page/party_account_explorer/explorer/format.js": {
+      "sha256": "0280f952714777bb8f529fb66859698d247f8b16419ff27acc0b232976f38fad",
+      "size": 2496,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/page/party_account_explorer/explorer/ledger_rows.js": {
+      "sha256": "7b7f331a30b90c51079eadf7798e43c97ef024d6a8e4204cdc3c9b66e8ca079b",
+      "size": 3411,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/page/party_account_explorer/explorer/ledger_view.js": {
+      "sha256": "ce3ec406adecee6911870640e214ace7b4fd53d87f6c7d6d4d7f27a8b872e47b",
+      "size": 13273,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/page/party_account_explorer/party_account_explorer.js": {
+      "sha256": "4804b5d479dc6408358bdd496d9689222d7640cbd192071ef286224c44a812cd",
+      "size": 29680,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/page/party_account_explorer/party_account_explorer.json": {
+      "sha256": "068849de88f346971eb5640e38ad2c357656e7d3ab4decf4c3821e9e6f9303bd",
+      "size": 588,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/page/party_account_explorer/party_account_explorer.py": {
+      "sha256": "4a9ab46e6efaef3df9a58925e2a629e83c50f1a0de90be8f1319bd6b65362c26",
+      "size": 53,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/page/settlement_workbench/__init__.py": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "size": 0,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/page/settlement_workbench/settlement_workbench.js": {
+      "sha256": "4bfb2c5b7db62bd940359350e501de863a5e013d94a06e68cd5bccb4dc9c0ea4",
+      "size": 15475,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/page/settlement_workbench/settlement_workbench.json": {
+      "sha256": "58dbd0e9d883b60286777ff6d3d9f42ae151f9edad2e5aae6cdb2dcd6b4a399f",
+      "size": 563,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/page/settlement_workbench/workbench_logic.js": {
+      "sha256": "80e1c69aefd8ae1881223ca9a6dcc9397be82c0164c523d237de54bc7f7923f3",
+      "size": 1231,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/pair_sides.py": {
+      "sha256": "33831ec0a0dc5b06c7fbab26ecc100961675279cf5045202dd053b7413ae7bd1",
+      "size": 2497,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/party_account/__init__.py": {
+      "sha256": "31039842151d1cbdbb1401a65677ee9dce1c74fdfbf7901537e595d1c7e76f7c",
+      "size": 82,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/party_account/access.py": {
+      "sha256": "034bce722cf00077328c9747a9c4da91cf2383d856da5920fc50cd4c764727ea",
+      "size": 7626,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/party_account/args.py": {
+      "sha256": "d8734464cd375de23fcd2b47f58dba04608c742cb812c49b99f928f09456905c",
+      "size": 714,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/party_account/balances.py": {
+      "sha256": "b214942b5acf55a77493a6ac658c572968edd6f3fbcf00ef60512bd31eef7f7c",
+      "size": 2925,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/party_account/document_details.py": {
+      "sha256": "635e3072180c0ed100167cfa8e3cb1b0e11a07f35c5e3f4cb86666d9af0a2192",
+      "size": 4544,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/party_account/excel_bytes.py": {
+      "sha256": "b19ab3d2b528bd1aa8389c11eee11f82e5dcefddffa3fe66c9a124540c44581c",
+      "size": 11138,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/party_account/excel_export.py": {
+      "sha256": "40007e5dbd98b531a54bb82183b48d1ce89b4a462c7b2517b3273daf8acd9ae6",
+      "size": 4616,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/party_account/gl_period.py": {
+      "sha256": "3ca80a7c36a43a69d1737e0243fb41f92c764afb8c65898e7b50d31255b6729a",
+      "size": 2936,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/party_account/invoice_lines.py": {
+      "sha256": "e5f527f3acf462cb0829190b970dc07e6b7b96d3a2391aefa714ba46c6a4808b",
+      "size": 1833,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/party_account/invoice_presentation.py": {
+      "sha256": "7927682d95249c9aec67a5d517be9d0060ecec88f59268c05eac9654aa6405de",
+      "size": 7840,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/party_account/labels.py": {
+      "sha256": "fc62231a40b419f43fd3af4ff1459ad14945bbe52c457856a74ce24503b06fa1",
+      "size": 3043,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/party_account/ledger.py": {
+      "sha256": "236853979a4f498782f374e347e2b4c3289732c750c02b1ef22b7757feeab7f3",
+      "size": 13496,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/party_account/ledger_filter.py": {
+      "sha256": "6b371ab4571496b56c6f24d7fec10aa255d58d6a2ec4982b3b6d9de551019ee7",
+      "size": 4388,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/party_account/ledger_xlsx.py": {
+      "sha256": "9010d089b5bab4b522322394ff79a4f4381fe051c84922abbed6a55b01788991",
+      "size": 5022,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/party_account/overview.py": {
+      "sha256": "f99f6c61a6101b43cf74dd1e5b01fb8f277d39dc35887fe4b76cff1a9af8f12f",
+      "size": 10470,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/party_account/party_profile.js": {
+      "sha256": "96143148bedbea879c6b2f737616e410617dfb221bd6537c5593c8787ffd27f2",
+      "size": 6317,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/party_account/party_profile.py": {
+      "sha256": "43ba95b3147c785920c65e6b6f8e0082bc557bff6421f060b85bbc640acac518",
+      "size": 12169,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/party_account/pdf_html.py": {
+      "sha256": "918b41b41767611ff06d717f2f6683ae7fc993becadf25a3c08467e66f355031",
+      "size": 1935,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/party_account/period_ranges.py": {
+      "sha256": "2b0b871042739b1bdbec1633948f949b1fb4b47cdeb29089cd642d404449941d",
+      "size": 1512,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/party_account/report_tables.py": {
+      "sha256": "b8362551fd28cbdbfcceb2dd6d7014f4f85dbd2d482881ad663b9a027af5ab9c",
+      "size": 8957,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/party_account/resolvers/__init__.py": {
+      "sha256": "18782ad3816e09bf5b41f7c35dcfd8202a417683b1185f5eb8f54b459f0b3f12",
+      "size": 1330,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/party_account/resolvers/accounting_posting.py": {
+      "sha256": "71d132b78d65b82a86e986aceeb74adc6fc61122a0d332783962c2c81b8d8e26",
+      "size": 5181,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/party_account/resolvers/common.py": {
+      "sha256": "2bba56e4f8a7eb833a54f88b5513c2a6c76228f876ae134fe7c4fc31d24f1471",
+      "size": 3735,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/party_account/resolvers/generic.py": {
+      "sha256": "7e7b4985e48ff723f9a3d09a7e2eb2551232ab522bdd4e3d08649e4d5137ab7e",
+      "size": 1401,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/party_account/resolvers/invoice.py": {
+      "sha256": "883d3b0ebe916bda2fbde0cd8692cf1fd802fbe7988eaa5f5a9d8a0d12d21112",
+      "size": 4316,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/party_account/resolvers/journal_entry.py": {
+      "sha256": "2f9b80607caec0d0690da645056c9da868fed52c0bc9ecdb5e21894752c2298a",
+      "size": 4056,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/party_account/resolvers/payment_entry.py": {
+      "sha256": "995f00075373b299bffb9d9af9cd0691eee918098c836b6e7895907afe3be1b0",
+      "size": 2750,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/party_account/resolvers/receipt_conversion.py": {
+      "sha256": "eed36c260eff83a408d23ee522852fc2bcd48d92bc2666e733a742b0981c3d0d",
+      "size": 5279,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/party_account/test_invoice_presentation.py": {
+      "sha256": "e50b0fb8d6ae259acc2c210430a9cc074d7c1a74047ce03622a259c148616364",
+      "size": 18516,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/party_account/test_party_account.py": {
+      "sha256": "3107e7c34e094fd733559aa53c335a554fdbb1bac8593bb1f79a31fe65e67f1e",
+      "size": 70778,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/party_account/test_party_account_gl.py": {
+      "sha256": "332727ac98f04250c2d94b9c4701cd8c4d8be5a8f418275e1972f5baf1e4674d",
+      "size": 20667,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/party_account/voucher_links.py": {
+      "sha256": "8f575e28451940641b6f379707da8fef0f2305b5b0bd7570f41fbe2683c57f9c",
+      "size": 11903,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/party_currency_rules.py": {
+      "sha256": "39e6d3f105fb20d08058a9e27cadf8c642dd143d8606906007988a8660ee5d54",
+      "size": 908,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/party_default_account.py": {
+      "sha256": "8f348ec3f41c9f099a420477d76b7aa18b2e82978af4f06424da143fa533805c",
+      "size": 5318,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/payment.py": {
+      "sha256": "0c102d54ed949d46d92236cf0c2d8045123686a0c7daa0d217f85df7379e779c",
+      "size": 2142,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/payment_api.py": {
+      "sha256": "f4516e058d39c4ad000eb5c21940d9f46f5ab386711b12aa3ebcac84d4cd1af2",
+      "size": 1465,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/payment_builder.py": {
+      "sha256": "23303b6339931869d06a572f934d4507558327dfee3035ba9170e404de5434fe",
+      "size": 434,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/payment_contract.py": {
+      "sha256": "b0bc49c588b19323d07f06f08e2084a1bf6856d9337712420adc6a8889968186",
+      "size": 3602,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/posting.py": {
+      "sha256": "d7b215cf7e487b3a6eac792f190fd3c5a95a74be9a511502cf6ff0d73d72e92d",
+      "size": 18138,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/posting_series.py": {
+      "sha256": "528729ca0b4996ed7d47fd8fbc5a0ad3c06c6a821eb65c0c5dcaafc2f53658ce",
+      "size": 4332,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/posting_units.py": {
+      "sha256": "871242f513cba5bd61651d80ff2c7f8099ec7af1dfd5b915db94aceafbddbd63",
+      "size": 4865,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/purchase_invoice_default_account.py": {
+      "sha256": "7ead5f4c6e128ca32da7be9d8d2325a15a531cac85fd6b1be31c788eaf6416fe",
+      "size": 835,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/receipt.py": {
+      "sha256": "ff96823b39068ee648f6387166641ae301269e3a1e09fe87d1e74e39fda8c12e",
+      "size": 4023,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/receipt_allocation.py": {
+      "sha256": "b7576e8d3f435985cd176a2b06ef0136ee303a7e3536d4216908c0fffa553d16",
+      "size": 2213,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/receipt_api.py": {
+      "sha256": "4c4d667b9a62af2fa44a6a2cfebeb9756b6ec68319d3369018d0e40723e2ccab",
+      "size": 1338,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/receipt_builder.py": {
+      "sha256": "6068b3a03c1eabee8c67838c596ed97231274517f591719e451c43b51f3667c8",
+      "size": 18774,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/receipt_contract.py": {
+      "sha256": "579f30b3748138a24678742eca604a88d77dd197fd76f3483f6c1e95d30343ef",
+      "size": 6613,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/receipt_conversion.py": {
+      "sha256": "bf1b80ca99e609eecf88d3cce17f3d428a92191281ca099757a4b01b35ae2dbc",
+      "size": 13197,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/receipt_conversion_api.py": {
+      "sha256": "3c6f4547641f2f25f8e241d1ecb1ae10e9d500867e294c887ff83d039b09c78d",
+      "size": 22933,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/receipt_conversion_source.py": {
+      "sha256": "5e4b9f252f92ba10d0d56de98c8850b2a0958860b493288b1058a0f03d7bdfd1",
+      "size": 9034,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/receipt_lookups.py": {
+      "sha256": "58edc6cbd87ced1d356a8ef1f64a3e500c489f5a3f32c487510891963ec79cd3",
+      "size": 2274,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/receipt_posting.py": {
+      "sha256": "4a4a4e7dd195a81891e64e9a4891e2df0cf1f3e2be4d7fb8dd457d021e85e284",
+      "size": 408,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/receivable_account_currency.py": {
+      "sha256": "0da76f06ad66c8a2c4b963b1461d96026022e26bf29b5dbfdb4a798bb9833823",
+      "size": 3086,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/repair_draft_conversion_amounts.py": {
+      "sha256": "5a8d480af0760a5438d870eef0b9921fbdc60ee1b379552a3d35e7ff32a4f531",
+      "size": 3427,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/report/__init__.py": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "size": 0,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/report/unallocatable_credits/__init__.py": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "size": 0,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/report/unallocatable_credits/unallocatable_credits.js": {
+      "sha256": "4d7e5ed00531941570dded0b26054134a3fb7e6a66c7180f725c27658d48d4c7",
+      "size": 551,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/report/unallocatable_credits/unallocatable_credits.json": {
+      "sha256": "1ca40bd92a2f49a1713f3588f820ada11c1a5a3d3dc2cceddf0b488181ec412c",
+      "size": 646,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/report/unallocatable_credits/unallocatable_credits.py": {
+      "sha256": "175656eaf78aded5cfa3258eb064f058101e4b205b0f5521bf10382a68d993f8",
+      "size": 1688,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/sales_invoice_default_account.py": {
+      "sha256": "913248f1274ffe37f8a95de7574ccf086cd3d1027c765b6907ac13769055001f",
+      "size": 831,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/settlement/__init__.py": {
+      "sha256": "2d8772bf178b030e1acc1064d97034e485bfeea1a6bfa35f5d0a8604d6215595",
+      "size": 883,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/settlement/allocation.py": {
+      "sha256": "5589725cf8409b3144e22953f316acc6e0e5bf56b90f04359d80d9b8cc3abfd3",
+      "size": 6260,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/settlement/api.py": {
+      "sha256": "26640b5e259904bd161ef10ed33c3f012f774ae3b84a0f0b3f61f71bab5758c9",
+      "size": 2374,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/settlement/eligibility.py": {
+      "sha256": "59052b901ad334e7d098cb8915d1cc9812f00306b3c11621e37767f92ef5b746",
+      "size": 7030,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/settlement/engine.py": {
+      "sha256": "96c3b50b12447c246ad727578d30496b5093a749ced85e7957abc96edc673f1f",
+      "size": 6004,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/settlement/historical.py": {
+      "sha256": "2fc01d68f40ba2914d7b967636adce43897a63095624281578b60d8bcda46875",
+      "size": 4675,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/settlement/offset.py": {
+      "sha256": "1b114928dcacc7bca7dd07392cf4dfc942f6ae9090926c11f367423908a23548",
+      "size": 8285,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/settlement/payment_entry_builder.py": {
+      "sha256": "12ae1f0fc901049a882a18d771b600adbbe30b4b70cecb46b021dc4d67d769ca",
+      "size": 2704,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/settlement/reconciliation.py": {
+      "sha256": "a4555917c2310d6ad3da4eea2682438d75b0897f284edd75f99b669e7b037116",
+      "size": 7345,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/settlement/workbench.py": {
+      "sha256": "9e851e897a46c81c1a1655706ea22c5cae704ce12f05291fa00dd7fd11a1a98b",
+      "size": 2556,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/shareholder_accounting.py": {
+      "sha256": "46d3d936e3200c9a94f1ff2bb41635d25310512b9d9029f23f0076a2a1a9b6e0",
+      "size": 7729,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/sidebar/smartprocess_accounting/smartprocess_accounting.json": {
+      "sha256": "706e84f41c9aa4663ec2f3049b2cc8808017dd03f67ea4dd57c51eb8148ff19c",
+      "size": 5283,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/source_document_query.py": {
+      "sha256": "0efe52ef1acee1ca307302c8f8042d08f26a65e078716d553f1006597c21c328",
+      "size": 7328,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/test_accounting_period_controls.py": {
+      "sha256": "1f320bb41c4002be9971ec3105b35ac71765b13ef3edb3d742b9b574dabaa2ab",
+      "size": 8500,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/test_cancelled_deletion_policy.py": {
+      "sha256": "6848f9f7eb149dafee45756ff93aed099f889403a5793a1aa5d2e9ce44f44152",
+      "size": 3844,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/test_common_party_journal.py": {
+      "sha256": "55e4bfcbf652c42dba0081c1e80729805677b800a8d4decbac0aa3201eb7b0d7",
+      "size": 16590,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/test_company_deletion_lock.py": {
+      "sha256": "a66dd1a8358eef1dd56f7427900fce45acdf309bafd530ac1c4dd82634a01788",
+      "size": 8311,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/test_company_deletion_rules.py": {
+      "sha256": "cc872ccdd6431854febc92225552e28dd5cdc37faf022e21b1dec3575d9db6e8",
+      "size": 10766,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/test_default_accounts.py": {
+      "sha256": "483e8523c9dfacf218bc955cb9ef9464f4ffa8acfff11833f11592a164239190",
+      "size": 8996,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/test_default_accounts_contract.py": {
+      "sha256": "934b549112307aee6d6d1e4f7eba2c40155cfa21cee8c170b4c218267e5118c7",
+      "size": 8818,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/test_default_accounts_site.py": {
+      "sha256": "9b13420ea8516e6541478e238e3eee888092374fb41f84d40ea4878af930b5f3",
+      "size": 7990,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/test_display_totals.py": {
+      "sha256": "93cb48aaad333d01eb89d44a163ea7c0aeb16c7b3b285048c7db5df777735568",
+      "size": 6176,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/test_hardening_contracts.py": {
+      "sha256": "c9b5876dda2fb6a356252baad5da62e3e6261e9c74be35a6ef2bb1e82e126124",
+      "size": 6447,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/test_historical_credits.py": {
+      "sha256": "7323e587d0ef98cee102dcf41392f6087c2ffb8a549d9940cb09d667b63fe7de",
+      "size": 6304,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/test_hooks_source.py": {
+      "sha256": "1495b36af3135a075799a4f913262690e3829060d3fbef75f3df8e437dcf5cff",
+      "size": 1593,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/test_incomplete_operation_rules.py": {
+      "sha256": "dc63e68a1cd27d5a0d1190e46b89ae55bf98031a12c5d6ebdf7c641f2b998c97",
+      "size": 7769,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/test_invoice_conversion_rate.py": {
+      "sha256": "9ed9e39283f08a80be654eac6f7e53fb44b18f80098dfd24039843621d9619fb",
+      "size": 1007,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/test_invoice_rate_guard.py": {
+      "sha256": "a5d0982c35ca1eb63b0010ec9735ae57e00854cfee81c49d6db6621d15146f8f",
+      "size": 6383,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/test_legacy_contract.py": {
+      "sha256": "c9fcd5ab9d69be3442af3fc6bce1f2f115c5b6a3cd7584dd6cfd111e5c8ce00e",
+      "size": 4584,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/test_link_queries.py": {
+      "sha256": "eaafb8acd9717fc01da90a0225591c1fbe7e4822952090ee4769bba541f002b9",
+      "size": 3377,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/test_netting_rules.py": {
+      "sha256": "5c8a77fb13bf65270decf3de6c30d407f488b97e70f5576fb8d97f1d40842d3b",
+      "size": 843,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/test_party_account_direction.py": {
+      "sha256": "86d16a91efd6a5e654f79baba7b35125f858f16ad4f006c253b0e055cf2269df",
+      "size": 1489,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/test_party_currency_rules.py": {
+      "sha256": "2506f3122e24aaa290e01ec5bdf7878a09068c6a9fa50dff53bdc7fef1db23ea",
+      "size": 3630,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/test_posting_series.py": {
+      "sha256": "7e7aa39c2c81809f0ca9e3ee58fd5c78f84fba5b1d400dcad2c88ba826ea5532",
+      "size": 4876,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/test_purchase_invoice_default_account.py": {
+      "sha256": "b203898721d848612d4d83ad250590a08ab495812369e32a61b47b3bce89470d",
+      "size": 5449,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/test_purchase_invoice_default_account_site.py": {
+      "sha256": "e6d552ef53cd7b38c59b41012eba4acdf4fbc44da9c6442d14ad8fc3e1d2d916",
+      "size": 21746,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/test_receivable_account_currency.py": {
+      "sha256": "6f23bca48d9cc08c028cfa4f5dc96199a989853bc0dc58fd089b6183eecd157d",
+      "size": 5554,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/test_receivable_account_currency_flow.py": {
+      "sha256": "9b82f8f041fd25276ab643471206430354741441312a6ae1d796b7d88464ef7e",
+      "size": 10162,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/test_row_type_options.py": {
+      "sha256": "c1dea74c47343a28bcaeccdb668b69e49ce90c35736d115563e400b1e85d190a",
+      "size": 3517,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/test_sales_invoice_default_account.py": {
+      "sha256": "b2d422dbde3f9bf13f3c8c016c5ef9703827f9f82ae57d72bc9cd6c697db7e94",
+      "size": 10807,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/test_sales_invoice_default_account_site.py": {
+      "sha256": "336c012676329680e29101e4b14f9971a385961e5c085d9aa6a316bac589d97f",
+      "size": 19033,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/test_settlement.py": {
+      "sha256": "a35f11e510c2a532a5d9711a270957886013f8dba5d2f871e6e44f00be61fe06",
+      "size": 22512,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/test_settlement_safety.py": {
+      "sha256": "fc91fa0fa4b14a5f1452d0fda8a154efc2565583f1a454998b91be68aed08ee2",
+      "size": 10025,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/test_shareholder_accounting.py": {
+      "sha256": "577caed0a8228283c13108031f9bf20201ad48ab65a3580d75a4cbacdfac704d",
+      "size": 7946,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/test_tdr_execution_guard.py": {
+      "sha256": "e68999602383bb7c7ab2b25356a8a48e7ce8be40552eb9323de2eb2057c8d767",
+      "size": 8940,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/tests/test_accounting_document_correction_ui.js": {
+      "sha256": "a71cc42867b530e9b5151ce3e96d74b6d4ed993995d3477bf6df34f14691b694",
+      "size": 4561,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/tests/test_accounting_document_list.js": {
+      "sha256": "04c970720b0f41b959d615de0656ba50b7480731b5df52cf29c814efdb925594",
+      "size": 3272,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/tests/test_accounting_grid_input.js": {
+      "sha256": "cc4808159ddc8917952dcd688208020ce0df9e9b8828fcff8e89e46d369d0255",
+      "size": 2150,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/tests/test_cancelled_deletion_ui.js": {
+      "sha256": "9a3036efed1b98ea72012da76706ee0d70fb5ce5a24eb15e5b1910dacfe01ab7",
+      "size": 1126,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/tests/test_currency_storage_width.py": {
+      "sha256": "5d78a1b31126dbcd59f706920a4d3796c64eed10fc3ff600035ac8b165434806",
+      "size": 3321,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/tests/test_manual_invoice_conversion_rate.js": {
+      "sha256": "428fbf4ef9db15a94974b52da977922f2fb54fa55e8944bcf9e501481d15f6ac",
+      "size": 3516,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/tests/test_native_item_grids.js": {
+      "sha256": "2536b1ba815683366d2645f4013e2e58d24ee896f71db74897e8c80fe9a14a3d",
+      "size": 12354,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/tests/test_native_rate_fields.js": {
+      "sha256": "9182db71cb4257393790262fb279c2ef928015e1ad04067f6793af60b2150448",
+      "size": 10128,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/tests/test_operation_list.js": {
+      "sha256": "7b82f3c3dbdca1233f2a02616685976d29e37776dd8f3086eb1e0d5b37af08aa",
+      "size": 2248,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/tests/test_operation_list_common.js": {
+      "sha256": "d895e06dfe71bde8cc3264a8bb3e58210114246282434211148f243e5f039a98",
+      "size": 1433,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/tests/test_party_account_explorer_ui.js": {
+      "sha256": "52df9d224e8cd6db00cf9aa17b616142fa510bf3afa5ce019a0ecbac4bc291e9",
+      "size": 22784,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/tests/test_party_profile.js": {
+      "sha256": "94063c5b032ea2293de1a59d2ab7644fe6301b5158129fae9ea5664dfddcf4e6",
+      "size": 4922,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/tests/test_purchase_invoice_default_account.js": {
+      "sha256": "520f2afa43b7668c1af63d104a8db8932954d923cd1df718aaf4cbdbda8c36a5",
+      "size": 15433,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/tests/test_receipt_conversion_ui.js": {
+      "sha256": "9bee34c5d567cae056495ec641428810782a08da66922916b22e541d781dea4c",
+      "size": 85790,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/tests/test_receipt_ui.js": {
+      "sha256": "3a345e35423d1731c2e4e0c6a1449638a2d001edb2542c45447f97f564eb2592",
+      "size": 62582,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/tests/test_release_controls.py": {
+      "sha256": "673c5c7306d8e6801a7b58d9fb5c5a4ca9db78d7ccd269e9500d6ba35aef12c4",
+      "size": 1644,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/tests/test_sales_invoice_default_account.js": {
+      "sha256": "9eb17d80457c8acabe66886042c95664ef4f8373ee103a87e30ef887c4bbf1e5",
+      "size": 14399,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/tests/test_settlement_workbench.js": {
+      "sha256": "04b5dd2b92d2d95a72048fb33c9f558cad8055057888d464d821e49cf52958b1",
+      "size": 2832,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/tests/test_smartprocess_numeric.js": {
+      "sha256": "2f865c32a258dc9495bed00131ddca8a2644a8e2130737575f46d79f199568cb",
+      "size": 9649,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/tests/test_source_document_description.py": {
+      "sha256": "d7a89e1c94de06d90b897007d957773647bd4425f84b3e8547d50ffc3b51f7fc",
+      "size": 2029,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/transfer.py": {
+      "sha256": "739013c959a51373eb3292b754146ea5bc6fb59ac1bf0a252fae67f6825a72fd",
+      "size": 2213,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/transfer_api.py": {
+      "sha256": "3e03a534d8fa6db2089b67df8782ad009534e55ce647f54c9ae2e4886886f007",
+      "size": 1488,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/transfer_builder.py": {
+      "sha256": "df48c6402fe56cef1cb1902a9be15293a25834c4f84dfd54bc7c2cf10ae64b1e",
+      "size": 432,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/transfer_contract.py": {
+      "sha256": "ca482f76c9a39fb459fb1243941395c516aaf982be2ddbcb979f55e37c700dfe",
+      "size": 682,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/transfer_posting.py": {
+      "sha256": "49f26ba7f45c6a56dc47b0c09889ce754438206ad9ea25e67cde8c4caa63fda8",
+      "size": 401,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/v2_api.py": {
+      "sha256": "169c9ce2f76ddde15da62615d63a57e694de5c9eb7b373c2286a8f37196e9a35",
+      "size": 15950,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/v2_validation.py": {
+      "sha256": "1158814b4b074b83d6df5f0dad906d77faa567a651422fb3484bb3b78ede0031",
+      "size": 12912,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/workspace/__init__.py": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "size": 0,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/workspace/smartprocess_accounting/__init__.py": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "size": 0,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/smartprocess_accounting/workspace/smartprocess_accounting/smartprocess_accounting.json": {
+      "sha256": "88355aa97765b5f8b0be0fdfa8a579f14116bc21e900ffd1ce3367c482f7040b",
+      "size": 4115,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/test_uninstall_guard.py": {
+      "sha256": "74c7183e58c657178199e086b662ccaf4d4a3eaca0dbdbe3d28f63e7413ae10b",
+      "size": 12687,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/test_uninstall_guard_site_read.py": {
+      "sha256": "a6254af417e6d7a306d34fd58a5900507e70b0042b95c3c726f7be2ee2490bf8",
+      "size": 5225,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/translations/fa.csv": {
+      "sha256": "6b0c7c60b6009a4eeaa48d6c837b88d49134da71191cc03fead769a7ce03d84b",
+      "size": 17345,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/uninstall_guard.py": {
+      "sha256": "fc8d598e2310d6a96615f4e973ed48f5c36b58b4136e65b5d15fd1e467afb076",
+      "size": 3630,
+      "binary": false,
+      "executable": false
+    },
+    "smartprocess_erpnext_accounting/uninstall_guard_rules.py": {
+      "sha256": "b78f262f1ffee143cd578d709e14132be7f9b424cfecbc24a20fc36c6d0a8dbb",
+      "size": 6451,
+      "binary": false,
+      "executable": false
+    },
+    "tools/check_hardening_ast.py": {
+      "sha256": "1b4dfa3551c01b4a1724af7c9f7b0c02215cfe3729cd593ab0f2cc7fe6e51e2e",
+      "size": 2613,
+      "binary": false,
+      "executable": false
+    },
+    "tools/deploy_smoke.sql": {
+      "sha256": "0f2691fd8071c2c393bc853b4d864d0a097463655f4192586b683ac450942edf",
+      "size": 781,
+      "binary": false,
+      "executable": false
+    },
+    "tools/invoice_rate.sql": {
+      "sha256": "fe896524c26ddf4307789cef78e3806a093f3c495098fac9c6e364f935e81cfc",
+      "size": 660,
+      "binary": false,
+      "executable": false
+    },
+    "tools/lab_gl_ple.sql": {
+      "sha256": "9b1a7432e65f86889f613a06c7815be3d020100e22841eaf8d0d56b1d3ac20a2",
+      "size": 679,
+      "binary": false,
+      "executable": false
+    },
+    "tools/lab_read_snapshot.py": {
+      "sha256": "efa26ad042608aa786d26a6cdc3d416d8ee03146df2ca98f7cc70a8ed97a1b27",
+      "size": 2954,
+      "binary": false,
+      "executable": false
+    },
+    "tools/lab_snapshot.sql": {
+      "sha256": "0f5a11c5c6611c252aea8498f968b986d39cd66b0f75461807685c1fde257b8e",
+      "size": 742,
+      "binary": false,
+      "executable": false
+    },
+    "tools/lab_uninstall_blockers.sql": {
+      "sha256": "8cc5f923802ae17ce8f2fa8bdf8bb9ef21b6319ab596969b05386450677c6719",
+      "size": 640,
+      "binary": false,
+      "executable": false
+    },
+    "tools/print_site_db_names.py": {
+      "sha256": "1249d9bfa954cb3d47374ed9aafdca2b550eace6910ea79bbb368e848374e3ae",
+      "size": 282,
+      "binary": false,
+      "executable": false
+    },
+    "tools/shared_invoice_rate_read.py": {
+      "sha256": "9d350945c521624c48ab42a4a26e3ffaada80e9927e3c839803e54afb18d2d6a",
+      "size": 1702,
+      "binary": false,
+      "executable": false
+    },
+    "tools/shared_settings.sql": {
+      "sha256": "2b84b40b22b28582651c017b24f42634d6a26c0476b1b8a49f07bfc76f9a5754",
+      "size": 218,
+      "binary": false,
+      "executable": false
+    }
+  }
+}
