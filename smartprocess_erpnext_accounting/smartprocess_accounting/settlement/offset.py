@@ -7,6 +7,8 @@ from __future__ import annotations
 
 from decimal import Decimal
 
+from ..posting import _company_currency_precision, _account_currency_precision, _round_company_amount
+
 import frappe
 from frappe import _
 from frappe.utils import flt, getdate
@@ -18,22 +20,32 @@ INVOICE_TYPES = {"Customer": "Sales Invoice", "Supplier": "Purchase Invoice"}
 PARTY_ACCOUNT_TYPES = {"Customer": "Receivable", "Supplier": "Payable"}
 
 
-def preview_offset(payload: dict) -> dict:
-	left = _side(payload, "receivable")
-	right = _side(payload, "payable")
+def preview_offset(payload: dict, *, lock=False) -> dict:
+	left = _side(payload, "receivable", lock=lock)
+	right = _side(payload, "payable", lock=lock)
 	if left.company != right.company:
 		frappe.throw(_("تهاتر بین دو شرکت مجاز نیست."))
 	if left.currency != right.currency:
 		frappe.throw(_("تهاتر چندارزی در این نسخه فعال نیست."))
 	if left.rate != right.rate:
 		frappe.throw(_("نرخ ارز دو طرف تهاتر باید یکسان باشد."))
-	requested = to_decimal(payload.get("amount") or min(left.outstanding, right.outstanding), _("Amount"))
-	amount = min(requested, left.outstanding, right.outstanding)
-	if amount <= 0:
+	if payload.get("company") != left.company or not payload.get("posting_date"):
+		frappe.throw(_("شرکت و تاریخ معتبر الزامی است."))
+	date = getdate(payload["posting_date"])
+	if date < max(left.date, right.date):
+		frappe.throw(_("تاریخ تهاتر نمی‌تواند قبل از فاکتور باشد."))
+	amount = to_decimal(payload.get("amount"), _("Amount"))
+	if not 0 < amount <= min(left.outstanding, right.outstanding):
 		frappe.throw(_("مبلغ تهاتر باید بزرگ‌تر از صفر و حداکثر برابر مانده هر فاکتور باشد."))
-	company_amount = (amount * left.rate).quantize(Decimal("0.000001"))
+	if amount != amount.quantize(Decimal(1).scaleb(-_account_currency_precision(left.currency))):
+		frappe.throw(_("دقت مبلغ تهاتر بیش از دقت ارز حساب است."))
+	base = frappe.get_cached_value("Company", left.company, "default_currency")
+	company_amount = _round_company_amount(amount, left.rate, _company_currency_precision(base))
+	if company_amount <= 0:
+		frappe.throw(_("مبلغ پایه تهاتر باید مثبت باشد."))
 	return {
 		"company": left.company,
+		"posting_date": str(date),
 		"currency": left.currency,
 		"amount": decimal_text(amount),
 		"company_amount": decimal_text(company_amount),
@@ -44,11 +56,18 @@ def preview_offset(payload: dict) -> dict:
 
 
 def submit_offset(payload: dict) -> str:
-	plan = preview_offset(payload)
+	preview = payload.get("confirmed_preview")
+	if not preview:
+		frappe.throw(_("ابتدا پیش‌نمایش تهاتر را تأیید کنید."))
 	if not frappe.has_permission("Journal Entry", "create"):
 		frappe.throw(_("اجازه ساخت سند حسابداری را ندارید."), frappe.PermissionError)
-	_lock_invoice(plan["receivable"]["voucher_type"], plan["receivable"]["voucher_no"])
-	_lock_invoice(plan["payable"]["voucher_type"], plan["payable"]["voucher_no"])
+	for side, doctype in (("payable", "Purchase Invoice"), ("receivable", "Sales Invoice")):
+		name = payload.get(side + "_invoice")
+		frappe.has_permission(doctype, "read", doc=name, throw=True)
+		_lock_invoice(doctype, name)
+	plan = preview_offset(payload, lock=True)
+	if plan != preview:
+		frappe.throw(_("اطلاعات تهاتر تغییر کرده است. پیش‌نمایش را دوباره بررسی کنید."))
 	amount = flt(plan["amount"])
 	company_amount = flt(plan["company_amount"])
 	receivable = plan["receivable"]
@@ -108,7 +127,7 @@ class _Side:
 		}
 
 
-def _side(payload: dict, kind: str) -> _Side:
+def _side(payload: dict, kind: str, *, lock=False) -> _Side:
 	party_type = "Customer" if kind == "receivable" else "Supplier"
 	voucher_type = INVOICE_TYPES[party_type]
 	party = payload.get(f"{kind}_party")
@@ -120,16 +139,22 @@ def _side(payload: dict, kind: str) -> _Side:
 		frappe.throw(_("اجازه خواندن این طرف‌حساب را ندارید."), frappe.PermissionError)
 	if not frappe.has_permission(voucher_type, "read", doc=voucher_no):
 		frappe.throw(_("اجازه خواندن این فاکتور را ندارید."), frappe.PermissionError)
+	account_field = "debit_to" if kind == "receivable" else "credit_to"
+	party_field = "customer" if kind == "receivable" else "supplier"
+	frappe.has_permission("Account", "read", doc=account, throw=True)
 	invoice = frappe.db.get_value(
 		voucher_type,
 		voucher_no,
-		["name", "company", "docstatus", "outstanding_amount", "conversion_rate", "party_account_currency"],
+		["name", "company", "docstatus", "outstanding_amount", "conversion_rate", "party_account_currency", "posting_date", account_field, party_field],
+		for_update=lock,
 		as_dict=True,
 	)
 	if not invoice or invoice.docstatus != 1:
 		frappe.throw(_("فاکتور {0} ثبت نهایی نیست.").format(voucher_no))
-	party_field = "customer" if party_type == "Customer" else "supplier"
-	if frappe.db.get_value(voucher_type, voucher_no, party_field) != party:
+	frappe.has_permission("Company", "read", doc=invoice.company, throw=True)
+	if invoice[account_field] != account:
+		frappe.throw(_("معین انتخابی با معین فاکتور یکسان نیست."))
+	if invoice[party_field] != party:
 		frappe.throw(_("فاکتور {0} به این طرف‌حساب تعلق ندارد.").format(voucher_no))
 	details = frappe.get_cached_value(
 		"Account",
@@ -144,6 +169,10 @@ def _side(payload: dict, kind: str) -> _Side:
 	currency = invoice.party_account_currency or details.account_currency
 	if currency != details.account_currency:
 		frappe.throw(_("ارز فاکتور {0} با ارز حساب یکی نیست.").format(voucher_no))
+	base = frappe.get_cached_value("Company", invoice.company, "default_currency")
+	rate = Decimal(1) if currency == base else to_decimal(invoice.conversion_rate, _("Exchange Rate"))
+	if rate <= 0:
+		frappe.throw(_("نرخ ارز فاکتور معتبر نیست."))
 	return _Side(
 		party_type=party_type,
 		party=party,
@@ -153,7 +182,8 @@ def _side(payload: dict, kind: str) -> _Side:
 		voucher_no=voucher_no,
 		company=invoice.company,
 		outstanding=to_decimal(invoice.outstanding_amount, _("Outstanding Amount")),
-		rate=to_decimal(invoice.conversion_rate or 1, _("Exchange Rate")),
+		rate=rate,
+		date=getdate(invoice.posting_date),
 	)
 
 

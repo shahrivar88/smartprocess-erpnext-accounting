@@ -4,7 +4,7 @@ This file is the current architecture map. Design history lives in `docs/v2/` an
 
 ## Live operations
 
-- Receipt, Payment and Transfer on `SmartProcess Accounting Document`
+- Receipt, Payment, Transfer and Netting on `SmartProcess Accounting Document`
 - Currency conversion on `SmartProcess Receipt Conversion` (from a submitted Receipt, Payment or Transfer, or from a balance)
   - Balance mode keeps one source in the header and one or more destination rows in `balance_targets`; `legs` stays the server-owned allocation audit.
   - A v0.8.2 single-target draft or API request is mirrored into one destination row on save; submitted history is never rewritten.
@@ -15,7 +15,7 @@ This file is the current architecture map. Design history lives in `docs/v2/` an
 - Currency-specific party accounts on Sales Invoice and Purchase Invoice
 - Optional Shareholder current-account paths, all off by default
 
-Document-level Currency Conversion stays in the DocType schema and its Submit stays blocked. New forms offer Receipt, Payment and Transfer.
+Document-level Currency Conversion stays in the DocType schema and its Submit stays blocked. New forms also support Netting. The invoice offset in the settlement workbench is a separate Journal Entry flow.
 
 Transfer has its own engine — `transfer_api.py`, `transfer_builder.py`, `transfer_posting.py` and `transfer_contract.py` — over the shared posting infrastructure. In this release it behaves exactly like Receipt in the form, validation, calculation, posting, settlement, correction and reports. The stored `operation_type`, the `SP-TRF-` naming series and every entry point are Transfer's own, so the two can diverge without touching Receipt.
 
@@ -28,6 +28,8 @@ Operational keys live on **تنظیمات حسابداری هوشمند → تأ
 Schema sync is required before the Settings checks, the Shareholder currency field, and the Receipt `Shareholder` option appear on a site.
 
 ## Open-account settlement
+
+New documents default to Open. Auto and Manual require explicit selection. One party record per company has one ledger currency. Separate parties are required for other currencies. Document conversion requires posting units and is unavailable on the Payment Entry path.
 
 Path A posts one standard `Payment Entry` for one Customer or Supplier row against one Bank or Cash account. Auto, Manual, and Open modes stay on that Payment Entry. The workbench later allocates through standard Payment Reconciliation. Offset creates one standard Journal Entry with no bank line.
 

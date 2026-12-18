@@ -26,7 +26,7 @@ from .access import (
 	readable_party_types,
 )
 from .args import key, text
-from .gl_period import Period, balance_columns, balance_values, hide_zero_having
+from .gl_period import Period, balance_columns, balance_values, exact, hide_zero_having
 from .labels import ACCOUNT_LEDGER_CHOICES, ALL_LEDGERS_LABEL
 from .period_ranges import get_current_fiscal_year_to_date
 
@@ -228,7 +228,7 @@ def sort_overview_rows(rows, sort_by=None, sort_order=None):
 
 	def key(row):
 		if sort_by in AMOUNT_SORT:
-			primary = flt(row.get(sort_by))
+			primary = exact(row.get(sort_by))
 		elif sort_by == "currency":
 			primary = row.get("currency") or ""
 		elif sort_by == "ledger_kind":
@@ -246,5 +246,5 @@ def combined_totals(rows):
 		bucket = buckets.setdefault(row["currency"], {"row_count": 0})
 		bucket["row_count"] += 1
 		for field in ("opening", "period_debit", "period_credit", "opening_base", "period_debit_base", "period_credit_base"):
-			bucket[field] = flt(bucket.get(field)) + flt(row.get(field))
+			bucket[field] = exact(bucket.get(field)) + exact(row.get(field))
 	return [{"currency": currency, "row_count": bucket["row_count"], **balance_values(bucket)} for currency, bucket in sorted(buckets.items())]

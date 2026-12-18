@@ -241,9 +241,8 @@ def side_amount(value):
 def number(value):
 	if value is None or value == "":
 		return ""
-	value = float(value)
-	if abs(value) < 0.0000001:
-		return 0
+	from decimal import Decimal
+	value = Decimal(str(value))
 	return int(value) if value == int(value) else value
 
 

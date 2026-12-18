@@ -40,34 +40,6 @@ const spSettlementWorkbench = {
 		return { count: display.length, by_currency };
 	},
 
-	allocationRows(invoices, payments) {
-		const rows = [];
-		const openInvoices = invoices.map((row) => ({ ...row }));
-		const openPayments = payments.map((row) => ({ ...row }));
-		for (const payment of openPayments) {
-			let left = Number(payment.amount || 0);
-			for (const invoice of openInvoices) {
-				const outstanding = Number(invoice.outstanding_amount || 0);
-				if (left <= 0 || outstanding <= 0) {
-					continue;
-				}
-				const allocated = Math.min(left, outstanding);
-				rows.push({
-					reference_type: payment.reference_type,
-					reference_name: payment.reference_name,
-					invoice_type: invoice.invoice_type,
-					invoice_number: invoice.invoice_number,
-					allocated_amount: allocated,
-					amount: Number(payment.amount || 0),
-					unreconciled_amount: Number(payment.amount || 0),
-					currency: invoice.currency,
-				});
-				left -= allocated;
-				invoice.outstanding_amount = outstanding - allocated;
-			}
-		}
-		return rows;
-	},
 };
 
 if (typeof module === "object" && module.exports) {

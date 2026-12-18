@@ -190,7 +190,7 @@ test("7 SmartProcess forms keep their own rate locks; only UI code reads the set
 	assert.match(source, /typeof root\?\.frappe\?\.ui\?\.form\?\.on === "function"/);
 	assert.match(source, /!root\?\.document/);
 	assert.ok(source.includes(";(function (root, factory)"), "defensive semicolon before IIFE");
-	assert.match(hooks, /native_rate_fields\.js\?v=0\.9\.4/);
+	assert.match(hooks, /app_asset_url\("js\/native_rate_fields\.js"\)/);
 });
 
 test("10 a prior form.on closing plus this IIFE does not throw after concatenation", () => {

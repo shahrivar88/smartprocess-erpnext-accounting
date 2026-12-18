@@ -5,6 +5,8 @@
 
 from __future__ import annotations
 
+from decimal import Decimal
+
 import frappe
 from frappe import _
 from frappe.utils import flt
@@ -25,8 +27,8 @@ def load_open_entries(filters: dict) -> dict:
 	return {
 		"invoices": invoices,
 		"payments": payments,
-		"outstanding": sum(flt(row.get("outstanding_amount")) for row in invoices),
-		"unallocated": sum(flt(row.get("amount")) for row in payments),
+		"outstanding": sum(Decimal(str(row.get("outstanding_amount") or 0)) for row in invoices),
+		"unallocated": sum(Decimal(str(row.get("amount") or 0)) for row in payments),
 	}
 
 
@@ -52,18 +54,24 @@ def apply_allocations(filters: dict, allocations: list[dict] | None = None) -> d
 		tool.append("invoices", row)
 	for row in entries["payments"]:
 		tool.append("payments", row)
-	if allocations:
-		for row in allocations:
-			if flt(row.get("allocated_amount")):
-				tool.append("allocation", row)
-	else:
-		tool.allocate_entries(
-			frappe._dict(invoices=list(entries["invoices"]), payments=list(entries["payments"]))
-		)
-	if not tool.allocation:
+	if not isinstance(allocations, list) or not allocations:
 		frappe.throw(_("هیچ تخصیصی برای ثبت وجود ندارد."))
+	# Only freshly generated ERPNext rows may reach reconcile(), including FX metadata.
+	tool.allocate_entries(frappe._dict(invoices=list(entries["invoices"]), payments=list(entries["payments"])))
+	current = [_plain(r) for r in tool.allocation if flt(r.allocated_amount)]
+	if not current or _signature(current) != _signature(allocations):
+		frappe.throw(_("پیشنهاد تخصیص تغییر کرده است. دوباره پیش‌نمایش بگیرید."))
 	tool.reconcile()
 	return load_open_entries(filters)
+
+
+def _signature(rows):
+	from ..decimal_utils import to_decimal
+	keys = ("reference_type", "reference_name", "invoice_type", "invoice_number", "currency",
+		"difference_account", "gain_loss_posting_date", "reference_row", "payment_term")
+	amounts = ("allocated_amount", "exchange_rate", "difference_amount", "unreconciled_amount")
+	return [tuple(str(row.get(k) or "") for k in keys) +
+		tuple(to_decimal(row.get(k), k) for k in amounts) for row in rows]
 
 
 def linked_allocations(company: str, doctype: str, name: str) -> list[dict]:
@@ -88,15 +96,16 @@ def unreconcile_selection(selections: list[dict]) -> None:
 def source_document_of(payment_name: str | None) -> str | None:
 	if not payment_name:
 		return None
-	return parse_source_document(frappe.db.get_value("Payment Entry", payment_name, "remarks"))
+	owners = frappe.get_list("SmartProcess Accounting Document", filters={"settlement_payment_entry": payment_name, "docstatus": 1}, pluck="name", limit_page_length=2)
+	return owners[0] if len(owners) == 1 else None
 
 
 def parse_source_document(remarks: str | None) -> str | None:
 	marker = f"{REMARK_PREFIX} SmartProcess Accounting Document/"
 	text = remarks or ""
-	if marker not in text:
+	if not text.startswith(marker):
 		return None
-	return text.split(marker, 1)[1].split()[0].split("\n")[0] or None
+	return text[len(marker):].partition("\n")[0].strip() or None
 
 
 def _assert_filters(filters: dict) -> None:

@@ -44,6 +44,7 @@ def payment_entry_values(leg: SettlementLeg, plan: AllocationPlan, *, source_doc
 		"target_exchange_rate": float(target_rate),
 		"reference_no": leg.reference_no or source_name,
 		"reference_date": leg.posting_date,
+		"custom_remarks": 1,
 		"remarks": remark_for(source_doctype, source_name),
 		"references": [
 			{

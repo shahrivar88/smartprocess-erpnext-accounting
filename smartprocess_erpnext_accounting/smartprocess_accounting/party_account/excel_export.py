@@ -62,13 +62,14 @@ def export_account_ledger(
 	from_date=None,
 	to_date=None,
 	show_items=1,
+	account_scope=None,
 	search=None,
 	side=None,
 	currency=None,
 	sort_by=None,
 	sort_order=None,
 ):
-	ledger = AccountLedger(company, party_type, party, account, from_date, to_date, search, side, currency, sort_by, sort_order)
+	ledger = AccountLedger(company, party_type, party, account, from_date, to_date, search, side, currency, sort_by, sort_order, account_scope)
 	context = ledger.context
 	headers = ledger_headers(context["currency"], context["company_currency"])
 	rows, _count = ledger_rows(ledger, include_items=frappe.utils.cint(show_items))

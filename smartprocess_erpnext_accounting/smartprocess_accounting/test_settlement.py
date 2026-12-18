@@ -255,9 +255,11 @@ class TestSettlementSchema(unittest.TestCase):
 		definition = json.loads(path.read_text(encoding="utf-8"))
 		order = definition["field_order"]
 		self.assertEqual(
-			order[order.index("receipt_summary") : order.index("supplementary_section")],
+			order[order.index("receipt_summary") : order.index("netting_section")],
 			["receipt_summary", "settlement_section", "settlement_mode", "settlement_payment_entry", "settlement_summary", "settlement_allocations"],
 		)
+		self.assertLess(order.index("netting_section"), order.index("supplementary_section"))
+		self.assertEqual(next(f["default"] for f in definition["fields"] if f["fieldname"]=="settlement_mode"), "Open")
 		names = {row["fieldname"] for row in definition["fields"]}
 		self.assertEqual(set(order), names)
 
@@ -343,7 +345,7 @@ class TestSettlementEngine(unittest.TestCase):
 		with (
 			patch("smartprocess_erpnext_accounting.smartprocess_accounting.settlement.engine.find_settlement_payment_entry", return_value="PE-1"),
 			patch("smartprocess_erpnext_accounting.smartprocess_accounting.settlement.engine.frappe.get_doc", return_value=payment),
-			patch("smartprocess_erpnext_accounting.smartprocess_accounting.settlement.engine.cint", return_value=0),
+			patch("smartprocess_erpnext_accounting.smartprocess_accounting.settlement.engine.cint", return_value=2),
 			patch("smartprocess_erpnext_accounting.smartprocess_accounting.settlement.engine._lock_payment"),
 		):
 			self.assertTrue(cancel_settlement_if_present(receipt()))
@@ -377,6 +379,22 @@ class TestSettlementEngine(unittest.TestCase):
 
 
 class TestOffsetAndHistory(unittest.TestCase):
+	def test_missing_mode_is_open_unknown_rejected(self):
+		from .settlement.allocation import normalize_mode
+		self.assertEqual(normalize_mode(None), "Open")
+		self.assertEqual(normalize_mode(""), "Open")
+		with self.assertRaises(AllocationError):
+			normalize_mode("incorrect")
+
+	def test_offset_amount_is_never_capped_or_defaulted(self):
+		from .settlement import offset
+		left = offset._Side(company="SP", currency="USD", rate=Decimal(2), outstanding=Decimal(80), date=date(2026,1,1))
+		right = offset._Side(company="SP", currency="USD", rate=Decimal(2), outstanding=Decimal(100), date=date(2026,1,1))
+		for amount in (None, "", 0, "0", -1, 150, "NaN", "Infinity"):
+			with self.subTest(amount=amount), patch.object(offset, "_side", side_effect=[left, right]), patch.object(offset.frappe, "throw", side_effect=frappe.ValidationError):
+				with self.assertRaises(frappe.ValidationError):
+					offset.preview_offset({"company":"SP", "posting_date":"2026-01-01", "amount":amount})
+
 	def test_offset_rejects_company_or_currency_mismatch(self):
 		from smartprocess_erpnext_accounting.smartprocess_accounting.settlement.offset import _Side, preview_offset
 
@@ -415,6 +433,7 @@ class TestOffsetAndHistory(unittest.TestCase):
 			"RR-2600004",
 		)
 		self.assertIsNone(parse_source_document("ordinary payment"))
+		self.assertIsNone(parse_source_document("SmartProcess settlement: SmartProcess Accounting Document/"))
 
 	def test_navigation_includes_workbench(self):
 		from smartprocess_erpnext_accounting.navigation import SIDEBAR_ITEMS

@@ -35,6 +35,8 @@ def preview_settlement(doc):
 		return {"eligible": False, "code": leg.code, "reason": leg.reason}
 	if not frappe.has_permission(leg.party_type, "read", doc=leg.party):
 		frappe.throw(_("You do not have permission to read this party."), frappe.PermissionError)
+	for doctype, name in (("Company", leg.company), ("Account", leg.party_account), ("Account", leg.money_account)):
+		frappe.has_permission(doctype, "read", doc=name, throw=True)
 	try:
 		invoices = load_open_invoices(leg)
 		plan = resolve_allocations(

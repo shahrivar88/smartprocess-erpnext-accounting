@@ -82,12 +82,13 @@ def _col_letter(index):
 
 
 def _is_number(value):
-	return isinstance(value, (int, float)) and not isinstance(value, bool)
+	from decimal import Decimal
+	return isinstance(value, (int, float, Decimal)) and not isinstance(value, bool)
 
 
 def _style(value, strong):
 	if _is_number(value):
-		decimal = isinstance(value, float) and not value.is_integer()
+		decimal = value != int(value)
 		if strong:
 			return STRONG_DECIMAL if decimal else STRONG_INTEGER
 		return DECIMAL if decimal else INTEGER

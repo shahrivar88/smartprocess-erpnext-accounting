@@ -54,7 +54,9 @@ class AllocationPlan:
 def normalize_mode(value) -> str:
 	if value in MODES:
 		return value
-	return MODE_AUTO
+	if value in (None, ""):
+		return MODE_OPEN
+	raise AllocationError(_("روش تسویه نامعتبر است."))
 
 
 def suggest_allocations(amount: Decimal, invoices: list[InvoiceOffer], *, account: str, currency: str) -> AllocationPlan:

@@ -11,7 +11,7 @@ const PAE_TITLE = "گردش حساب";
 const PAE_ACCOUNT = "Account";
 // Frappe Select drops a blank value, so "all kinds" must be a real option.
 const PAE_ALL = "__all__";
-const PAE_LEDGER_KEYS = ["company", "party_type", "party", "currency", "account", "from_date", "to_date"];
+const PAE_LEDGER_KEYS = ["company", "party_type", "party", "currency", "account", "from_date", "to_date", "account_scope"];
 const PAE_PAGE_LENGTH = 100;
 const PAE_EMPTY = "-";
 // The dates a user picked, kept for this browser tab only (survives a page refresh).
@@ -561,6 +561,7 @@ class PartyAccountExplorer {
 			party: by_account ? null : row.party,
 			currency: row.currency,
 			account: by_account ? row.account : filters.account,
+			account_scope: by_account && this.overview.mixed ? "mixed" : null,
 			from_date: filters.from_date,
 			to_date: filters.to_date,
 		});

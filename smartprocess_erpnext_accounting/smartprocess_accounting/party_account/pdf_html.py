@@ -45,7 +45,8 @@ tr.strong td {{ background: #f3f4f6; font-weight: bold; }}
 
 
 def is_number(value):
-	return isinstance(value, (int, float)) and not isinstance(value, bool)
+	from decimal import Decimal
+	return isinstance(value, (int, float, Decimal)) and not isinstance(value, bool)
 
 
 def number_class(value):

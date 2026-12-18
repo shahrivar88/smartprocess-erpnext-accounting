@@ -11,6 +11,7 @@ the invoice moves the running balance once. The account-currency rows and the
 company-currency rows are built separately from the invoice's own amount fields
 and matched by row; no exchange rate is applied."""
 
+from decimal import Decimal
 from frappe.utils import flt
 
 from .labels import balance_nature
@@ -192,11 +193,11 @@ def with_running_balance(line, rows):
 	"""Balance after each row in both currencies, each moved only by that currency's
 	own row amounts; on each side the rows add up to the GL line, so the last row
 	carries the GL line's own balances."""
-	balance = flt(line["balance"] - flt(line["debit"]) + flt(line["credit"]), 9)
-	balance_base = flt(line["balance_base"] - flt(line["debit_base"]) + flt(line["credit_base"]), 9)
+	balance = Decimal(str(line["balance"])) - Decimal(str(line["debit"] or 0)) + Decimal(str(line["credit"] or 0))
+	balance_base = Decimal(str(line["balance_base"])) - Decimal(str(line["debit_base"] or 0)) + Decimal(str(line["credit_base"] or 0))
 	for row in rows:
-		balance = flt(balance + row["debit"] - row["credit"], 9)
-		balance_base = flt(balance_base + row["debit_base"] - row["credit_base"], 9)
+		balance += Decimal(str(row["debit"])) - Decimal(str(row["credit"]))
+		balance_base += Decimal(str(row["debit_base"])) - Decimal(str(row["credit_base"]))
 		row.update(balance=balance, nature=balance_nature(balance), balance_base=balance_base)
 	rows[-1].update(balance=line["balance"], nature=balance_nature(line["balance"]), balance_base=line["balance_base"])
 	return rows

@@ -38,7 +38,7 @@ def post_via_payment_entry(doc) -> bool:
 	existing = find_settlement_payment_entry(doc.name)
 	if existing:
 		frappe.throw(_("This document already has Payment Entry {0}.").format(existing))
-	invoices = load_open_invoices(leg)
+	invoices = [] if normalize_mode(doc.get(MODE_FIELD)) == "Open" else load_open_invoices(leg)
 	plan = resolve_allocations(
 		doc.get(MODE_FIELD),
 		leg.party_amount,
@@ -62,8 +62,10 @@ def cancel_settlement_if_present(doc) -> bool:
 		return False
 	_lock_payment(name)
 	payment = frappe.get_doc("Payment Entry", name)
-	if cint(payment.docstatus) != 1:
+	if cint(payment.docstatus) == 2:
 		return True
+	if cint(payment.docstatus) != 1:
+		frappe.throw(_("وضعیت سند پرداخت معتبر نیست."))
 	frappe.has_permission("Payment Entry", "cancel", doc=payment, throw=True)
 	_cancel_payment_keeping_parent_link(payment)
 	return True
@@ -76,23 +78,32 @@ def settlement_used(doc) -> bool:
 def find_settlement_payment_entry(source_name, include_cancelled=False):
 	if not source_name:
 		return None
-	if frappe.get_meta("SmartProcess Accounting Document").has_field(LINK_FIELD):
-		stored = frappe.db.get_value("SmartProcess Accounting Document", source_name, LINK_FIELD)
-		if stored:
-			return stored
-	filters = {"remarks": ["like", f"%{REMARK_PREFIX} SmartProcess Accounting Document/{source_name}%"]}
-	if not include_cancelled:
-		filters["docstatus"] = 1
-	return frappe.db.get_value("Payment Entry", filters, "name")
+	# A text marker can block an ambiguous legacy operation, never authorize a cancellation.
+	stored = frappe.db.get_value(PARENT_DOCTYPE, source_name, LINK_FIELD)
+	if stored:
+		payment = frappe.db.get_value("Payment Entry", stored, ["company", "docstatus"], as_dict=True)
+		owners = frappe.get_all(PARENT_DOCTYPE, filters={LINK_FIELD: stored}, pluck="name", limit_page_length=2)
+		if (not payment or owners != [source_name]
+			or payment.company != frappe.db.get_value(PARENT_DOCTYPE, source_name, "company")
+			or frappe.db.exists("SmartProcess Accounting Posting", {"source_document": source_name, "docstatus": 1})):
+			frappe.throw(_("ارتباط سند پرداخت مبهم است. پیش از ادامه آن را بررسی کنید."))
+		return stored
+	from .reconciliation import parse_source_document
+	marker = f"{REMARK_PREFIX} {PARENT_DOCTYPE}/{source_name}"
+	for row in frappe.get_all("Payment Entry", filters={"remarks": ["like", marker + "%"], "docstatus": 1}, fields=["remarks"]):
+		if parse_source_document(row.remarks) == source_name:
+			frappe.throw(_("پرداخت قدیمی بدون ارتباط قطعی یافت شد. بررسی دستی لازم است."))
+	return None
 
 
 def load_open_invoices(leg):
 	from erpnext.accounts.utils import get_outstanding_invoices
 
 	expected = INVOICE_TYPES[leg.party_type]
-	rows = get_outstanding_invoices(leg.party_type, leg.party, [leg.party_account])
+	rows = get_outstanding_invoices(leg.party_type, leg.party, [leg.party_account], posting_date=leg.posting_date)
+	visible = set(frappe.get_list(expected, filters={"company": leg.company, "name": ["in", [r.get("voucher_no") for r in rows]]}, pluck="name", limit_page_length=0)) if rows else set()
 	return offers_from_outstanding(
-		[row for row in rows if (row.get("voucher_type") or expected) == expected],
+		[row for row in rows if row.get("voucher_no") in visible and (row.get("voucher_type") or expected) == expected and row.get("posting_date") and frappe.utils.getdate(row["posting_date"]) <= frappe.utils.getdate(leg.posting_date)],
 		voucher_type=expected,
 	)
 
