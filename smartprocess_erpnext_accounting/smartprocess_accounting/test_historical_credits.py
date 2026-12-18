@@ -69,7 +69,7 @@ class FakeDatabase:
 				and row["operation_type"] in filters["operation_type"][1]
 			]
 		if doctype == "Payment Entry":
-			return [Row(remarks=remark) for remark in self.settled_remarks]
+			return [Row(remarks=remark, company="SP") for remark in self.settled_remarks]
 		if doctype == "Payment Ledger Entry":
 			self.ple_filters = filters
 			return [Row(**row) for row in self.ple_rows]

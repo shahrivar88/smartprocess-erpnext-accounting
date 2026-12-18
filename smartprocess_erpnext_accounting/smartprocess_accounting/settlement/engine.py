@@ -81,12 +81,19 @@ def find_settlement_payment_entry(source_name, include_cancelled=False):
 	# A text marker can block an ambiguous legacy operation, never authorize a cancellation.
 	stored = frappe.db.get_value(PARENT_DOCTYPE, source_name, LINK_FIELD)
 	if stored:
-		payment = frappe.db.get_value("Payment Entry", stored, ["company", "docstatus"], as_dict=True)
+		payment = frappe.db.get_value("Payment Entry", stored,
+			["company", "docstatus", "remarks"], as_dict=True)
 		owners = frappe.get_all(PARENT_DOCTYPE, filters={LINK_FIELD: stored}, pluck="name", limit_page_length=2)
 		if (not payment or owners != [source_name]
 			or payment.company != frappe.db.get_value(PARENT_DOCTYPE, source_name, "company")
 			or frappe.db.exists("SmartProcess Accounting Posting", {"source_document": source_name, "docstatus": 1})):
 			frappe.throw(_("ارتباط سند پرداخت مبهم است. پیش از ادامه آن را بررسی کنید."))
+		if not include_cancelled or payment.docstatus not in (1, 2):
+			frappe.throw(_("این سند از قبل به پرداخت متصل است."))
+		from .reconciliation import parse_source_document
+		marker = parse_source_document(payment.remarks)
+		if marker and marker != source_name:
+			frappe.throw(_("مرجع پرداخت با سند مادر یکسان نیست."))
 		return stored
 	from .reconciliation import parse_source_document
 	marker = f"{REMARK_PREFIX} {PARENT_DOCTYPE}/{source_name}"

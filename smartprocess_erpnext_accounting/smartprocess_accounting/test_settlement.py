@@ -479,7 +479,7 @@ class TestOffsetAndHistory(unittest.TestCase):
 		):
 			get_meta.return_value.has_field.return_value = True
 			get_all.side_effect = (["RR-1"], [])
-			self.assertEqual(_settled_names(["RR-1", "RR-2"]), {"RR-1"})
+			self.assertEqual(_settled_names([frappe._dict(name=n, company="SP") for n in ("RR-1", "RR-2")]), {"RR-1"})
 
 	def test_post_document_falls_back_to_path_b_when_path_a_skips(self):
 		from smartprocess_erpnext_accounting.smartprocess_accounting.posting import post_document

@@ -29,7 +29,7 @@ def list_unallocatable_credits(filters: dict | None = None) -> list[dict]:
 		fields=["name", "company", "operation_type", "posting_date"], limit_page_length=0)
 	if not documents:
 		return []
-	settled = _settled_names([row.name for row in documents])
+	settled = _settled_names(documents)
 	credits = _credits_by_document([d for d in documents if d.name not in settled])
 	rows = []
 	for document in documents:
@@ -61,7 +61,8 @@ def list_unallocatable_credits(filters: dict | None = None) -> list[dict]:
 	return rows
 
 
-def _settled_names(names: list[str]) -> set[str]:
+def _settled_names(documents) -> set[str]:
+	names = [d.name for d in documents]
 	found = set()
 	if not names:
 		return found
@@ -69,15 +70,15 @@ def _settled_names(names: list[str]) -> set[str]:
 		found.update(
 			frappe.get_all(SOURCE, filters={"name": ["in", names], LINK_FIELD: ["!=", ""]}, pluck="name")
 		)
-	name_set = set(names)
+	companies = {d.name: d.company for d in documents}
 	like = f"%{REMARK_PREFIX} {SOURCE}/%"
 	for row in frappe.get_all(
 		"Payment Entry",
-		filters={"remarks": ["like", like], "docstatus": 1},
-		fields=["remarks"],
+		filters={"remarks": ["like", like], "docstatus": 1, "company": ["in", list(set(companies.values()))]},
+		fields=["remarks", "company"],
 	):
 		source = parse_source_document(row.remarks)
-		if source in name_set:
+		if source in companies and companies[source] == row.company:
 			found.add(source)
 	return found
 

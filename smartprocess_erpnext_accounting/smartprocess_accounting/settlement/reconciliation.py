@@ -22,8 +22,16 @@ def load_open_entries(filters: dict) -> dict:
 	tool.get_unreconciled_entries()
 	invoices = _rows(tool.invoices, filters.get("currency"))
 	payments = _rows(tool.payments, filters.get("currency"))
+	refs = [r["reference_name"] for r in payments if r.get("reference_type") == "Payment Entry" and r.get("reference_name")]
+	owners = {}
+	if refs:
+		for row in frappe.get_list("SmartProcess Accounting Document",
+			filters={"company": filters["company"], "docstatus": 1, "settlement_payment_entry": ["in", refs]},
+			fields=["name", "settlement_payment_entry"], limit_page_length=0):
+			ref = row.settlement_payment_entry
+			owners[ref] = row.name if ref not in owners else None
 	for payment in payments:
-		payment["source_document"] = source_document_of(payment.get("reference_name"))
+		payment["source_document"] = owners.get(payment.get("reference_name")) if payment.get("reference_type") == "Payment Entry" else None
 	return {
 		"invoices": invoices,
 		"payments": payments,
