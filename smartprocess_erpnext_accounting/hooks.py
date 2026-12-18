@@ -62,24 +62,20 @@ extend_doctype_class = {
 
 app_include_css = [
 	app_asset_url("css/party_account_explorer.css"),
-	"/assets/smartprocess_erpnext_accounting/css/operation_list.css?v=1.0.0",
-	"/assets/smartprocess_erpnext_accounting/css/receipt_form.css?v=0.9.4",
+	app_asset_url("css/operation_list.css"),
+	app_asset_url("css/receipt_form.css"),
 ]
 
 app_include_js = [
-	"/assets/smartprocess_erpnext_accounting/js/operation_list_common.js?v=1.0.0",
-	"/assets/smartprocess_erpnext_accounting/js/smartprocess_numeric.js?v=0.9.4",
-	"/assets/smartprocess_erpnext_accounting/js/native_rate_fields.js?v=0.9.4",
-	"/assets/smartprocess_erpnext_accounting/js/accounting_grid_input.js?v=0.9.4",
+	app_asset_url("js/operation_list_common.js"),
+	app_asset_url("js/smartprocess_numeric.js"),
+	app_asset_url("js/native_rate_fields.js"),
+	app_asset_url("js/accounting_grid_input.js"),
 ]
 
 extend_bootinfo = [
 	"smartprocess_erpnext_accounting.smartprocess_accounting.doctype.smartprocess_accounting_settings.smartprocess_accounting_settings.extend_bootinfo",
 ]
-
-override_whitelisted_methods = {
-	"frappe.desk.search.search_link": "smartprocess_erpnext_accounting.smartprocess_accounting.source_document_query.search_link_override",
-}
 
 doctype_js = {
 	"Sales Invoice": [

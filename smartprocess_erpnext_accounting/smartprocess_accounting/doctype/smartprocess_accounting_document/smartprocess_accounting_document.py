@@ -66,6 +66,8 @@ class SmartProcessAccountingDocument(AccountsController):
 		self.naming_series = self._configured_series()
 
 	def validate(self):
+		if self.docstatus == 0 and self.get("settlement_payment_entry"):
+			frappe.throw(_("ارتباط پرداخت فقط هنگام ثبت نهایی ساخته می‌شود."))
 		assert_unused_deleted_name(self)
 		self._guard_lab_writer()
 		self._validate_accounting()

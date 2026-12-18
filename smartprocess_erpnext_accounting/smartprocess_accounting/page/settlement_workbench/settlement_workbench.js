@@ -17,6 +17,15 @@ class SettlementWorkbench {
 		this.busy = false;
 		this.makeFilters();
 		this.makeLayout();
+		this.generation = 0;
+		for (const field of ["company", "party_type", "party", "account", "currency"]) {
+			this.page[field].df.onchange = () => {
+				this.generation++;
+				this.entries = { invoices: [], payments: [] };
+				this.allocation = [];
+				this.render();
+			};
+		}
 		this.page.set_primary_action(__("بارگذاری"), () => this.load());
 		this.page.add_inner_button(__("پیشنهاد FIFO"), () => this.suggest());
 		this.page.add_inner_button(__("ثبت تخصیص"), () => this.reconcile());
@@ -102,7 +111,10 @@ class SettlementWorkbench {
 		}
 		this.busy = true;
 		try {
-			this.entries = await frappe.xcall(spSettlementWorkbench.method("load_entries"), { filters });
+			const generation = ++this.generation;
+			const entries = await frappe.xcall(spSettlementWorkbench.method("load_entries"), { filters });
+			if (generation !== this.generation) return;
+			this.entries = entries;
 			this.allocation = [];
 			this.render();
 		} finally {
@@ -114,9 +126,13 @@ class SettlementWorkbench {
 		if (!this.entries.invoices.length || !this.entries.payments.length) {
 			await this.load();
 		}
-		this.allocation = await frappe.xcall(spSettlementWorkbench.method("preview_allocations"), {
-			filters: spSettlementWorkbench.filtersOf(this.page),
-		});
+		if (this.busy) return;
+		const generation = ++this.generation;
+		const filters = spSettlementWorkbench.filtersOf(this.page);
+		if (!spSettlementWorkbench.filtersReady(filters)) return;
+		const rows = await frappe.xcall(spSettlementWorkbench.method("preview_allocations"), { filters });
+		if (generation !== this.generation) return;
+		this.allocation = rows;
 		this.render();
 	}
 
@@ -130,13 +146,16 @@ class SettlementWorkbench {
 			return;
 		}
 		if (!this.allocation.length) {
-			this.allocation = spSettlementWorkbench.allocationRows(this.entries.invoices, this.entries.payments);
+			await this.suggest();
 		}
 		if (!this.allocation.length) {
 			frappe.msgprint(__("تخصیصی برای ثبت وجود ندارد."));
 			return;
 		}
 		const rows = this.allocation;
+		const generation = this.generation;
+		const stale = () => generation !== this.generation || JSON.stringify(filters) !== JSON.stringify(spSettlementWorkbench.filtersOf(this.page));
+		if (stale()) return;
 		const dialog = new frappe.ui.Dialog({
 			title: __("تأیید ثبت تخصیص"),
 			size: "large",
@@ -148,10 +167,13 @@ class SettlementWorkbench {
 				}
 				this.busy = true;
 				try {
-					this.entries = await frappe.xcall(spSettlementWorkbench.method("reconcile_entries"), {
+					if (stale()) return dialog.hide();
+					const entries = await frappe.xcall(spSettlementWorkbench.method("reconcile_entries"), {
 						filters,
 						allocations: rows,
 					});
+					if (stale()) return dialog.hide();
+					this.entries = entries;
 					this.allocation = [];
 					this.render();
 					dialog.hide();
@@ -201,7 +223,7 @@ class SettlementWorkbench {
 				{ fieldname: "payable_party", label: __("تأمین‌کننده"), fieldtype: "Link", options: "Supplier", reqd: 1 },
 				{ fieldname: "payable_account", label: __("حساب پرداختنی"), fieldtype: "Link", options: "Account", reqd: 1 },
 				{ fieldname: "payable_invoice", label: __("فاکتور خرید"), fieldtype: "Link", options: "Purchase Invoice", reqd: 1 },
-				{ fieldname: "amount", label: __("مبلغ تهاتر"), fieldtype: "Currency" },
+				{ fieldname: "amount", label: __("مبلغ تهاتر"), fieldtype: "Data", reqd: 1 },
 			],
 			primary_action_label: __("ثبت تهاتر"),
 			primary_action: async (values) => {
@@ -216,6 +238,15 @@ class SettlementWorkbench {
 				this.busy = true;
 				try {
 					const preview = await frappe.xcall(spSettlementWorkbench.method("preview_journal_offset"), { payload });
+					const lines = [preview.company, preview.posting_date,
+						...[preview.receivable, preview.payable].map(s => [s.party, s.account, s.voucher_no, s.outstanding].join(" · ")),
+						preview.amount + " " + preview.currency, __("نرخ ارز") + " " + preview.exchange_rate,
+						__("مبلغ پایه") + " " + preview.company_amount];
+					const confirmed = await new Promise(resolve => frappe.confirm(
+						lines.map(s => frappe.utils.escape_html(String(s))).join("<br>"),
+						() => resolve(true), () => resolve(false)));
+					if (!confirmed) return;
+					payload.confirmed_preview = preview;
 					const result = await frappe.xcall(spSettlementWorkbench.method("submit_journal_offset"), { payload });
 					dialog.hide();
 					frappe.set_route("Form", "Journal Entry", result.name);

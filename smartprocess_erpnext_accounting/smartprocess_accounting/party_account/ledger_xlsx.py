@@ -16,7 +16,7 @@ from frappe.utils import flt, getdate
 
 from .access import ACCOUNT_CURRENCY, GL, GLScope, assert_report_access
 from .excel_bytes import build_xlsx_bytes
-from .gl_period import Period
+from .gl_period import Period, exact
 from .ledger import AccountLedger
 from .report_tables import MAX_EXPORT_LINES, SheetRow, ledger_headers, ledger_rows
 
@@ -63,7 +63,7 @@ def build_party_item_ledger_xlsx(company, party_type, party, from_date=None, to_
 		rows += [with_account(row, name) for row in section] if several else section
 		line_count += count
 		for key in TOTAL_KEYS:
-			totals[key] = flt(totals[key] + ledger.summary[key], 9)
+			totals[key] = exact(totals[key]) + exact(ledger.summary[key])
 	headers = ledger_headers(currency, company_currency)
 	if several:
 		headers = ["حساب", *headers]

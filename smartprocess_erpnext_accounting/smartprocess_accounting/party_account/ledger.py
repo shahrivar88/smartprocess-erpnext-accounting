@@ -20,11 +20,12 @@ from .access import (
 	GL,
 	POSTED_IN_OTHER_CURRENCY,
 	GLScope,
+	configured_party_types,
 	assert_report_access,
 	party_name_field,
 )
 from .args import key
-from .gl_period import Period, balance_columns, balance_values
+from .gl_period import Period, balance_columns, balance_values, exact
 from .labels import balance_nature
 from .ledger_filter import LedgerFilter
 from .voucher_links import decorate_lines
@@ -92,8 +93,9 @@ def get_account_ledger(
 	currency=None,
 	sort_by=None,
 	sort_order=None,
+	account_scope=None,
 ):
-	ledger = AccountLedger(company, party_type, party, account, from_date, to_date, search, side, currency, sort_by, sort_order)
+	ledger = AccountLedger(company, party_type, party, account, from_date, to_date, search, side, currency, sort_by, sort_order, account_scope)
 	page = ledger.page(after, min(max(cint(page_length), 1), MAX_PAGE_LENGTH))
 	decorate_lines(page["rows"], include_items=cint(show_items), context=ledger.context)
 	return {"context": ledger.context, "summary": ledger.summary, "filter_totals": ledger.filter_totals, **page}
@@ -103,7 +105,7 @@ class AccountLedger:
 	"""All GL rows of the party on accounts in one currency; `account` narrows it to one
 	account. With `party_type == ACCOUNT_LEDGER` it is the whole GL of `account`."""
 
-	def __init__(self, company, party_type, party=None, account=None, from_date=None, to_date=None, search=None, side=None, currency=None, sort_by=None, sort_order=None):
+	def __init__(self, company, party_type, party=None, account=None, from_date=None, to_date=None, search=None, side=None, currency=None, sort_by=None, sort_order=None, account_scope=None):
 		by_account = party_type == ACCOUNT_LEDGER
 		if by_account and not account:
 			frappe.throw(_("حساب الزامی است."))
@@ -112,7 +114,8 @@ class AccountLedger:
 		assert_report_access(company, party_type, party, account)
 		self.period = Period(from_date, to_date)
 		self.currency = frappe.get_cached_value("Account", account, "account_currency") if by_account else currency or frappe.get_cached_value("Account", account, "account_currency")
-		self.scope = GLScope(company, party_type, party=party, account=account, currency=self.currency)
+		self.scope = GLScope(company, party_type, party=party, account=account, currency=self.currency,
+			exclude_party_types=configured_party_types() if by_account and account_scope == "mixed" else None)
 		self.filters = LedgerFilter(search, side)
 		sort = key(sort_by)
 		self.sort = sort if sort in LEDGER_SORT else None
@@ -172,8 +175,8 @@ class AccountLedger:
 				f"{extra} and {KEY} <= {CURSOR}",
 				**params,
 			)[0]
-			opening = flt(opening + flt(moved.amount), 9)
-			opening_base = flt(opening_base + flt(moved.base), 9)
+			opening = exact(opening) + exact(moved.amount)
+			opening_base = exact(opening_base) + exact(moved.base)
 			extra += f" and {KEY} > {CURSOR}"
 		rows = self.scope.query(ROW_FIELDS, extra, f"{ORDER} limit %(limit)s", **params)
 		has_more = len(rows) > page_length
@@ -230,8 +233,8 @@ class AccountLedger:
 		lines = [
 			ledger_line(
 				row,
-				flt(opening + flt(row.running), 9),
-				flt(opening_base + flt(row.running_base), 9),
+				exact(opening) + exact(row.running),
+				exact(opening_base) + exact(row.running_base),
 				self.context["is_foreign"],
 				self.currency,
 				self.company_currency,
@@ -286,11 +289,11 @@ SHOWN_RATE = (
 def running_lines(rows, opening, opening_base, is_foreign, currency=None, company_currency=None):
 	"""Every GL row moves the balance, the same way the GL SUM totals do. A row posted
 	in another currency than the account's is flagged, never skipped."""
-	balance, balance_base = flt(opening), flt(opening_base)
+	balance, balance_base = exact(opening), exact(opening_base)
 	lines = []
 	for row in rows:
-		balance = flt(balance + flt(row.debit_in_account_currency) - flt(row.credit_in_account_currency), 9)
-		balance_base = flt(balance_base + flt(row.debit) - flt(row.credit), 9)
+		balance = balance + exact(row.debit_in_account_currency) - exact(row.credit_in_account_currency)
+		balance_base = balance_base + exact(row.debit) - exact(row.credit)
 		lines.append(ledger_line(row, balance, balance_base, is_foreign, currency, company_currency))
 	return lines
 

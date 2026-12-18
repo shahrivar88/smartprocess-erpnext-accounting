@@ -4,6 +4,8 @@
 """Page 1: one GL balance row per Company + Party Type + Party + Account currency,
 or, for an account ledger, one row per Account."""
 
+import heapq
+
 import frappe
 from frappe.utils import cint, flt, getdate, today
 
@@ -26,7 +28,7 @@ from .access import (
 	readable_party_types,
 )
 from .args import key, text
-from .gl_period import Period, balance_columns, balance_values, hide_zero_having
+from .gl_period import Period, balance_columns, balance_values, exact, hide_zero_having
 from .labels import ACCOUNT_LEDGER_CHOICES, ALL_LEDGERS_LABEL
 from .period_ranges import get_current_fiscal_year_to_date
 
@@ -116,9 +118,14 @@ def get_balance_overview(
 	page = max(cint(page), 1)
 	page_length = min(max(cint(page_length), 1), MAX_PAGE_LENGTH)
 	if not party_type:
-		rows = sort_overview_rows(combined_rows(company, period, hide_zero, party, account, currency), sort_by, sort_order)
 		start = (page - 1) * page_length
-		return overview_payload(rows[start : start + page_length], combined_totals(rows), period, company, False, True, page, page_length, len(rows) > start + page_length)
+		buckets = {}
+		def counted_rows():
+			for row in iter_combined_rows(company, period, hide_zero, party, account, currency):
+				_accumulate(buckets, row)
+				yield row
+		rows = sort_overview_rows(counted_rows(), sort_by, sort_order, limit=start + page_length + 1)
+		return overview_payload(rows[start : start + page_length], _totals(buckets), period, company, False, True, page, page_length, len(rows) > start + page_length)
 	scope = GLScope(company, party_type, account=account, currency=currency, search=text(party), account_type=account_type)
 	rows = overview_rows(scope, period, hide_zero, limit=page_length + 1, offset=(page - 1) * page_length, sort_by=sort_by, sort_order=sort_order)
 	return overview_payload(rows[:page_length], overview_totals(scope, period, hide_zero), period, company, scope.by_account, False, page, page_length, len(rows) > page_length)
@@ -197,16 +204,26 @@ def grouped_sql(scope, period, hide_zero):
 
 
 def combined_rows(company, period, hide_zero, party=None, account=None, currency=None):
-	"""Every readable party type plus accounts that are not the same GL line as a party row."""
+	return list(iter_combined_rows(company, period, hide_zero, party, account, currency))
+
+
+def iter_combined_rows(company, period, hide_zero, party=None, account=None, currency=None):
+	"""Bound intermediate memory while preserving cross-type sort and exact totals."""
 	search = text(party)
-	rows = []
-	for name in readable_party_types():
-		scope = GLScope(company, name, account=account, currency=currency, search=search)
-		rows += annotate_rows(overview_rows(scope, period, hide_zero), name, False)
+	types = list(readable_party_types())
 	if frappe.has_permission("Account", "read"):
-		scope = GLScope(company, ACCOUNT_LEDGER, account=account, currency=currency, search=search, exclude_party_types=configured_party_types())
-		rows += annotate_rows(overview_rows(scope, period, hide_zero), ACCOUNT_LEDGER, True)
-	return rows
+		types.append(ACCOUNT_LEDGER)
+	for name in types:
+		by_account = name == ACCOUNT_LEDGER
+		scope = GLScope(company, name, account=account, currency=currency, search=search,
+			exclude_party_types=configured_party_types() if by_account else None)
+		offset = 0
+		while True:
+			rows = overview_rows(scope, period, hide_zero, limit=2000, offset=offset)
+			yield from annotate_rows(rows, name, by_account)
+			if len(rows) < 2000:
+				break
+			offset += len(rows)
 
 
 def annotate_rows(rows, party_type, by_account):
@@ -223,12 +240,12 @@ def account_kind_label(account_type):
 	return next((choice_label for choice, choice_label in ACCOUNT_LEDGER_CHOICES if choice == account_type), "حساب دفتر کل")
 
 
-def sort_overview_rows(rows, sort_by=None, sort_order=None):
+def sort_overview_rows(rows, sort_by=None, sort_order=None, limit=None):
 	reverse = sort_order == "desc"
 
 	def key(row):
 		if sort_by in AMOUNT_SORT:
-			primary = flt(row.get(sort_by))
+			primary = exact(row.get(sort_by))
 		elif sort_by == "currency":
 			primary = row.get("currency") or ""
 		elif sort_by == "ledger_kind":
@@ -237,14 +254,24 @@ def sort_overview_rows(rows, sort_by=None, sort_order=None):
 			primary = (row.get("party_name") or "").casefold()
 		return (primary, row.get("ledger_label") or "", (row.get("party_name") or "").casefold(), row.get("party") or row.get("account") or "", row.get("currency") or "")
 
+	if limit is not None:
+		return (heapq.nlargest if reverse else heapq.nsmallest)(limit, rows, key=key)
 	return sorted(rows, key=key, reverse=reverse)
 
 
 def combined_totals(rows):
 	buckets = {}
 	for row in rows:
-		bucket = buckets.setdefault(row["currency"], {"row_count": 0})
-		bucket["row_count"] += 1
-		for field in ("opening", "period_debit", "period_credit", "opening_base", "period_debit_base", "period_credit_base"):
-			bucket[field] = flt(bucket.get(field)) + flt(row.get(field))
+		_accumulate(buckets, row)
+	return _totals(buckets)
+
+
+def _accumulate(buckets, row):
+	bucket = buckets.setdefault(row["currency"], {"row_count": 0})
+	bucket["row_count"] += 1
+	for field in ("opening", "period_debit", "period_credit", "opening_base", "period_debit_base", "period_credit_base"):
+		bucket[field] = exact(bucket.get(field)) + exact(row.get(field))
+
+
+def _totals(buckets):
 	return [{"currency": currency, "row_count": bucket["row_count"], **balance_values(bucket)} for currency, bucket in sorted(buckets.items())]

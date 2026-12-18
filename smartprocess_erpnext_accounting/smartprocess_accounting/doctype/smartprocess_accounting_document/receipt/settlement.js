@@ -15,6 +15,7 @@ const spReceiptSettlement = {
 
 	schedule(frm) {
 		const state = spReceiptForm.state(frm);
+		state.settlementGeneration = (state.settlementGeneration || 0) + 1;
 		clearTimeout(state.settlementTimer);
 		state.settlementTimer = setTimeout(() => this.load(frm), 200);
 	},
@@ -23,14 +24,16 @@ const spReceiptSettlement = {
 		if (!frm.fields_dict.settlement_summary) {
 			return;
 		}
+		const state = spReceiptForm.state(frm);
+		const generation = state.settlementGeneration;
 		try {
 			const preview = await frappe.xcall(
 				spReceiptConfig.method("settlement.api.preview_settlement"),
 				{ doc: frm.doc },
 			);
-			this.render(frm, preview);
+			if (generation === state.settlementGeneration) this.render(frm, preview);
 		} catch (error) {
-			frm.fields_dict.settlement_summary.$wrapper.empty();
+			if (generation === state.settlementGeneration) frm.fields_dict.settlement_summary.$wrapper.text(__("دریافت پیش‌نمایش تسویه ناموفق بود. دوباره بررسی کنید."));
 		}
 	},
 

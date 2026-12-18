@@ -18,27 +18,12 @@ test("filters are ready only with company party and account", () => {
 	assert.equal(workbench.filtersReady({ company: "SP", party_type: "Customer", party: "C" }), false);
 });
 
-test("FIFO can allocate one payment across two invoices and leave remainder", () => {
-	const rows = workbench.allocationRows(
-		[
-			{ invoice_type: "Sales Invoice", invoice_number: "SI-1", outstanding_amount: 600, currency: "USD" },
-			{ invoice_type: "Sales Invoice", invoice_number: "SI-2", outstanding_amount: 500, currency: "USD" },
-		],
-		[{ reference_type: "Payment Entry", reference_name: "PE-1", amount: 800 }],
-	);
-	assert.deepEqual(
-		rows.map((row) => [row.invoice_number, row.allocated_amount]),
-		[["SI-1", 600], ["SI-2", 200]],
-	);
-});
-
-test("a payment smaller than the first invoice stays partial", () => {
-	const rows = workbench.allocationRows(
-		[{ invoice_type: "Sales Invoice", invoice_number: "SI-1", outstanding_amount: 1000, currency: "USD" }],
-		[{ reference_type: "Payment Entry", reference_name: "PE-1", amount: 250 }],
-	);
-	assert.equal(rows.length, 1);
-	assert.equal(rows[0].allocated_amount, 250);
+test("confirmation relies on the native server proposal even without a previous suggestion", () => {
+	const source = require("node:fs").readFileSync(path.join(__dirname, "../page/settlement_workbench/settlement_workbench.js"), "utf8");
+	assert.ok(source.includes("await this.suggest()"));
+	assert.ok(!source.includes("allocationRows("));
+	assert.ok(source.includes("payload.confirmed_preview = preview"));
+	assert.ok(source.includes("frappe.confirm("));
 });
 
 test("allocation display rows name every financial effect shown in the confirmation", () => {

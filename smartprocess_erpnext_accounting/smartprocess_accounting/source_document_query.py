@@ -44,19 +44,20 @@ def describe(doc, rows, title):
 def source_document_query(doctype, txt, searchfield, start, page_len, filters):
     if doctype != RECEIPT_DOCTYPE:
         return []
-    start, page_len = max(0, int(start)), min(25000, max(1, int(page_len)))
+    start, page_len = max(0, int(start)), min(500, max(1, int(page_len)))
     search = (txt or "").strip().casefold()
     numeric_search = search.replace(",", "").replace("٬", "")
     result = []
+    matched = 0
     offset = 0
     titles = {}
     def title(kind, name):
         if (kind, name) not in titles:
             titles[kind, name] = _party_title(kind, name) if kind in PARTY_DISPLAY_FIELDS else name
         return titles[kind, name]
-    while len(result) < start + page_len:
+    while len(result) < page_len:
         docs = frappe.get_list(RECEIPT_DOCTYPE,
-            filters={"docstatus": 1, "operation_type": ["in", list(LABELS)]},
+            filters={"docstatus": 1, "operation_type": ["in", list(LABELS)], "settlement_payment_entry": ["is", "not set"]},
             fields=["name", "operation_type"], order_by="name desc",
             limit_start=offset, limit_page_length=100)
         if not docs:
@@ -74,64 +75,13 @@ def source_document_query(doctype, txt, searchfield, start, page_len, filters):
             description, names = describe(doc, grouped.get(doc.name, []), title)
             haystack = " ".join([doc.name, description, *names]).casefold()
             if not search or search in haystack or (numeric_search and numeric_search in haystack.replace(",", "")):
-                result.append([doc.name, description])
+                if matched >= start:
+                    result.append([doc.name, description])
+                matched += 1
         offset += len(docs)
         if len(docs) < 100:
             break
-    return result[start:start + page_len]
-
-
-@frappe.whitelist(methods=["GET", "POST"])
-def search_link_override(
-    doctype: str,
-    txt: str,
-    query: str | None = None,
-    filters: str | dict | list | None = None,
-    page_length: int = 10,
-    searchfield: str | None = None,
-    reference_doctype: str | None = None,
-    ignore_user_permissions: bool = False,
-    *,
-    link_fieldname: str | None = None,
-    start: int = 0,
-    include_image: bool = False,
-    keep_order: bool = False,
-):
-    if (
-        reference_doctype == "SmartProcess Receipt Conversion"
-        and link_fieldname == "source_receipt"
-        and doctype == RECEIPT_DOCTYPE
-        and query == SOURCE_QUERY_PATH
-    ):
-        from frappe.desk.search import build_for_autosuggest
-        rows = source_document_query(
-            doctype=doctype,
-            txt=txt or "",
-            searchfield=searchfield or "name",
-            start=start,
-            page_len=page_length,
-            filters=filters,
-        )
-        results = build_for_autosuggest(rows, doctype=doctype)
-        if include_image:
-            from frappe.desk.search import add_images
-            add_images(results, doctype)
-        return results
-    from frappe.desk.search import search_link
-    return search_link(
-        doctype=doctype,
-        txt=txt,
-        query=query,
-        filters=filters,
-        page_length=page_length,
-        searchfield=searchfield,
-        reference_doctype=reference_doctype,
-        ignore_user_permissions=ignore_user_permissions,
-        link_fieldname=link_fieldname,
-        start=start,
-        include_image=include_image,
-        keep_order=keep_order,
-    )
+    return result[:page_len]
 
 
 @frappe.whitelist(methods=["POST"])

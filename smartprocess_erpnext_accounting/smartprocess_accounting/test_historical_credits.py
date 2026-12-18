@@ -48,6 +48,9 @@ class FakeDatabase:
 	def get_meta(self, doctype):
 		return _Meta(self.has_link_field)
 
+	def get_list(self, *args, **kwargs):
+		return self.get_all(*args, **kwargs)
+
 	def get_all(self, doctype, *args, **kwargs):
 		filters = kwargs.get("filters") or {}
 		if doctype == POSTING:
@@ -55,18 +58,18 @@ class FakeDatabase:
 				spec = filters["source_document"]
 				sources = spec[1] if isinstance(spec, (list, tuple)) else [spec]
 				return [row["name"] for row in self.postings if row["source_document"] in sources]
-			return [Row(source_document=row["source_document"]) for row in self.postings]
+			return [Row(**row) for row in self.postings]
 		if doctype == SOURCE:
 			if historical.LINK_FIELD in filters:
 				return []
 			return [
 				Row(**row)
 				for row in self.documents
-				if row["docstatus"] == filters["docstatus"]
+				if row["docstatus"] == filters["docstatus"] and row["company"] == filters.get("company", row["company"])
 				and row["operation_type"] in filters["operation_type"][1]
 			]
 		if doctype == "Payment Entry":
-			return [Row(remarks=remark) for remark in self.settled_remarks]
+			return [Row(remarks=remark, company="SP") for remark in self.settled_remarks]
 		if doctype == "Payment Ledger Entry":
 			self.ple_filters = filters
 			return [Row(**row) for row in self.ple_rows]
@@ -91,7 +94,9 @@ def ple(party_type="Customer", party="C1", amount=-100):
 	return {
 		"party_type": party_type,
 		"party": party,
-		"account": "Debtors - SP",
+		"voucher_no": "SP-POST-001",
+		"account_type": "Payable" if party_type == "Supplier" else "Receivable",
+		"account": "Creditors - SP" if party_type == "Supplier" else "Debtors - SP",
 		"account_currency": "IRR",
 		"amount_in_account_currency": amount,
 	}
@@ -116,9 +121,15 @@ class TestUnallocatableCredits(unittest.TestCase):
 		self.assertEqual(db.ple_filters["voucher_no"], ["in", ["SP-POST-001"]])
 		self.assertEqual(db.ple_filters["delinked"], 0)
 
-	def test_a_supplier_credit_is_a_positive_ple_amount(self):
-		rows = run(FakeDatabase([document(operation_type="Payment")], [posting()], [ple("Supplier", "S1", 250)]))
+	def test_supplier_advance_is_negative_on_payable(self):
+		rows = run(FakeDatabase([document(operation_type="Payment")], [posting()], [ple("Supplier", "S1", -250)]))
 		self.assertEqual([(row["party_type"], row["party"], row["credit_amount"]) for row in rows], [("Supplier", "S1", 250)])
+
+	def test_supplier_liability_is_not_an_advance(self):
+		self.assertEqual(run(FakeDatabase([document()], [posting()], [ple("Supplier", "S1", 250)])), [])
+
+	def test_amendment_does_not_hide_original(self):
+		self.assertEqual(len(run(FakeDatabase([document()], [posting()], [ple()], [REMARK + "-1"]))), 1)
 
 	def test_a_receipt_debit_is_not_a_credit(self):
 		self.assertEqual(run(FakeDatabase([document()], [posting()], [ple(amount=100)])), [])

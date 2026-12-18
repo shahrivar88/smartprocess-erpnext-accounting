@@ -25,9 +25,11 @@ jobs:
           node-version: "20"
       - name: Isolated JavaScript contracts
         run: |
-          node smartprocess_erpnext_accounting/smartprocess_accounting/tests/test_manual_invoice_conversion_rate.js
-          node smartprocess_erpnext_accounting/smartprocess_accounting/tests/test_receipt_ui.js
-          node smartprocess_erpnext_accounting/smartprocess_accounting/tests/test_settlement_workbench.js
-          node smartprocess_erpnext_accounting/smartprocess_accounting/tests/test_receipt_conversion_ui.js
-          node smartprocess_erpnext_accounting/smartprocess_accounting/tests/test_party_profile.js
-          node smartprocess_erpnext_accounting/smartprocess_accounting/tests/test_party_account_explorer_ui.js
+          set -eu
+          for suite in smartprocess_erpnext_accounting/smartprocess_accounting/tests/test*.js; do
+            node "$suite"
+          done
+      - name: Pure accounting regression tests
+        run: |
+          dir=smartprocess_erpnext_accounting/smartprocess_accounting
+          python -m unittest "$dir"/{test_netting_rules,test_invoice_rate_guard,test_invoice_conversion_rate,test_hooks_source,test_display_totals,tests/test_source_document_description,tests/test_release_controls}.py

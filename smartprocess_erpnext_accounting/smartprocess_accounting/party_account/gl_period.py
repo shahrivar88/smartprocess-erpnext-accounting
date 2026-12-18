@@ -3,6 +3,8 @@
 
 """Report period and the GL SUM columns shared by the balance overview and the ledger."""
 
+from decimal import Decimal
+
 import frappe
 from frappe import _
 from frappe.utils import flt, getdate, nowdate
@@ -63,18 +65,22 @@ def balance_columns():
 	return ", ".join(columns)
 
 
+def exact(value):
+	return Decimal(str(value or 0))
+
+
 def balance_values(row):
 	values = {}
 	for suffix, _debit, _credit in SIDES:
-		opening = flt(row.get(f"opening{suffix}"))
-		debit = flt(row.get(f"period_debit{suffix}"))
-		credit = flt(row.get(f"period_credit{suffix}"))
+		opening = exact(row.get(f"opening{suffix}"))
+		debit = exact(row.get(f"period_debit{suffix}"))
+		credit = exact(row.get(f"period_credit{suffix}"))
 		values.update(
 			{
 				f"opening{suffix}": opening,
 				f"period_debit{suffix}": debit,
 				f"period_credit{suffix}": credit,
-				f"closing{suffix}": flt(opening + debit - credit, 9),
+				f"closing{suffix}": opening + debit - credit,
 			}
 		)
 	values["nature"] = balance_nature(values["closing"])

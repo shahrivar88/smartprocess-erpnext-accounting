@@ -130,7 +130,7 @@ const SP_RECEIPT_CONVERSION = "SmartProcess Receipt Conversion";
 const SP_CONVERTIBLE_OPERATIONS = ["Receipt", "Payment", "Transfer"];
 
 function canConvertCurrency(frm) {
-	return SP_CONVERTIBLE_OPERATIONS.includes(frm.doc.operation_type) && frm.doc.docstatus === 1 && frappe.model.can_create(SP_RECEIPT_CONVERSION);
+	return !frm.doc.settlement_payment_entry && SP_CONVERTIBLE_OPERATIONS.includes(frm.doc.operation_type) && frm.doc.docstatus === 1 && frappe.model.can_create(SP_RECEIPT_CONVERSION);
 }
 
 // Opens an unsaved Conversion in From Document mode; nothing is saved until the user saves it.
