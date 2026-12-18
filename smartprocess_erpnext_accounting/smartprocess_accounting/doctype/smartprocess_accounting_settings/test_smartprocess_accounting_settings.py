@@ -411,7 +411,7 @@ class TestModuleNavigation(unittest.TestCase):
 		self.assertEqual(dock["name"], "smartprocess_erpnext_accounting")
 		item, = dock["items"]
 		self.assertEqual((item["link_type"], item["link_to"]), ("Sidebar", navigation.WORKSPACE))
-		self.assertEqual(item["icon"], "calculator-soft")
+		self.assertEqual(item["icon"], "system-monitor-duotone")
 		self.assertEqual(item["title"], navigation.MODULE_LABEL)
 
 	def test_site_sidebar_matches_the_shipped_file(self):

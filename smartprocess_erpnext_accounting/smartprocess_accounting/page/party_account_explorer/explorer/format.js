@@ -51,7 +51,7 @@ const pae_format = {
 			return text;
 		}
 		const href = frappe.utils.get_form_link(doctype, name);
-		return `<a class="sp-doc-link" href="${href}" data-doctype="${pae_format.text(doctype)}" data-name="${pae_format.text(name)}">${text}</a>`;
+		return `<a class="sp-doc-link" href="${href}" data-doctype="${pae_format.text(doctype)}" data-name="${pae_format.text(name)}" title="${pae_format.text(name)}">${text}</a>`;
 	},
 	// «نوع سند - شماره سند»; the number opens the full business document.
 	document(doc) {

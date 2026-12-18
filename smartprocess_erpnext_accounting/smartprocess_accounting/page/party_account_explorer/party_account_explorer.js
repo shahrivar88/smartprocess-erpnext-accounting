@@ -51,7 +51,19 @@ class PartyAccountExplorer {
 		this.make_filters();
 		this.make_layout();
 		this.page.set_primary_action(__("نمایش"), () => this.refresh());
-		this.page.add_menu_item(__("تنظیم ستون‌ها"), () => this.configure_columns());
+		this.$columns_btn = this.page.add_inner_button(__("ستون‌ها"), () => this.configure_columns());
+		if (this.$columns_btn && this.$columns_btn.length) {
+			this.$columns_btn.removeClass("hidden-xs hidden-md").addClass("sp-columns-btn");
+			const $primary_group = this.page.page_actions.find(".primary-action-group");
+			if ($primary_group.length) {
+				this.$columns_btn.insertBefore($primary_group);
+			} else {
+				this.$columns_btn.appendTo(this.page.page_actions.find(".standard-actions"));
+			}
+			if (!this.page.custom_actions.children().length) {
+				this.page.custom_actions.addClass("hide");
+			}
+		}
 		this.page.add_menu_item(__("خروجی اکسل"), () => this.export_file("xlsx"));
 		this.page.add_menu_item(__("خروجی PDF"), () => this.export_file("pdf"));
 		this.ensure_desk_sidebar();
@@ -149,11 +161,26 @@ class PartyAccountExplorer {
 
 	make_layout() {
 		this.page.page_form.addClass("sp-explorer-filters");
-		this.$ledger_identity = $('<div class="sp-ledger-identity"></div>').prependTo(this.page.page_form);
-		this.$overview_period = $('<div class="sp-overview-period"></div>').insertAfter(this.page.get_title_area().closest(".page-title"));
+		this.$header_controls = $('<div class="sp-header-controls sp-overview-period"></div>');
+		const $title = this.page.get_title_area().closest(".page-title");
+		if ($title.length) {
+			$title.after(this.$header_controls);
+		} else {
+			this.page.page_head.find(".page-head-content").prepend(this.$header_controls);
+		}
+		this.$header_from = $('<div class="sp-header-field sp-date-field"></div>').appendTo(this.$header_controls);
+		$('<span class="sp-header-label"></span>').text(__("از تاریخ")).appendTo(this.$header_from);
+		this.$header_from.append(this.from_date.$wrapper);
+		this.$header_to = $('<div class="sp-header-field sp-date-field"></div>').appendTo(this.$header_controls);
+		$('<span class="sp-header-label"></span>').text(__("تا تاریخ")).appendTo(this.$header_to);
+		this.$header_to.append(this.to_date.$wrapper);
+		this.$header_check = $('<div class="sp-header-field sp-check-field"></div>').appendTo(this.$header_controls);
+		this.$header_check.append(this.hide_zero.$wrapper).append(this.show_items.$wrapper);
 		this.$wrap = $('<div class="sp-party-explorer"></div>').appendTo(this.page.main);
+		this.$ledger_identity = $('<div class="sp-ledger-identity" role="group"></div>').appendTo(this.$wrap);
 		this.$overview = $('<div class="sp-overview"></div>').appendTo(this.$wrap);
 		this.$ledger = $('<div class="sp-ledger"></div>').appendTo(this.$wrap);
+		const can_sort = (event) => !$(event.target).closest(".sp-col-resizer").length && !this.prefs.is_resizing();
 		this.$wrap.on("click", "a.sp-doc-link", (event) => {
 			if (event.ctrlKey || event.metaKey || event.shiftKey || event.button === 1) {
 				return;
@@ -167,12 +194,18 @@ class PartyAccountExplorer {
 			this.open_ledger(this.overview.rows[cint($(event.currentTarget).attr("data-index"))]);
 		});
 		this.$overview.on("click", "th.sp-sortable", (event) => {
+			if (!can_sort(event)) {
+				return;
+			}
 			this.overview_sort = pae_ledger_view.next_sort(this.overview_sort, $(event.currentTarget).attr("data-sort-key"));
 			this.refresh_overview(1);
 		});
 		this.$overview.on("click", ".sp-page-prev", () => this.refresh_overview(this.overview_page - 1));
 		this.$overview.on("click", ".sp-page-next", () => this.refresh_overview(this.overview_page + 1));
 		this.$ledger.on("click", "th.sp-sortable", (event) => {
+			if (!can_sort(event)) {
+				return;
+			}
 			this.ledger_sort = pae_ledger_view.next_sort(this.ledger_sort, $(event.currentTarget).attr("data-sort-key"));
 			this.cursors = [null];
 			this.load_ledger_page(0);
@@ -371,17 +404,15 @@ class PartyAccountExplorer {
 
 	set_mode(mode) {
 		this.mode = mode;
-		const overview_only = ["company", "party_type", "party", "account", "currency", "hide_zero"];
+		const overview_only = ["company", "party_type", "party", "account", "currency"];
 		overview_only.forEach((name) => this[name].$wrapper.toggle(mode === "overview"));
+		this.from_date.$wrapper.show();
+		this.to_date.$wrapper.show();
+		this.hide_zero.$wrapper.toggle(mode === "overview");
 		this.show_items.$wrapper.toggle(mode === "ledger");
 		this.$ledger_identity.toggle(mode === "ledger");
-		this.$overview_period.toggle(mode === "overview");
 		this.page.page_form.toggleClass("sp-ledger-filters", mode === "ledger");
-		const $period = mode === "ledger" ? this.page.page_form : this.$overview_period;
-		this.from_date.$wrapper.appendTo($period);
-		this.to_date.$wrapper.appendTo($period);
-		this.hide_zero.$wrapper.appendTo(this.$overview_period);
-		this.show_items.$wrapper.appendTo(this.page.page_form);
+		this.page.page_form.toggleClass("hide", mode !== "overview");
 		this.$overview.toggle(mode === "overview");
 		this.$ledger.toggle(mode === "ledger");
 		this.page.set_title(__(PAE_TITLE));

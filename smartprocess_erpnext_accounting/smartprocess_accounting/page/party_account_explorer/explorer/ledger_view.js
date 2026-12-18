@@ -32,11 +32,16 @@ const pae_ledger_view = {
 
 	identity(context, type_label) {
 		const party_type = context.by_account ? "" : type_label || (context.party_type ? __(context.party_type) : "");
-		const meta = (label, value) => `<span class="sp-meta-item"><span class="sp-meta-label">${label}</span>${value}</span>`;
-		return `<span class="sp-ledger-party">${pae_format.text(party_type)}${party_type ? " " : ""}<bdi>${pae_format.text(context.party_name)}</bdi></span>
-			${meta(__("شرکت"), pae_format.text(context.company))}
-			${meta(__("ارز حساب"), pae_format.text(context.currency))}
-			${context.account && !context.by_account ? meta(__("حساب"), pae_format.text(context.account)) : ""}`;
+		const meta = (label, value) => `<span class="sp-meta-item"><span class="sp-meta-label">${label}</span><bdi>${value}</bdi></span>`;
+		const groups = [
+			`<span class="sp-ledger-party">${pae_format.text(party_type)}${party_type ? " " : ""}<bdi>${pae_format.text(context.party_name)}</bdi></span>`,
+			meta(__("شرکت"), pae_format.text(context.company)),
+			meta(__("ارز حساب"), pae_format.text(context.currency)),
+		];
+		if (context.account && !context.by_account) {
+			groups.push(meta(__("حساب"), pae_format.text(context.account)));
+		}
+		return groups.join('<span class="sp-identity-sep" aria-hidden="true">·</span>');
 	},
 
 	warning(summary) {
