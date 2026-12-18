@@ -60,6 +60,7 @@ function invoice_line(extra) {
 	const html = pae_format.document({ label: "رسید", number: "SP-REC-2026-00019", doctype: "SmartProcess Accounting Document", name: "SP-REC-2026-00019" });
 	assert.match(html, /<span class="sp-doc-type">رسید<\/span> - <a class="sp-doc-link" href="\/desk\/smartprocess-accounting-document\/SP-REC-2026-00019"/);
 	assert.match(html, />SP-REC-2026-00019<\/a>/);
+	assert.match(html, /title="SP-REC-2026-00019"/, "the full identifier is available as a tooltip");
 	const plain = pae_format.document({ label: "سند حسابداری", number: "JV-9", doctype: null, name: null });
 	assert.equal(plain.includes("<a "), false, "an unreadable document stays plain text");
 	assert.match(plain, /سند حسابداری<\/span> - JV-9/);
@@ -247,7 +248,9 @@ function invoice_line(extra) {
 	const context = { ...CONTEXT, party_type: "Supplier", party_name: "امیری $ احسان", company: "SmartProcess", from_date: "2026-12-01" };
 	const identity = pae_ledger_view.identity(context, "تأمین‌کننده");
 	assert.match(identity, /تأمین‌کننده <bdi>امیری \$ احسان<\/bdi>/);
-	assert.match(identity, /SmartProcess/);
+	assert.match(identity, /<bdi>SmartProcess<\/bdi>/);
+	assert.match(identity, /<bdi>IRR<\/bdi>/);
+	assert.equal((identity.match(/sp-identity-sep/g) || []).length, 2, "the identity groups are visually separated");
 	assert.doesNotMatch(identity, /2026-12-01|دوره|مانده/);
 	const row = { first: true, account: "حساب‌های پرداختنی تجاری دلاری", voucher: { doctype: "Purchase Invoice", name: "PI-1", number: "PI-1" } };
 	assert.match(pae_ledger_view.details(row), /sp-detail-line[\s\S]*حساب‌های پرداختنی تجاری دلاری[\s\S]*<a[^>]*>PI-1<\/a>[\s\S]*<button[^>]*>جزئیات<\/button>/);
@@ -307,20 +310,75 @@ function invoice_line(extra) {
 
 	let dialog_options;
 	let rendered = false;
+	let fake_rows = [];
+	let fake_wrapper = null;
+	let messages = [];
+	frappe.msgprint = (message) => messages.push(message);
 	frappe.ui = { Dialog: class {
-		constructor(options) { dialog_options = options; }
+		constructor(options) {
+			dialog_options = options;
+			this.$wrapper = { addClass() {} };
+		}
+		set_secondary_action(handler) { this.secondary_action = handler; }
+		set_secondary_action_label(label) { this.secondary_label = label; }
+		get_field(name) {
+			const field = {
+				$wrapper: [fake_wrapper],
+				html(markup) {
+					fake_rows = Array.from(
+						markup.matchAll(/data-column-key="([^"]+)"[\s\S]*?<input type="checkbox" class="sp-columns-check"([^>]*)>/g)
+					).map((match) => {
+						const row = {
+							key: match[1],
+							checked: match[2].includes("checked"),
+							getAttribute(attr) { return attr === "data-column-key" ? this.key : null; },
+						};
+						row.querySelector = (selector) => (selector === ".sp-columns-check" ? { get checked() { return row.checked; } } : null);
+						return row;
+					});
+				},
+			};
+			return field;
+		}
 		show() {}
 		hide() {}
 	} };
+	fake_wrapper = {
+		querySelector() {
+			return null;
+		},
+		querySelectorAll(selector) {
+			if (selector === ".sp-columns-row") {
+				return fake_rows;
+			}
+			if (selector === ".sp-columns-check") {
+				return fake_rows.map(() => ({ addEventListener() {} }));
+			}
+			return [];
+		},
+	};
 	prefs.configure("overview", overview_columns, () => { rendered = true; });
-	const rows = dialog_options.fields[0].data.reverse();
-	rows.find((row) => row.column_key === "party").visible = 0;
-	await dialog_options.primary_action({ columns: rows });
+	assert.equal(dialog_options.fields[0].fieldname, "columns_html");
+	// The conditional ledger_kind column is not in overview_columns; its saved preference must survive a save.
+	fake_rows.reverse();
+	fake_rows.find((row) => row.key === "party").checked = false;
+	const before_save_count = saved.length;
+	await dialog_options.primary_action();
 	assert.equal(rendered, true);
+	assert.equal(saved.length, before_save_count + 1);
 	assert.equal(prefs.visible_columns("overview", overview_columns)[0].key, "closing");
-	assert.equal(prefs.visible_columns("overview", pae_ledger_view.overview_columns(false, true))[0].key, "ledger_kind");
+	assert.equal(prefs.visible_columns("overview", pae_ledger_view.overview_columns(false, true)).some(({ key }) => key === "ledger_kind"), true);
+	assert.ok(prefs.layouts.overview.some(({ key, visible }) => key === "ledger_kind" && visible), "conditional column preference is preserved");
 	assert.equal(prefs.visible_columns("overview", overview_columns).some(({ key }) => key === "party"), false);
 	assert.equal(prefs.visible_columns("ledger", ledger_columns)[0].key, "credit");
+
+	// Saving an empty selection is rejected and does not overwrite the saved layout.
+	fake_rows.forEach((row) => { row.checked = false; });
+	const layouts_before = JSON.stringify(prefs.layouts);
+	await dialog_options.primary_action();
+	assert.match(messages.at(-1), /حداقل یک ستون/);
+	assert.equal(JSON.stringify(prefs.layouts), layouts_before);
+	assert.equal(saved.length, before_save_count + 1, "no save was attempted for an empty selection");
 
 	const broken = new PaeColumnPrefs({ get: () => Promise.reject(new Error("offline")), save: () => Promise.resolve() });
 	await broken.load();

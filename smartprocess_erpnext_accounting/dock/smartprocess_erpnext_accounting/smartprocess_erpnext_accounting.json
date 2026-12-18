@@ -5,14 +5,14 @@
   {
    "added": 0,
    "hidden": 0,
-   "icon": "calculator-soft",
+   "icon": "system-monitor-duotone",
    "link_to": "SmartProcess Accounting",
    "link_type": "Sidebar",
    "title": "حسابداری هوشمند"
   }
  ],
  "mount_on": "erpnext",
- "modified": "2026-11-17 12:00:00.000000",
+ "modified": "2026-12-18 03:15:00.000000",
  "name": "smartprocess_erpnext_accounting",
  "standard": 1,
  "user": ""
