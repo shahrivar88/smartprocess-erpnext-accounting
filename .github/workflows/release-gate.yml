@@ -98,6 +98,10 @@ jobs:
           elif EVENT_NAME == "push" and REF_TYPE == "tag":
               target_tag = REF_NAME
 
+          # A pull request or default-branch push may add a manifest before its tag is
+          # pushed. A tag push or explicit tag dispatch must always find that exact tag.
+          tag_must_exist = bool(target_tag)
+
           if target_tag:
               wanted = ".release/%s.json" % target_tag
               manifest_paths = [p for p in manifest_paths if p == wanted]
@@ -149,10 +153,16 @@ jobs:
               if lv.get("clean_source") is not True:
                   add_error("%s: local_verification.clean_source is not true" % rel_path)
 
-              # Release tag must resolve to the exact approved commit.
+              # Release tag must resolve to the exact approved commit. Before the tag
+              # exists, non-tag runs validate the manifest and commit on the default
+              # branch so the approved manifest can land first; the tag-triggered run
+              # then enforces the exact tag-to-commit resolution.
               rc, out, err = git("rev-parse", "-q", "--verify", "refs/tags/%s^{commit}" % tag)
               if rc != 0:
-                  add_error("%s: release tag %s not found" % (rel_path, tag))
+                  if tag_must_exist:
+                      add_error("%s: release tag %s not found" % (rel_path, tag))
+                  else:
+                      print("Pending tag: %s is not published yet; commit %s is validated at tag push" % (tag, commit))
               else:
                   tag_commit = out.decode("ascii").strip()
                   if tag_commit != commit:
