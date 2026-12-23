@@ -21,4 +21,30 @@ assert.deepEqual(JSON.parse(list.list_view_settings.fields).map(f=>f.fieldname),
 list.setup_columns();
 assert.equal(list.columns[0].df.fieldname,"name");
 assert.equal(list.columns.filter(c=>c.df?.fieldname === "name").length,1);
+// Cancelled documents stay reachable through standard list views without
+// dropping the active default from route links.
+{
+	const views = helper.docstatusViews("X");
+	assert.deepEqual(views.map((view) => view.label), ["اسناد فعال", "اسناد لغوشده", "همه اسناد"]);
+	assert.deepEqual(views[0].filters, [["X", "docstatus", "!=", 2]]);
+	assert.deepEqual(views[1].filters, [["X", "docstatus", "=", 2]]);
+	assert.deepEqual(views[2].filters, []);
+	const menu = [];
+	const listview = {
+		doctype: "X",
+		parse_filters_from_route_options: () => [["X", "operation_type", "=", "Transfer"]],
+		page: { add_menu_item: (label, action) => menu.push({ label, action }) },
+	};
+	helper.installDocstatusViews(listview, "X");
+	assert.deepEqual(listview.parse_filters_from_route_options(), [
+		["X", "operation_type", "=", "Transfer"],
+		["X", "docstatus", "!=", 2],
+	]);
+	assert.deepEqual(menu.map((item) => item.label), ["اسناد فعال", "اسناد لغوشده", "همه اسناد"]);
+	listview.parse_filters_from_route_options = () => [["X", "docstatus", "=", 2]];
+	const explicit = { ...listview, __spDocstatusViews: false };
+	helper.installDocstatusViews(explicit, "X");
+	assert.deepEqual(explicit.parse_filters_from_route_options(), [["X", "docstatus", "=", 2]]);
+}
+
 console.log("list number and settings preservation tests passed");

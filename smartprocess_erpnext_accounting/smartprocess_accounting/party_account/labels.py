@@ -18,8 +18,8 @@ DOCSTATUS_LABELS = {
 
 OPERATION_LABELS = {
 	"Receipt": "رسید",
-	"Transfer": "انتقال",
-	"Netting": "تهاتر",
+	"Transfer": "تهاتر",
+	"Netting": "انتقال",
 	"Payment": "پرداخت",
 }
 

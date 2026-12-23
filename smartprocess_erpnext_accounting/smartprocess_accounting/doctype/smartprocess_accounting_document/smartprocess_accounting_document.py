@@ -74,49 +74,91 @@ class SmartProcessAccountingDocument(AccountsController):
 		apply_display_totals(self)
 
 	def before_submit(self):
-		self._reject_incomplete_submit()
-		require_posting_enabled()
-		self._validate_accounting(lock_netting=True)
-		apply_display_totals(self)
-		if self.operation_type in FLOW_OPERATIONS:
-			post_document(self)
+		from smartprocess_erpnext_accounting.smartprocess_accounting.integrity.posting_guard import (
+			begin_operation,
+			rollback_operation,
+		)
+
+		begin_operation(self, "submit")
+		try:
+			self._reject_incomplete_submit()
+			require_posting_enabled()
+			self._validate_accounting(lock_netting=True)
+			apply_display_totals(self)
+			if self.operation_type in FLOW_OPERATIONS:
+				post_document(self)
+		except Exception:
+			rollback_operation(self)
+			raise
 
 	def on_submit(self):
-		self._reject_incomplete_submit()
-		if self.operation_type not in FLOW_OPERATIONS:
-			post_document(self)
+		from smartprocess_erpnext_accounting.smartprocess_accounting.integrity.posting_guard import (
+			finish_operation,
+			rollback_operation,
+			validate_source_document,
+		)
+
+		try:
+			self._reject_incomplete_submit()
+			if self.operation_type not in FLOW_OPERATIONS:
+				post_document(self)
+			validate_source_document(self, "submit")
+		except Exception:
+			rollback_operation(self)
+			raise
+		finish_operation(self)
 
 	def before_cancel(self):
-		if self.operation_type in FLOW_OPERATIONS:
-			assert_no_active_conversions(self.name)
-		from smartprocess_erpnext_accounting.smartprocess_accounting.settlement.engine import (
-			cancel_settlement_if_present,
+		from smartprocess_erpnext_accounting.smartprocess_accounting.integrity.posting_guard import (
+			begin_operation,
+			rollback_operation,
 		)
 
-		if cancel_settlement_if_present(self):
-			self._set_cancel_link_exceptions()
-			return
-		from smartprocess_erpnext_accounting.smartprocess_accounting.native_backend.links import (
-			cancel_linked_documents,
-		)
+		begin_operation(self, "cancel")
+		try:
+			if self.operation_type in FLOW_OPERATIONS:
+				assert_no_active_conversions(self.name)
+			from smartprocess_erpnext_accounting.smartprocess_accounting.settlement.engine import (
+				cancel_settlement_if_present,
+			)
 
-		if cancel_linked_documents(self):
-			self._set_cancel_link_exceptions()
-			return
-		if posted_by_units(self):
-			self._set_cancel_link_exceptions()
-			cancel_document(self)
+			if cancel_settlement_if_present(self):
+				self._set_cancel_link_exceptions()
+				return
+			from smartprocess_erpnext_accounting.smartprocess_accounting.native_backend.links import (
+				cancel_linked_documents,
+			)
+
+			if cancel_linked_documents(self):
+				self._set_cancel_link_exceptions()
+				return
+			if posted_by_units(self):
+				self._set_cancel_link_exceptions()
+				cancel_document(self)
+		except Exception:
+			rollback_operation(self)
+			raise
 
 	def on_cancel(self):
-		self._set_cancel_link_exceptions()
-		from smartprocess_erpnext_accounting.smartprocess_accounting.settlement.engine import (
-			settlement_used,
+		from smartprocess_erpnext_accounting.smartprocess_accounting.integrity.posting_guard import (
+			finish_operation,
+			rollback_operation,
+			validate_source_document,
 		)
 
-		if settlement_used(self):
-			return
-		if not posted_by_units(self):
-			cancel_document(self)
+		try:
+			self._set_cancel_link_exceptions()
+			from smartprocess_erpnext_accounting.smartprocess_accounting.settlement.engine import (
+				settlement_used,
+			)
+
+			if not settlement_used(self) and not posted_by_units(self):
+				cancel_document(self)
+			validate_source_document(self, "cancel")
+		except Exception:
+			rollback_operation(self)
+			raise
+		finish_operation(self)
 
 	def on_trash(self):
 		keep_cancelled_history(self)

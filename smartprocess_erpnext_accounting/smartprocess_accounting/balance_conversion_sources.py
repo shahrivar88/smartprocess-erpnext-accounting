@@ -128,10 +128,23 @@ def _phase_one_date(posting_date):
 
 
 def _validate_source(key: LedgerKey) -> tuple[str, int]:
+	from smartprocess_erpnext_accounting.smartprocess_accounting.integrity.conversion_guard import (
+		assert_ledger_account_safe,
+	)
+
 	company_currency = get_company_currency(key.company)
 	account = validate_account(key.account, key.company)
 	if account.account_currency != company_currency:
 		frappe.throw(_("Source Account must be in the Company currency {0}.").format(company_currency))
+	assert_ledger_account_safe(
+		key.company,
+		key.account,
+		party_type=key.party_type,
+		party=key.party,
+		currency=company_currency,
+		master_type=account.account_type,
+		label=_("Source Account"),
+	)
 	validate_party(key.party_type, key.party, account.account_type)
 	validate_party_ledger_currency(key.party_type, key.party, key.company, company_currency)
 	return account.account_type, ReceiptLookups().company_precision(company_currency)
@@ -155,11 +168,12 @@ def _gl_balance(key: LedgerKey) -> Decimal:
 
 
 def _open_items(key: LedgerKey, account_type: str, places: int) -> list[OpenItem]:
-	"""Payment Ledger open amount per voucher, oldest first."""
+	"""Payment Ledger open amount per voucher, oldest first (GL debit-positive)."""
 	ple = frappe.qb.DocType("Payment Ledger Entry")
 	query = (
 		frappe.qb.from_(ple)
 		.select(
+			ple.account_type,
 			ple.against_voucher_type,
 			ple.against_voucher_no,
 			Sum(ple.amount).as_("amount"),
@@ -172,14 +186,27 @@ def _open_items(key: LedgerKey, account_type: str, places: int) -> list[OpenItem
 		.where(ple.party_type == key.party_type)
 		.where(ple.party == key.party)
 		.where(ple.posting_date <= key.as_of)
-		.groupby(ple.against_voucher_type, ple.against_voucher_no)
+		.groupby(ple.account_type, ple.against_voucher_type, ple.against_voucher_no)
 	)
 	rows = (query.for_update() if key.lock else query).run(as_dict=True)
-	direction = Decimal("1") if account_type == "Receivable" else Decimal("-1")
-	rows.sort(key=lambda row: (row.posting_date, row.creation, row.against_voucher_no))
+	grouped = {}
+	for row in rows:
+		canonical = _canonical_open_amount(row, account_type, key)
+		group = grouped.setdefault(
+			(row.against_voucher_type, row.against_voucher_no),
+			{"amount": Decimal("0"), "posting_date": row.posting_date, "creation": row.creation},
+		)
+		group["amount"] += canonical
+		if row.posting_date and (group["posting_date"] is None or row.posting_date < group["posting_date"]):
+			group["posting_date"] = row.posting_date
+		if row.creation and (group["creation"] is None or row.creation < group["creation"]):
+			group["creation"] = row.creation
+	ordered = sorted(
+		grouped.items(), key=lambda item: (item[1]["posting_date"], item[1]["creation"], item[0][1])
+	)
 	items = [
-		OpenItem(row.against_voucher_type, row.against_voucher_no, row.posting_date, _round(Decimal(str(row.amount)) * direction, places))
-		for row in rows
+		OpenItem(voucher_type, voucher_no, values["posting_date"], _round(values["amount"], places))
+		for (voucher_type, voucher_no), values in ordered
 	]
 	return [item for item in items if item.amount]
 
@@ -190,6 +217,7 @@ def _open_items_now(key: LedgerKey, account_type: str, places: int) -> dict:
 	query = (
 		frappe.qb.from_(ple)
 		.select(
+			ple.account_type,
 			ple.against_voucher_type,
 			ple.against_voucher_no,
 			Sum(ple.amount).as_("amount"),
@@ -199,14 +227,30 @@ def _open_items_now(key: LedgerKey, account_type: str, places: int) -> dict:
 		.where(ple.account == key.account)
 		.where(ple.party_type == key.party_type)
 		.where(ple.party == key.party)
-		.groupby(ple.against_voucher_type, ple.against_voucher_no)
+		.groupby(ple.account_type, ple.against_voucher_type, ple.against_voucher_no)
 	)
 	rows = (query.for_update() if key.lock else query).run(as_dict=True)
-	direction = Decimal("1") if account_type == "Receivable" else Decimal("-1")
-	return {
-		(row.against_voucher_type, row.against_voucher_no): _round(Decimal(str(row.amount)) * direction, places)
-		for row in rows
-	}
+	amounts = {}
+	for row in rows:
+		canonical = _canonical_open_amount(row, account_type, key)
+		target = (row.against_voucher_type, row.against_voucher_no)
+		amounts[target] = amounts.get(target, Decimal("0")) + canonical
+	return {target: _round(amount, places) for target, amount in amounts.items()}
+
+
+def _canonical_open_amount(row, account_type: str, key: LedgerKey) -> Decimal:
+	stored_type = row.account_type
+	if stored_type not in ("Receivable", "Payable") or stored_type != account_type:
+		frappe.throw(
+			_(
+				"حساب «{0}» سابقه دفتر پرداخت با نوع ذخیره‌شده «{1}» دارد که با نوع فعلی «{2}» سازگار نیست؛ "
+				"تبدیل مانده ایمن نیست تا زمانی که گزارش سلامت حسابداری بررسی شود. "
+				"Account {0} has stored Payment Ledger account type {1} inconsistent with current type {2}; "
+				"balance conversion is blocked until the accounting health check is reviewed."
+			).format(key.account, stored_type or "—", account_type or "—")
+		)
+	sign = Decimal("1") if stored_type == "Receivable" else Decimal("-1")
+	return Decimal(str(row.amount or 0)) * sign
 
 
 def _posting_rows(key: LedgerKey, postings: list[str]) -> dict[str, PostingRows]:

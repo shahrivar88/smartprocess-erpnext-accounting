@@ -48,6 +48,7 @@ async function spLoadConversionListTitles(listview) {
 // The Select formatter translates without context; the mode labels live in the DocType context only.
 frappe.listview_settings["SmartProcess Receipt Conversion"] = {
 	add_fields: ["source_party_type", "target_party_type", "target_party"],
+	filters: [["SmartProcess Receipt Conversion", "docstatus", "!=", 2]],
 	async refresh(listview) {
 		await spLoadConversionListTitles(listview);
 		if (typeof smartprocess !== "undefined") await smartprocess.operationList.loadDynamicTitles(listview, [["target_party", "target_party_type"]]);
@@ -67,7 +68,10 @@ frappe.listview_settings["SmartProcess Receipt Conversion"] = {
 		];
 	},
 	onload(listview) {
-		if (typeof smartprocess !== "undefined") smartprocess.operationList.install(listview);
+		if (typeof smartprocess !== "undefined") {
+			smartprocess.operationList.install(listview);
+			smartprocess.operationList.installDocstatusViews(listview, "SmartProcess Receipt Conversion");
+		}
 		spAddConversionDocstatusSort(listview);
 	},
 	formatters: {

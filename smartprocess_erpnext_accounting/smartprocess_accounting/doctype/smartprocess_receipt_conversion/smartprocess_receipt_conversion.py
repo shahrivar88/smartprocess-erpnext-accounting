@@ -51,48 +51,91 @@ class SmartProcessReceiptConversion(AccountsController):
 		self._service().validate()
 
 	def before_submit(self):
-		require_posting_enabled()
-		assert_native_posting_contract()
-		service = self._service()
-		service.validate(for_submit=True)
-		self.flags.posting_lines = service.posting_lines()
-		from smartprocess_erpnext_accounting.smartprocess_accounting.native_backend.links import (
-			native_backend_enabled,
+		from smartprocess_erpnext_accounting.smartprocess_accounting.integrity.posting_guard import (
+			begin_operation,
+			rollback_operation,
 		)
 
-		self.flags.use_native_journal_entry = bool(native_backend_enabled()) and self._can_use_native_journal_entry(service)
+		begin_operation(self, "submit")
+		try:
+			require_posting_enabled()
+			assert_native_posting_contract()
+			service = self._service()
+			service.validate(for_submit=True)
+			self.flags.posting_lines = service.posting_lines()
+			from smartprocess_erpnext_accounting.smartprocess_accounting.native_backend.links import (
+				native_backend_enabled,
+			)
+
+			self.flags.use_native_journal_entry = bool(native_backend_enabled()) and self._can_use_native_journal_entry(service)
+		except Exception:
+			rollback_operation(self)
+			raise
 
 	def on_submit(self):
-		if not self.flags.posting_lines:
-			frappe.throw(_("Posting lines are required to submit a Receipt Conversion."))
-		if self.flags.get("use_native_journal_entry"):
-			from smartprocess_erpnext_accounting.smartprocess_accounting.native_backend.journal_entry import (
-				post_lines_via_journal_entry,
-			)
-
-			post_lines_via_journal_entry(
-				self,
-				self.flags.posting_lines,
-				source_doctype=self.doctype,
-				source_name=self.name,
-				link_role="Conversion",
-				remark=f"SmartProcess Currency Conversion: {self.name}",
-			)
-			return
-		post_lines(self, self.flags.posting_lines)
-
-	def before_cancel(self):
-		self._set_cancel_ignore_doctypes()
-
-	def on_cancel(self):
-		self._set_cancel_ignore_doctypes()
-		from smartprocess_erpnext_accounting.smartprocess_accounting.native_backend.links import (
-			cancel_linked_documents,
+		from smartprocess_erpnext_accounting.smartprocess_accounting.integrity.posting_guard import (
+			finish_operation,
+			rollback_operation,
+			validate_source_document,
 		)
 
-		if cancel_linked_documents(self):
-			return
-		cancel_voucher(self)
+		try:
+			if not self.flags.posting_lines:
+				frappe.throw(_("Posting lines are required to submit a Receipt Conversion."))
+			if self.flags.get("use_native_journal_entry"):
+				from smartprocess_erpnext_accounting.smartprocess_accounting.native_backend.journal_entry import (
+					post_lines_via_journal_entry,
+				)
+
+				post_lines_via_journal_entry(
+					self,
+					self.flags.posting_lines,
+					source_doctype=self.doctype,
+					source_name=self.name,
+					link_role="Conversion",
+					remark=f"SmartProcess Currency Conversion: {self.name}",
+				)
+			else:
+				post_lines(self, self.flags.posting_lines)
+			validate_source_document(self, "submit")
+		except Exception:
+			rollback_operation(self)
+			raise
+		finish_operation(self)
+
+	def before_cancel(self):
+		from smartprocess_erpnext_accounting.smartprocess_accounting.integrity.posting_guard import (
+			begin_operation,
+			rollback_operation,
+		)
+
+		begin_operation(self, "cancel")
+		try:
+			self._set_cancel_ignore_doctypes()
+		except Exception:
+			rollback_operation(self)
+			raise
+
+	def on_cancel(self):
+		from smartprocess_erpnext_accounting.smartprocess_accounting.integrity.posting_guard import (
+			finish_operation,
+			rollback_operation,
+			validate_source_document,
+		)
+
+		try:
+			self._set_cancel_ignore_doctypes()
+			from smartprocess_erpnext_accounting.smartprocess_accounting.native_backend.links import (
+				cancel_linked_documents,
+			)
+
+			if not cancel_linked_documents(self):
+				cancel_voucher(self)
+			validate_source_document(self, "cancel")
+		except Exception:
+			rollback_operation(self)
+			raise
+		finish_operation(self)
 
 	def _set_cancel_ignore_doctypes(self):
 		self.ignore_linked_doctypes = (

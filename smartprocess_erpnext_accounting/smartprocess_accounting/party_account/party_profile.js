@@ -37,10 +37,20 @@ const spPartyProfile = {
 		}
 	},
 
+	ensureInitialRow(frm) {
+		if (frm.__sp_initial_accounts_row || !frm.fields_dict.accounts) return;
+		frm.__sp_initial_accounts_row = true;
+		if (!frm.is_new() || frm.doc.amended_from || (frm.doc.accounts || []).length) return;
+		if (typeof frm.add_child !== "function") return;
+		frm.add_child("accounts", {});
+		frm.refresh_field?.("accounts");
+	},
+
 	refresh(frm) {
 		frappe.dynamic_link = { doc: frm.doc, fieldname: "name", doctype: frm.doctype };
 		frm.fields_dict.accounts?.grid.update_docfield_property("advance_account", "hidden", 1);
 		if (frm.is_new()) {
+			this.ensureInitialRow(frm);
 			frappe.contacts.clear_address_and_contact(frm);
 			return;
 		}

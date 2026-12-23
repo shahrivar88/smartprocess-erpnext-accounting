@@ -178,13 +178,23 @@ class TestPartyMasterRules(unittest.TestCase):
 				"before_validate",
 				"validate",
 				"before_insert",
+				"before_submit",
+				"on_submit",
 				"before_cancel",
+				"on_cancel",
 				"before_update_after_submit",
 				"on_trash",
 			},
 		)
 		for event in ("before_insert", "before_cancel", "before_update_after_submit", "on_trash"):
-			self.assertIn("native_backend.guards.", events[event])
+			handlers = events[event] if isinstance(events[event], list) else [events[event]]
+			self.assertTrue(any("native_backend.guards." in handler for handler in handlers), event)
+		integrity = "smartprocess_erpnext_accounting.smartprocess_accounting.integrity.posting_guard."
+		self.assertEqual(events["before_submit"], integrity + "before_submit_guard")
+		self.assertEqual(events["on_submit"], integrity + "after_submit_guard")
+		self.assertEqual(events["on_cancel"], integrity + "after_cancel_guard")
+		self.assertIn(integrity + "before_cancel_guard", events["before_cancel"])
+		self.assertIn(integrity + "before_reconciliation_update", events["before_update_after_submit"])
 
 	def test_dashboard_links_use_dynamic_party_type(self):
 		data = dashboard.get_data()

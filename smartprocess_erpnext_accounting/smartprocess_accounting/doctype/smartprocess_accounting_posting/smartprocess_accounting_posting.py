@@ -35,28 +35,72 @@ class SmartProcessAccountingPosting(AccountsController):
 		sync_series_for_name(self.name)
 
 	def before_submit(self):
-		if not self.flags.submitted_from_parent:
-			frappe.throw(_("Posting units can only be submitted from their source document."))
-		if not self.flags.posting_lines:
-			frappe.throw(_("Posting lines are required for generated posting units."))
+		from smartprocess_erpnext_accounting.smartprocess_accounting.integrity.posting_guard import (
+			begin_operation,
+			rollback_operation,
+		)
+
+		begin_operation(self, "submit")
+		try:
+			if not self.flags.submitted_from_parent:
+				frappe.throw(_("Posting units can only be submitted from their source document."))
+			if not self.flags.posting_lines:
+				frappe.throw(_("Posting lines are required for generated posting units."))
+		except Exception:
+			rollback_operation(self)
+			raise
 
 	def on_submit(self):
-		post_posting_unit(self)
+		from smartprocess_erpnext_accounting.smartprocess_accounting.integrity.posting_guard import (
+			finish_operation,
+			rollback_operation,
+			validate_source_document,
+		)
+
+		try:
+			post_posting_unit(self)
+			validate_source_document(self, "submit")
+		except Exception:
+			rollback_operation(self)
+			raise
+		finish_operation(self)
 
 	def before_cancel(self):
-		if not self.flags.cancelled_from_parent:
-			frappe.throw(_("Posting units can only be cancelled from their source document."))
+		from smartprocess_erpnext_accounting.smartprocess_accounting.integrity.posting_guard import (
+			begin_operation,
+			rollback_operation,
+		)
+
+		begin_operation(self, "cancel")
+		try:
+			if not self.flags.cancelled_from_parent:
+				frappe.throw(_("Posting units can only be cancelled from their source document."))
+		except Exception:
+			rollback_operation(self)
+			raise
 
 	def on_cancel(self):
-		self.ignore_linked_doctypes = (
-			"GL Entry",
-			"Payment Ledger Entry",
-			"Repost Payment Ledger",
-			"Repost Payment Ledger Items",
-			"Repost Accounting Ledger",
-			"Repost Accounting Ledger Items",
+		from smartprocess_erpnext_accounting.smartprocess_accounting.integrity.posting_guard import (
+			finish_operation,
+			rollback_operation,
+			validate_source_document,
 		)
-		cancel_posting_unit(self)
+
+		try:
+			self.ignore_linked_doctypes = (
+				"GL Entry",
+				"Payment Ledger Entry",
+				"Repost Payment Ledger",
+				"Repost Payment Ledger Items",
+				"Repost Accounting Ledger",
+				"Repost Accounting Ledger Items",
+			)
+			cancel_posting_unit(self)
+			validate_source_document(self, "cancel")
+		except Exception:
+			rollback_operation(self)
+			raise
+		finish_operation(self)
 
 	def on_trash(self):
 		frappe.throw(_("Posting units are permanent accounting audit records."))

@@ -32,11 +32,15 @@ def load_open_entries(filters: dict) -> dict:
 			owners[ref] = row.name if ref not in owners else None
 	for payment in payments:
 		payment["source_document"] = owners.get(payment.get("reference_name")) if payment.get("reference_type") == "Payment Entry" else None
+	from .historical import list_unallocatable_credits
+
+	legacy = list_unallocatable_credits(filters)
 	return {
 		"invoices": invoices,
 		"payments": payments,
 		"outstanding": sum(Decimal(str(row.get("outstanding_amount") or 0)) for row in invoices),
 		"unallocated": sum(Decimal(str(row.get("amount") or 0)) for row in payments),
+		"legacy_unallocatable": legacy,
 	}
 
 
@@ -55,22 +59,49 @@ def suggest_fifo(filters: dict) -> list[dict]:
 
 def apply_allocations(filters: dict, allocations: list[dict] | None = None) -> dict:
 	_assert_filters(filters)
-	_lock_account(filters["account"])
-	entries = load_open_entries(filters)
-	tool = _tool(filters)
-	for row in entries["invoices"]:
-		tool.append("invoices", row)
-	for row in entries["payments"]:
-		tool.append("payments", row)
 	if not isinstance(allocations, list) or not allocations:
 		frappe.throw(_("هیچ تخصیصی برای ثبت وجود ندارد."))
-	# Only freshly generated ERPNext rows may reach reconcile(), including FX metadata.
-	tool.allocate_entries(frappe._dict(invoices=list(entries["invoices"]), payments=list(entries["payments"])))
-	current = [_plain(r) for r in tool.allocation if flt(r.allocated_amount)]
-	if not current or _signature(current) != _signature(allocations):
-		frappe.throw(_("پیشنهاد تخصیص تغییر کرده است. دوباره پیش‌نمایش بگیرید."))
-	tool.reconcile()
-	return load_open_entries(filters)
+	point = f"sp_reconcile_{frappe.generate_hash(length=10)}"
+	frappe.db.savepoint(point)
+	try:
+		# Match Frappe's save order (document rows before Account rows) so a
+		# concurrent cancel/update of a payment or invoice cannot deadlock with
+		# reconciliation's account lock. These are locking reads, so the
+		# consistent snapshot used by load_open_entries starts after them.
+		_lock_allocation_documents(allocations)
+		_lock_account(filters["account"])
+		entries = load_open_entries(filters)
+		tool = _tool(filters)
+		for row in entries["invoices"]:
+			tool.append("invoices", row)
+		for row in entries["payments"]:
+			tool.append("payments", row)
+		# Only freshly generated ERPNext rows may reach reconcile(), including FX metadata.
+		tool.allocate_entries(frappe._dict(invoices=list(entries["invoices"]), payments=list(entries["payments"])))
+		current = [_plain(r) for r in tool.allocation if flt(r.allocated_amount)]
+		if not current or _signature(current) != _signature(allocations):
+			frappe.throw(_("پیشنهاد تخصیص تغییر کرده است. دوباره پیش‌نمایش بگیرید."))
+		tool.reconcile()
+		from smartprocess_erpnext_accounting.smartprocess_accounting.integrity import posting_guard
+
+		posting_guard.release_reconciliation_savepoint()
+		posting_guard.validate_reconciliation_pairs(
+			filters["company"], allocations, account=filters["account"]
+		)
+		result = load_open_entries(filters)
+	except Exception:
+		from smartprocess_erpnext_accounting.smartprocess_accounting.integrity import posting_guard
+
+		posting_guard.clear_reconciliation_savepoint()
+		try:
+			frappe.db.rollback(save_point=point)
+		except Exception:
+			# A database-level deadlock rollback may already have removed the
+			# savepoint; keep the original failure visible to the caller.
+			pass
+		raise
+	frappe.db.release_savepoint(point)
+	return result
 
 
 def _signature(rows):
@@ -98,7 +129,14 @@ def unreconcile_selection(selections: list[dict]) -> None:
 
 	if not selections:
 		frappe.throw(_("یک ردیف تخصیص برای لغو تطبیق لازم است."))
-	create_unreconcile_doc_for_selection(selections)
+	point = f"sp_unreconcile_{frappe.generate_hash(length=10)}"
+	frappe.db.savepoint(point)
+	try:
+		create_unreconcile_doc_for_selection(selections)
+	except Exception:
+		frappe.db.rollback(save_point=point)
+		raise
+	frappe.db.release_savepoint(point)
 
 
 def source_document_of(payment_name: str | None) -> str | None:
@@ -138,6 +176,19 @@ def _assert_filters(filters: dict) -> None:
 	)
 	if not account or account.company != filters["company"]:
 		frappe.throw(_("حساب انتخاب‌شده به این شرکت تعلق ندارد."))
+	from smartprocess_erpnext_accounting.smartprocess_accounting.integrity.conversion_guard import (
+		assert_ledger_account_safe,
+	)
+
+	assert_ledger_account_safe(
+		filters["company"],
+		filters["account"],
+		party_type=filters["party_type"],
+		party=filters["party"],
+		currency=filters.get("currency") or account.account_currency,
+		master_type=account.account_type,
+		label=_("Party Account"),
+	)
 	expected = "Receivable" if filters["party_type"] == "Customer" else "Payable"
 	if account.account_type != expected:
 		frappe.throw(_("نوع حساب با نوع طرف‌حساب سازگار نیست."))
@@ -171,6 +222,23 @@ def _plain(row) -> dict:
 	data.pop("parentfield", None)
 	data.pop("doctype", None)
 	return data
+
+
+def _lock_allocation_documents(allocations) -> None:
+	"""Lock every voucher/invoice row the reconciliation will update, sorted."""
+	lockable = ("Payment Entry", "Journal Entry", "Sales Invoice", "Purchase Invoice")
+	pairs = set()
+	for row in allocations or []:
+		for type_field, no_field in (
+			("reference_type", "reference_name"),
+			("invoice_type", "invoice_number"),
+		):
+			doctype = row.get(type_field) if isinstance(row, dict) else getattr(row, type_field, None)
+			name = row.get(no_field) if isinstance(row, dict) else getattr(row, no_field, None)
+			if doctype in lockable and name:
+				pairs.add((doctype, name))
+	for doctype, name in sorted(pairs):
+		frappe.db.sql(f"select name from `tab{doctype}` where name=%s for update", name)
 
 
 def _lock_account(account: str) -> None:

@@ -257,6 +257,43 @@ function spToggleShareholderChildren(frm) {
 	}
 }
 
+function spHealthCheckLines(report) {
+	const message = report || {};
+	const summary = message.summary || {};
+	const companies = (message.companies || []).join(", ") || "-";
+	const lines = [
+		`${__("شرکت‌ها")}: ${companies}`,
+		`${__("وضعیت")}: ${message.ok ? __("سالم") : __("نیازمند بررسی")}`,
+		`${__("مجموع موارد")}: ${summary.total ?? 0}`,
+	];
+	for (const [key, value] of Object.entries(summary)) {
+		if (key !== "total") {
+			lines.push(`${key}: ${value}`);
+		}
+	}
+	return spEscape(lines.join("\n"));
+}
+
+function spRunAccountingHealthCheck() {
+	frappe.call({
+		method: "smartprocess_erpnext_accounting.smartprocess_accounting.integrity.health.run_accounting_health_check",
+		type: "POST",
+		freeze: true,
+		freeze_message: __("در حال بررسی سلامت حسابداری..."),
+		callback(response) {
+			const report = response && response.message;
+			if (!report) {
+				return;
+			}
+			frappe.msgprint({
+				title: __("گزارش سلامت حسابداری"),
+				indicator: report.ok ? "green" : "orange",
+				message: `<pre style="white-space: pre-wrap">${spHealthCheckLines(report)}</pre>`,
+			});
+		},
+	});
+}
+
 if (typeof frappe !== "undefined") {
 	frappe.ui.form.on("SmartProcess Accounting Settings", {
 		setup(frm) {
@@ -280,6 +317,9 @@ if (typeof frappe !== "undefined") {
 		refresh(frm) {
 			spToggleShareholderChildren(frm);
 			spRenderCrossAppImpact(frm);
+			if (frm.fields_dict.accounting_health_check_last_run) {
+				frm.add_custom_button(__("بررسی سلامت حسابداری"), spRunAccountingHealthCheck, __("عملیات"));
+			}
 		},
 		enable_shareholder_accounting(frm) {
 			spToggleShareholderChildren(frm);
@@ -293,5 +333,11 @@ if (typeof frappe !== "undefined") {
 }
 
 if (typeof module === "object" && module.exports) {
-	module.exports = { spDefaultAccountFilters, spSyncBootFlags, spRenderCrossAppImpact, spToggleShareholderChildren };
+	module.exports = {
+		spDefaultAccountFilters,
+		spSyncBootFlags,
+		spRenderCrossAppImpact,
+		spToggleShareholderChildren,
+		spHealthCheckLines,
+	};
 }

@@ -195,18 +195,33 @@ class TestIncompleteOperationRules(unittest.TestCase):
 		self.assertNotIn("Journal Entry", str(hooks.company_data_to_be_ignored))
 		for doctype in ("Sales Invoice", "Purchase Invoice", "Journal Entry", "Payment Entry"):
 			self.assertNotIn("incomplete_operation_rules", str(events.get(doctype)))
-		# Standard vouchers only receive the native backend integrity guards.
+		# Standard vouchers only receive the native backend guards and the
+		# permanent accounting integrity lifecycle hooks.
 		guards = {
 			"before_insert",
 			"before_cancel",
 			"before_update_after_submit",
 			"on_trash",
 		}
-		self.assertEqual(set(events["Journal Entry"]), guards | {"before_validate", "validate"})
-		self.assertEqual(set(events["Payment Entry"]), guards)
+		integrity_events = {"before_submit", "on_submit", "on_cancel"}
+		self.assertEqual(
+			set(events["Journal Entry"]),
+			guards | integrity_events | {"before_validate", "validate"},
+		)
+		self.assertEqual(set(events["Payment Entry"]), guards | integrity_events)
 		for doctype in ("Journal Entry", "Payment Entry"):
 			for event in guards:
-				self.assertIn("native_backend.guards.", events[doctype][event])
+				handlers = (
+					events[doctype][event]
+					if isinstance(events[doctype][event], list)
+					else [events[doctype][event]]
+				)
+				self.assertTrue(any("native_backend.guards." in handler for handler in handlers), event)
+			for event in ("before_cancel", "before_update_after_submit"):
+				handlers = events[doctype][event]
+				self.assertTrue(any("integrity.posting_guard." in handler for handler in handlers), event)
+			for event in ("before_submit", "on_submit", "on_cancel"):
+				self.assertIn("integrity.posting_guard.", events[doctype][event])
 		self.assertNotIn("Sales Invoice", {
 			doctype for doctype, events_map in events.items()
 			if any("native_backend.guards." in value for value in events_map.values())

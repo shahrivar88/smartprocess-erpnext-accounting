@@ -72,7 +72,16 @@ def submit_journal_offset(payload):
 @frappe.whitelist(methods=["POST"])
 def require_settlement_access():
 	_assert_settlement_read()
-	return {"ok": 1}
+	return {"ok": 1, "company": _default_company()}
+
+
+def _default_company():
+	"""An authorized Company for the initial selector; User Permissions apply."""
+	default = frappe.defaults.get_user_default("Company")
+	if default and frappe.has_permission("Company", "read", doc=default):
+		return default
+	companies = frappe.get_list("Company", pluck="name", limit_page_length=1, order_by="name asc")
+	return companies[0] if companies else ""
 
 
 def _assert_settlement_read() -> None:

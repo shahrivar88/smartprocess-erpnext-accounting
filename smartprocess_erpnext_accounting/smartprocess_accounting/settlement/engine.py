@@ -35,6 +35,18 @@ def post_via_payment_entry(doc) -> bool:
 	leg = settlement_leg(doc)
 	if isinstance(leg, SettlementSkip):
 		return False
+	from smartprocess_erpnext_accounting.smartprocess_accounting.integrity.conversion_guard import (
+		assert_ledger_account_safe,
+	)
+
+	assert_ledger_account_safe(
+		leg.company,
+		leg.party_account,
+		party_type=leg.party_type,
+		party=leg.party,
+		currency=leg.party_currency,
+		label=_("Party Account"),
+	)
 	from smartprocess_erpnext_accounting.smartprocess_accounting.native_backend.links import (
 		assert_source_unposted,
 		atomic as run_atomically,
@@ -125,7 +137,18 @@ def find_settlement_payment_entry(source_name, include_cancelled=False):
 
 def load_open_invoices(leg):
 	from erpnext.accounts.utils import get_outstanding_invoices
+	from smartprocess_erpnext_accounting.smartprocess_accounting.integrity.conversion_guard import (
+		assert_ledger_account_safe,
+	)
 
+	assert_ledger_account_safe(
+		leg.company,
+		leg.party_account,
+		party_type=leg.party_type,
+		party=leg.party,
+		currency=leg.party_currency,
+		label=_("Party Account"),
+	)
 	expected = INVOICE_TYPES[leg.party_type]
 	ple = frappe.qb.DocType("Payment Ledger Entry")
 	rows = get_outstanding_invoices(

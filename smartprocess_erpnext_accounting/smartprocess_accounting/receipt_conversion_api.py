@@ -582,22 +582,27 @@ def _optional_decimal(value) -> Decimal | None:
 
 def _party_titles(legs: list[dict]) -> dict:
 	"""``{party_type: {party: title}}`` for the parties the grid shows."""
-	titles: dict = {}
+	pairs = []
+	shape: dict = {}
 	for prefix in ("source", "target"):
 		for leg in legs:
 			party_type, party = leg.get(f"{prefix}_party_type"), leg.get(f"{prefix}_party")
-			if party_type and party and party not in titles.get(party_type, {}):
-				titles.setdefault(party_type, {})[party] = _party_title(party_type, party)
+			if party_type and party and party not in shape.get(party_type, {}):
+				shape.setdefault(party_type, set()).add(party)
+				pairs.append((party_type, party))
+	from smartprocess_erpnext_accounting.smartprocess_accounting.party_titles import party_titles
+
+	resolved = party_titles(pairs)
+	titles: dict = {}
+	for party_type, party in pairs:
+		titles.setdefault(party_type, {})[party] = resolved.get((party_type, party), party)
 	return titles
 
 
 def _party_title(party_type: str, party: str) -> str:
-	from smartprocess_erpnext_accounting.smartprocess_accounting.v2_api import PARTY_DISPLAY_FIELDS
+	from smartprocess_erpnext_accounting.smartprocess_accounting.party_titles import party_title
 
-	title_field = PARTY_DISPLAY_FIELDS.get(party_type) or frappe.get_meta(party_type).title_field
-	if not title_field or not frappe.has_permission(party_type, "read", doc=party):
-		return party
-	return frappe.db.get_value(party_type, party, title_field) or party
+	return party_title(party_type, party)
 
 
 def _usable_target(row, company: str, target_currency: str) -> bool:
