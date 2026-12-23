@@ -97,29 +97,71 @@ doctype_js = {
 	"Shareholder": "public/js/shareholder.js",
 }
 
+_INTEGRITY = "smartprocess_erpnext_accounting.smartprocess_accounting.integrity"
+
 doc_events = {
+	"Account": {
+		"before_validate": f"{_INTEGRITY}.account_guard.guard_account_before_validate",
+		"validate": f"{_INTEGRITY}.account_guard.guard_account_validate",
+		"on_trash": f"{_INTEGRITY}.account_guard.guard_account_trash",
+	},
 	"Sales Invoice": {
 		"before_validate": "smartprocess_erpnext_accounting.smartprocess_accounting.sales_invoice_default_account.set_default_receivable_account",
 		"validate": "smartprocess_erpnext_accounting.smartprocess_accounting.invoice_conversion_rate.validate_conversion_rate",
-		"before_submit": "smartprocess_erpnext_accounting.smartprocess_accounting.receivable_account_currency.validate_receivable_account_currency",
+		"before_submit": [
+			f"{_INTEGRITY}.posting_guard.before_submit_guard",
+			"smartprocess_erpnext_accounting.smartprocess_accounting.receivable_account_currency.validate_receivable_account_currency",
+		],
+		"on_submit": f"{_INTEGRITY}.posting_guard.after_submit_guard",
+		"before_cancel": f"{_INTEGRITY}.posting_guard.before_cancel_guard",
+		"on_cancel": f"{_INTEGRITY}.posting_guard.after_cancel_guard",
 	},
 	"Purchase Invoice": {
 		"before_validate": "smartprocess_erpnext_accounting.smartprocess_accounting.purchase_invoice_default_account.set_default_payable_account",
 		"validate": "smartprocess_erpnext_accounting.smartprocess_accounting.invoice_conversion_rate.validate_conversion_rate",
+		"before_submit": f"{_INTEGRITY}.posting_guard.before_submit_guard",
+		"on_submit": f"{_INTEGRITY}.posting_guard.after_submit_guard",
+		"before_cancel": f"{_INTEGRITY}.posting_guard.before_cancel_guard",
+		"on_cancel": f"{_INTEGRITY}.posting_guard.after_cancel_guard",
 	},
 	"Journal Entry": {
 		"before_validate": "smartprocess_erpnext_accounting.smartprocess_accounting.common_party_journal.align_common_party_rates",
 		"validate": "smartprocess_erpnext_accounting.smartprocess_accounting.journal_entry_party.validate_disabled_parties",
 		"before_insert": "smartprocess_erpnext_accounting.smartprocess_accounting.native_backend.guards.guard_native_amend",
-		"before_cancel": "smartprocess_erpnext_accounting.smartprocess_accounting.native_backend.guards.guard_native_cancel",
-		"before_update_after_submit": "smartprocess_erpnext_accounting.smartprocess_accounting.native_backend.guards.guard_native_update",
+		"before_submit": f"{_INTEGRITY}.posting_guard.before_submit_guard",
+		"on_submit": f"{_INTEGRITY}.posting_guard.after_submit_guard",
+		"before_cancel": [
+			"smartprocess_erpnext_accounting.smartprocess_accounting.native_backend.guards.guard_native_cancel",
+			f"{_INTEGRITY}.posting_guard.before_cancel_guard",
+		],
+		"on_cancel": f"{_INTEGRITY}.posting_guard.after_cancel_guard",
+		"before_update_after_submit": [
+			"smartprocess_erpnext_accounting.smartprocess_accounting.native_backend.guards.guard_native_update",
+			f"{_INTEGRITY}.posting_guard.before_reconciliation_update",
+		],
 		"on_trash": "smartprocess_erpnext_accounting.smartprocess_accounting.native_backend.guards.guard_native_trash",
 	},
 	"Payment Entry": {
 		"before_insert": "smartprocess_erpnext_accounting.smartprocess_accounting.native_backend.guards.guard_native_amend",
-		"before_cancel": "smartprocess_erpnext_accounting.smartprocess_accounting.native_backend.guards.guard_native_cancel",
-		"before_update_after_submit": "smartprocess_erpnext_accounting.smartprocess_accounting.native_backend.guards.guard_native_update",
+		"before_submit": f"{_INTEGRITY}.posting_guard.before_submit_guard",
+		"on_submit": f"{_INTEGRITY}.posting_guard.after_submit_guard",
+		"before_cancel": [
+			"smartprocess_erpnext_accounting.smartprocess_accounting.native_backend.guards.guard_native_cancel",
+			f"{_INTEGRITY}.posting_guard.before_cancel_guard",
+		],
+		"on_cancel": f"{_INTEGRITY}.posting_guard.after_cancel_guard",
+		"before_update_after_submit": [
+			"smartprocess_erpnext_accounting.smartprocess_accounting.native_backend.guards.guard_native_update",
+			f"{_INTEGRITY}.posting_guard.before_reconciliation_update",
+		],
 		"on_trash": "smartprocess_erpnext_accounting.smartprocess_accounting.native_backend.guards.guard_native_trash",
+	},
+	"Unreconcile Payment": {
+		"before_submit": f"{_INTEGRITY}.posting_guard.before_unreconcile_submit",
+		"on_submit": f"{_INTEGRITY}.posting_guard.after_unreconcile_submit",
+	},
+	"Payment Reconciliation": {
+		"reconcile": f"{_INTEGRITY}.posting_guard.after_payment_reconciliation",
 	},
 	"Shareholder": {
 		"validate": "smartprocess_erpnext_accounting.smartprocess_accounting.shareholder_accounting.validate_shareholder",
@@ -128,5 +170,11 @@ doc_events = {
 		"validate": "smartprocess_erpnext_accounting.smartprocess_accounting.company_deletion_guard.validate_transaction_deletion_record",
 		"before_submit": "smartprocess_erpnext_accounting.smartprocess_accounting.company_deletion_guard.validate_transaction_deletion_record",
 	},
+}
+
+scheduler_events = {
+	"daily": [
+		f"{_INTEGRITY}.health.run_scheduled_accounting_health_check",
+	],
 }
 

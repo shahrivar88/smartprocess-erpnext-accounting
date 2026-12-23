@@ -20,7 +20,10 @@ const spReceiptSummary = {
 			receipt_payer_exchange_rate: doc.receipt_payer_exchange_rate,
 			receipt_payer_account: doc.receipt_payer_account,
 			receipt_credit_currency: doc.receipt_credit_currency,
-			operational_pairs: (doc[spReceiptConfig.TABLE] || []).map((row) => ({
+			// An untouched placeholder row never reaches the preview or totals.
+			operational_pairs: (doc[spReceiptConfig.TABLE] || [])
+				.filter((row) => !this.isUntouchedRow(row, doc))
+				.map((row) => ({
 				doctype: row.doctype,
 				name: row.name,
 				receipt_posting_date: row.receipt_posting_date,
@@ -31,6 +34,20 @@ const spReceiptSummary = {
 				...Object.fromEntries(["account", "amount", "exchange_rate", "description"].map((name) => [field(name), row[field(name)]])),
 			})),
 		};
+	},
+
+	isUntouchedRow(row, doc) {
+		if (spReceiptValidation.rowHasUserContent(row, doc)) return false;
+		const rateField = spReceiptConfig.rowField(doc, "exchange_rate");
+		const rate = row?.[rateField];
+		if (rate !== null && rate !== undefined && rate !== "") {
+			const autoRate = spReceiptConfig.isBasePayer(doc)
+				? 1
+				: (spReceiptConfig.isSameCurrency(doc) && doc.receipt_payer_exchange_rate
+					? Number(doc.receipt_payer_exchange_rate) : null);
+			if (autoRate === null || Number(rate) !== Number(autoRate)) return false;
+		}
+		return !Number(row?.payment_fee);
 	},
 
 	canPreview(frm) {

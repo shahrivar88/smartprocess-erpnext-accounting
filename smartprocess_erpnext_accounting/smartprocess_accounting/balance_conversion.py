@@ -273,11 +273,20 @@ class BalanceConversionService:
 					)
 				if share.rate is None:
 					_target_error(index, _("No exchange rate can reproduce the exact Company-currency amount."))
+				from smartprocess_erpnext_accounting.smartprocess_accounting.integrity.conversion_guard import (
+					assert_effective_exchange_rate,
+				)
+
+				assert_effective_exchange_rate(base, share, self.company_places, label=_("Target row {0}").format(index))
 				leg = self.doc.append("legs", self._leg_values(balance_source, base, rate, share, row))
 				set_new_name(leg)
 				self.postings.append(LegPosting(leg, balance_source.source, base, share.amount, share.rate))
 
 	def _off_balance_source(self) -> SourceLeg:
+		from smartprocess_erpnext_accounting.smartprocess_accounting.integrity.conversion_guard import (
+			assert_ledger_account_safe,
+		)
+
 		doc = self.doc
 		choice = doc.get("off_balance_side")
 		if choice not in BALANCE_SIDE.values():
@@ -285,6 +294,15 @@ class BalanceConversionService:
 		account = validate_account(doc.source_account, doc.company)
 		if account.account_currency != self.company_currency:
 			frappe.throw(_("Source Account must be in the Company currency {0}.").format(self.company_currency))
+		assert_ledger_account_safe(
+			doc.company,
+			doc.source_account,
+			party_type=doc.source_party_type,
+			party=doc.source_party,
+			currency=self.company_currency,
+			master_type=account.account_type,
+			label=_("Source Account"),
+		)
 		validate_party(doc.source_party_type, doc.source_party, account.account_type)
 		validate_party_ledger_currency(doc.source_party_type, doc.source_party, doc.company, self.company_currency)
 		return SourceLeg(
@@ -315,6 +333,11 @@ class BalanceConversionService:
 				_target_error(index, _("Conversion Amount is too small: the Target Amount rounds to zero."))
 			if share.rate is None:
 				_target_error(index, _("No exchange rate can reproduce the exact Company-currency amount."))
+			from smartprocess_erpnext_accounting.smartprocess_accounting.integrity.conversion_guard import (
+				assert_effective_exchange_rate,
+			)
+
+			assert_effective_exchange_rate(amount, share, self.company_places, label=_("Target row {0}").format(index))
 			leg = self.doc.append("legs", self._off_balance_leg_values(source, amount, rate, share, row))
 			set_new_name(leg)
 			self.postings.append(LegPosting(leg, source, amount, share.amount, share.rate))

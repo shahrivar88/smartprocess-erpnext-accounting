@@ -16,6 +16,23 @@ const spReceiptRowEvents = {
 		}
 	},
 
+	// One empty editable row on a genuinely new flow document. Existing,
+	// amended, populated, source-generated and read-only documents are untouched.
+	ensureInitialRow(frm, isFlow) {
+		const state = spReceiptForm.state(frm);
+		if (state.initialRowSeeded || !isFlow || frm.doc.docstatus !== 0) return;
+		const isNew = typeof frm.is_new === "function" ? frm.is_new() : Boolean(frm.doc.__islocal);
+		if (!isNew || frm.doc.amended_from) return;
+		if ((frm.doc[spReceiptConfig.TABLE] || []).length) {
+			state.initialRowSeeded = true;
+			return;
+		}
+		state.initialRowSeeded = true;
+		if (typeof frm.add_child !== "function") return;
+		frm.add_child(spReceiptConfig.TABLE, {});
+		frm.refresh_field?.(spReceiptConfig.TABLE);
+	},
+
 	async initializeRows(frm) {
 		if (frm.doc.docstatus !== 0) {
 			return;

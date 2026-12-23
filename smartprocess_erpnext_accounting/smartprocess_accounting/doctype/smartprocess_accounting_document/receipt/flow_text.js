@@ -18,13 +18,13 @@ const spFlowText = {
 	},
 	// Transfer starts as the Receipt wording so it can change on its own later.
 	Transfer: {
-		sections: { pairs_section: "پرداخت‌کنندگان", operational_pairs: "ردیف‌های انتقال" },
+		sections: { pairs_section: "پرداخت‌کنندگان", operational_pairs: "ردیف‌های تهاتر" },
 		header: {},
 		rows: { receipt_recipient_type: "نوع پرداخت‌کننده", receipt_recipient: "پرداخت‌کننده", account: "معین پرداخت‌کننده" },
 		summaryTitle: "مجموع واریزی به دریافت‌کننده",
 		headerCurrency: "ارز دریافت‌کننده",
 		headerAmount: "مبلغ دریافت‌کننده",
-		incomplete: "انتقال کامل نیست",
+		incomplete: "تهاتر کامل نیست",
 		currencyChange:
 			"ارز پرداخت‌کننده از {0} به {1} تغییر می‌کند. پرداخت‌کننده، معین و نرخ ارز {2} ردیفِ پرشده با ارز قبلی پاک می‌شود؛ نوع پرداخت‌کننده، مبلغ و تاریخ ردیف‌ها می‌ماند. ادامه می‌دهید؟",
 		operationChange:

@@ -55,8 +55,13 @@ function make_listview(can_create) {
 	);
 	assert.deepEqual(
 		config.options.map((option) => option.label),
-		["انتقال", "دریافت", "پرداخت", "تهاتر", "همه عملیات"],
+		["تهاتر", "دریافت", "پرداخت", "انتقال", "همه عملیات"],
 	);
+	assert.equal(settings.formatters.operation_type("Transfer"), "تهاتر");
+	assert.equal(settings.formatters.operation_type("Netting"), "انتقال");
+	assert.equal(settings.formatters.operation_type("Receipt"), "دریافت");
+	assert.equal(settings.formatters.operation_type("Payment"), "پرداخت");
+	assert.deepEqual(settings.filters, [["SmartProcess Accounting Document", "docstatus", "!=", 2]]);
 }
 
 // The status quick filter uses the standard docstatus values and the same strip.
@@ -91,4 +96,111 @@ function make_listview(can_create) {
 	assert.equal(calls.length, 0);
 }
 
-console.log("accounting document list tests passed");
+function list_for_titles(rows) {
+	const cells = [];
+	for (const row of rows) {
+		for (const field of ["payer_party", "receiver_party"]) {
+			cells.push({
+				dataset: { spPartyRow: row.name, spPartyField: field },
+				textContent: row[field] || "",
+			});
+		}
+	}
+	return {
+		data: rows,
+		$result: {
+			find() {
+				return { each(fn) { for (const cell of cells) fn.call(cell); } };
+			},
+		},
+		cells,
+	};
+}
+
+function title_row(name) {
+	return { name, payer_party: `P-${name}`, receiver_party: `R-${name}` };
+}
+
+async function with_title_batches(lengths, loader, check) {
+	const original = frappe.xcall;
+	const calls = [];
+	let listview;
+	frappe.xcall = async (method, args) => {
+		calls.push(args.document_names);
+		return loader ? loader(args.document_names, calls.length - 1) : {};
+	};
+	globalThis.frappe.xcall = frappe.xcall;
+	try {
+		for (const length of lengths) {
+			calls.length = 0;
+			const rows = Array.from({ length }, (_, index) => title_row(`D${index}`));
+			listview = list_for_titles(rows);
+			await settings.refresh(listview);
+			check(length, calls, listview, rows);
+		}
+	} finally {
+		frappe.xcall = original;
+		globalThis.frappe.xcall = original;
+	}
+}
+
+(async () => {
+	await with_title_batches([20, 100, 101, 500, 1000, 2500], null, (length, calls, listview, rows) => {
+		assert.equal(calls.length, Math.ceil(length / 100), `batch count for ${length}`);
+		assert.ok(calls.every((batch) => batch.length > 0 && batch.length <= 100), `batch size for ${length}`);
+		assert.equal(calls.flat().length, length, `no duplicate names for ${length}`);
+	});
+	await with_title_batches([101], (batch) => Object.fromEntries(batch.map((name) => [name, {
+		payer_party: `payer-${name}`, receiver_party: `receiver-${name}`,
+	}])), (_length, calls, listview, rows) => {
+		const first = listview.cells.find((cell) => cell.dataset.spPartyRow === "D0" && cell.dataset.spPartyField === "payer_party");
+		const last = listview.cells.find((cell) => cell.dataset.spPartyRow === "D100" && cell.dataset.spPartyField === "receiver_party");
+		assert.equal(first.textContent, "payer-D0", "titles merge across batches");
+		assert.equal(last.textContent, "receiver-D100", "the last batch renders titles");
+	});
+	// A failed batch leaves stored IDs in place while later batches still apply.
+	await with_title_batches([201], (batch, index) => {
+		if (index === 0) throw new Error("denied");
+		return Object.fromEntries(batch.map((name) => [name, { payer_party: `ok-${name}` }]));
+	}, (_length, _calls, listview) => {
+		const failed = listview.cells.find((cell) => cell.dataset.spPartyRow === "D0" && cell.dataset.spPartyField === "payer_party");
+		const good = listview.cells.find((cell) => cell.dataset.spPartyRow === "D150" && cell.dataset.spPartyField === "payer_party");
+		assert.equal(failed.textContent, "P-D0", "failed batch keeps the stored ID");
+		assert.equal(good.textContent, "ok-D150", "successful batch still renders");
+	});
+	// A stale refresh cannot overwrite the titles of the new row set.
+	{
+		const original = frappe.xcall;
+		let resolveFirst;
+		let call = 0;
+		frappe.xcall = (method, args) => {
+			call += 1;
+			if (call === 1) return new Promise((resolve) => { resolveFirst = resolve; });
+			return Promise.resolve(Object.fromEntries(args.document_names.map((name) => [name, { payer_party: `new-${name}` }])));
+		};
+		globalThis.frappe.xcall = frappe.xcall;
+		try {
+			const oldRows = [title_row("OLD")];
+			const listview = list_for_titles(oldRows);
+			const first = settings.refresh(listview);
+			const newRows = [title_row("NEW")];
+			const secondView = list_for_titles(newRows);
+			listview.data = secondView.data;
+			listview.$result = secondView.$result;
+			listview.cells = secondView.cells;
+			const second = settings.refresh(listview);
+			await second;
+			resolveFirst({ OLD: { payer_party: "old-title" } });
+			await first;
+			assert.equal(listview.cells[0].textContent, "new-NEW", "the old response does not overwrite the new rows");
+			assert.equal(oldRows[0].payer_party, "P-OLD", "stored IDs are never mutated");
+		} finally {
+			frappe.xcall = original;
+			globalThis.frappe.xcall = original;
+		}
+	}
+	console.log("accounting document list tests passed");
+})().catch((error) => {
+	console.error(error);
+	process.exitCode = 1;
+});

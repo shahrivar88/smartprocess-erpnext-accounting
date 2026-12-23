@@ -26,3 +26,14 @@
 .sp-operation-list .list-row-col[data-fieldname="receiver_exchange_rate"] {
 	white-space: nowrap;
 }
+
+.sp-settle-filter-label {
+	display: block;
+	margin-bottom: 2px;
+	font-size: 11px;
+	line-height: 1.2;
+}
+
+.sp-settle-body {
+	padding-top: 8px;
+}

@@ -68,6 +68,7 @@ const spReceiptForm = {
 				payerTypeOptions: null,
 				numberSettings: null,
 				operationType: frm.doc.operation_type || "",
+				initialRowSeeded: false,
 			};
 		}
 		return frm.__sp_receipt;
@@ -96,7 +97,7 @@ const spReceiptForm = {
 	},
 
 	applyOperationTypeOptions(frm) {
-		frm.set_df_property("operation_type", "options", spReceiptConfig.operationTypeOptions(frm.doc));
+		frm.set_df_property("operation_type", "options", spReceiptConfig.operationTypeChoices(frm.doc));
 	},
 
 	async refresh(frm) {
@@ -108,6 +109,7 @@ const spReceiptForm = {
 		}
 		spReceiptHeader.configure(frm, isFlow);
 		this.configureGrid(frm, isFlow);
+		spReceiptRowEvents.ensureInitialRow(frm, isFlow);
 		await spReceiptTableType.initialize(frm);
 		if (!isFlow) {
 			frm.fields_dict.receipt_summary?.$wrapper.empty();
@@ -125,15 +127,12 @@ const spReceiptForm = {
 		spReceiptSettlement.refresh(frm);
 		await spReceiptPartyTitles.loadPartyTitles(frm);
 	},
-
-
 	validate(frm) {
 		if (!spReceiptConfig.isFlow(frm.doc)) {
 			return;
 		}
 		return spReceiptValidation.validateSave(frm);
 	},
-
 	configureGrid(frm, isFlow) {
 		const field = frm.fields_dict[spReceiptConfig.TABLE];
 		const grid = field?.grid;

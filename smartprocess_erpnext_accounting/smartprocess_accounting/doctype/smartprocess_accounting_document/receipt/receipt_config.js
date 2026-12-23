@@ -62,12 +62,32 @@ const spReceiptConfig = {
 	// New documents only offer the live accounting operations.
 	ACTIVE_OPERATIONS: ["Transfer", "Receipt", "Payment", "Netting"],
 
-	operationTypeOptions(doc) {
+	// Display labels only; stored values stay Transfer and Netting.
+	OPERATION_LABELS: {
+		Transfer: "تهاتر",
+		Receipt: "دریافت",
+		Payment: "پرداخت",
+		Netting: "انتقال",
+		"Currency Conversion": "تبدیل ارز",
+	},
+
+	operationValues(doc) {
 		const current = doc?.operation_type || "";
 		if (!current || this.ACTIVE_OPERATIONS.includes(current)) {
-			return this.ACTIVE_OPERATIONS.join("\n");
+			return [...this.ACTIVE_OPERATIONS];
 		}
-		return `${this.ACTIVE_OPERATIONS.join("\n")}\n${current}`;
+		return [...this.ACTIVE_OPERATIONS, current];
+	},
+
+	operationTypeOptions(doc) {
+		return this.operationValues(doc).join("\n");
+	},
+
+	operationTypeChoices(doc) {
+		return this.operationValues(doc).map((value) => ({
+			value,
+			label: this.OPERATION_LABELS[value] || value,
+		}));
 	},
 
 	rowSide(doc) {

@@ -87,11 +87,18 @@ TABS = {
 		"show_shareholder_in_party_explorer",
 		"cross_app_impact_html",
 	],
-	"پیشرفته": ["enable_templates", DEPRECATED, "allow_cancelled_document_deletion"],
+	"پیشرفته": [
+		"enable_templates",
+		DEPRECATED,
+		"allow_cancelled_document_deletion",
+		"enable_periodic_accounting_health_check",
+		"accounting_health_check_frequency",
+		"accounting_health_check_last_run",
+	],
 }
 SIDEBAR_LABELS = [
 	"خانه",
-	"انتقال",
+	"عملیات بانکی",
 	"تبدیل ارز",
 	"گردش حساب",
 	"تطبیق و تسویه",
@@ -329,7 +336,7 @@ class TestModuleNavigation(unittest.TestCase):
 			index for index, row in enumerate(rows[start + 1 :], start + 1) if row["type"] == "Section Break"
 		)
 		links = [row["label"] for row in rows[start + 1 : end] if row["type"] == "Link"]
-		self.assertEqual(links, ["انتقال", "تبدیل ارز"])
+		self.assertEqual(links, ["عملیات بانکی", "تبدیل ارز"])
 		# The three removed entries stay reachable through the list's Type filter.
 		for retired in ("همه عملیات", "دریافت", "پرداخت"):
 			self.assertNotIn(retired, [item[0] for item in navigation.SIDEBAR_ITEMS])

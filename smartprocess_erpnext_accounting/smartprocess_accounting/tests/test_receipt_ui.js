@@ -1048,6 +1048,15 @@ test("33 Shareholder stays out of new documents until both settings flags are on
 });
 
 test("32 new documents offer Transfer, Receipt, Payment and Netting in that order", () => {
+	assert.deepEqual(spReceiptConfig.operationTypeChoices({}), [
+		{ value: "Transfer", label: "تهاتر" },
+		{ value: "Receipt", label: "دریافت" },
+		{ value: "Payment", label: "پرداخت" },
+		{ value: "Netting", label: "انتقال" },
+	]);
+	assert.deepEqual(spReceiptConfig.operationTypeChoices({ operation_type: "Currency Conversion" }).at(-1), {
+		value: "Currency Conversion", label: "تبدیل ارز",
+	});
 	assert.equal(spReceiptConfig.operationTypeOptions({}), "Transfer\nReceipt\nPayment\nNetting");
 	assert.equal(spReceiptConfig.operationTypeOptions({ operation_type: "Receipt" }), "Transfer\nReceipt\nPayment\nNetting");
 	assert.equal(spReceiptConfig.operationTypeOptions({ operation_type: "Payment" }), "Transfer\nReceipt\nPayment\nNetting");
@@ -1206,6 +1215,56 @@ test("saved columns cannot bring back row type or suppress the Payment fee", () 
 		assert.deepEqual(explicit.map(df => df.fieldname), payment ? [amount, "payment_fee"] : [amount]);
 		if (payment) assert.equal(explicit[1].width, 112);
 	}
+});
+
+test("placeholder row never reaches preview payload and seeding happens only for a new flow document", () => {
+	const placeholder = row("ph-1", { receipt_recipient_type: "Customer", receipt_currency: "IRR", receipt_posting_date: "2026-10-05" });
+	const filled = row("ph-2", { receipt_recipient_type: "Customer", receipt_recipient: "C1", credit_account: "Debtors", credit_amount: 10 });
+	const doc = { operation_type: "Receipt", docstatus: 0, operational_pairs: [placeholder, filled], receipt_credit_currency: "IRR" };
+	const payload = spReceiptSummary.payload(doc);
+	assert.deepEqual(payload.operational_pairs.map((entry) => entry.name), ["ph-2"]);
+	assert.equal(placeholder.receipt_recipient, undefined, "the stored placeholder is not rewritten");
+	const added = [];
+	const newFrm = {
+		doc: { operation_type: "Receipt", docstatus: 0, __islocal: 1, operational_pairs: [] },
+		is_new: () => true,
+		add_child(table, values) { added.push([table, values]); this.doc[table].push({ ...values, name: `new-${added.length}` }); },
+		refresh_field() {},
+	};
+	spReceiptRowEvents.ensureInitialRow(newFrm, true);
+	spReceiptRowEvents.ensureInitialRow(newFrm, true);
+	assert.equal(added.length, 1, "refresh or repeated refresh never duplicates the initial row");
+	assert.equal(newFrm.doc.operational_pairs.length, 1);
+	const amended = {
+		doc: { operation_type: "Receipt", docstatus: 0, __islocal: 1, amended_from: "OLD", operational_pairs: [] },
+		is_new: () => true,
+		add_child() { throw new Error("must not add an empty row to an amended document"); },
+	};
+	spReceiptRowEvents.ensureInitialRow(amended, true);
+	const existing = {
+		doc: { operation_type: "Receipt", docstatus: 0, __islocal: 0, operational_pairs: [] },
+		is_new: () => false,
+		add_child() { throw new Error("must not add an empty row to an existing document"); },
+	};
+	spReceiptRowEvents.ensureInitialRow(existing, true);
+	const populated = {
+		doc: { operation_type: "Receipt", docstatus: 0, __islocal: 1, operational_pairs: [filled] },
+		is_new: () => true,
+		add_child() { throw new Error("must not add a row when rows exist"); },
+	};
+	spReceiptRowEvents.ensureInitialRow(populated, true);
+	const readOnly = {
+		doc: { operation_type: "Receipt", docstatus: 1, __islocal: 1, operational_pairs: [] },
+		is_new: () => true,
+		add_child() { throw new Error("must not add a row to a submitted document"); },
+	};
+	spReceiptRowEvents.ensureInitialRow(readOnly, true);
+	const netting = {
+		doc: { operation_type: "Netting", docstatus: 0, __islocal: 1, operational_pairs: [] },
+		is_new: () => true,
+		add_child() { throw new Error("must not add a row to a table-less Netting form"); },
+	};
+	spReceiptRowEvents.ensureInitialRow(netting, false);
 });
 
 test("modules stay small and are included by the form", () => {

@@ -234,11 +234,23 @@ class ReceiptConversionService:
 			set_new_name(leg)
 
 	def _apply_source(self, leg, source: SourceLeg, *, lock: bool) -> tuple[Decimal, Decimal]:
+		from smartprocess_erpnext_accounting.smartprocess_accounting.integrity.conversion_guard import (
+			assert_ledger_account_safe,
+		)
+
 		doc = self.doc
 		if source.company != doc.company:
 			_leg_error(leg, _("Source ledger Company does not match the Conversion Company."))
 		if source.account_currency != self.company_currency:
 			_leg_error(leg, _("Only Company-currency ({0}) source sides can be converted.").format(self.company_currency))
+		assert_ledger_account_safe(
+			source.company,
+			source.account,
+			party_type=source.party_type,
+			party=source.party,
+			currency=source.account_currency,
+			label=_("Source Account"),
+		)
 		if getdate(doc.posting_date) < getdate(source.posting_date):
 			_leg_error(leg, _("Posting Date cannot be before the source posting date {0}.").format(source.posting_date))
 		consumption = source_consumption(source, lock=lock)
@@ -291,6 +303,11 @@ class ReceiptConversionService:
 			_leg_error(leg, _("Conversion Amount is too small: the Target Amount rounds to zero."))
 		if share.rate is None:
 			_leg_error(leg, _("No exchange rate can reproduce the exact Company-currency amount."))
+		from smartprocess_erpnext_accounting.smartprocess_accounting.integrity.conversion_guard import (
+			assert_effective_exchange_rate,
+		)
+
+		assert_effective_exchange_rate(amount, share, self.company_places, label=_("Leg {0}").format(leg.idx))
 		leg.update(
 			{
 				"target_amount": decimal_text(share.amount),
@@ -314,6 +331,10 @@ class ReceiptConversionService:
 
 def validate_target(company: str, target_currency: str, row, fail) -> None:
 	"""Target Account and optional Party of a Leg or a Balance header, in the Target Currency."""
+	from smartprocess_erpnext_accounting.smartprocess_accounting.integrity.conversion_guard import (
+		assert_ledger_account_safe,
+	)
+
 	if not row.target_account:
 		fail(_("Target Account is required."))
 	account = validate_account(row.target_account, company)
@@ -324,6 +345,18 @@ def validate_target(company: str, target_currency: str, row, fail) -> None:
 			)
 		)
 	party_type, party = row.target_party_type or None, row.target_party or None
+	try:
+		assert_ledger_account_safe(
+			company,
+			row.target_account,
+			party_type=party_type,
+			party=party,
+			currency=target_currency,
+			master_type=account.account_type,
+			label=_("Target Account"),
+		)
+	except frappe.ValidationError as error:
+		fail(str(error))
 	validate_party(party_type, party, account.account_type)
 	validate_party_ledger_currency(party_type, party, company, target_currency)
 

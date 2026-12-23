@@ -45,7 +45,7 @@
   },
   {
    "type": "Link",
-   "label": "انتقال",
+   "label": "عملیات بانکی",
    "link_type": "DocType",
    "link_to": "SmartProcess Accounting Document",
    "icon": "arrow-right-left",
@@ -244,7 +244,7 @@
    "key": null
   }
  ],
- "modified": "2026-11-26 13:00:00.000000",
+ "modified": "2026-12-24 12:00:00.000000",
  "module": "SmartProcess Accounting",
  "name": "SmartProcess Accounting",
  "standard": 1,

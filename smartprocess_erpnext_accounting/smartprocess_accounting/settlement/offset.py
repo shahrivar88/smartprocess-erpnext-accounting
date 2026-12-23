@@ -164,6 +164,19 @@ def _side(payload: dict, kind: str, *, lock=False) -> _Side:
 	)
 	if not details or details.company != invoice.company:
 		frappe.throw(_("حساب {0} با شرکت فاکتور سازگار نیست.").format(account))
+	from smartprocess_erpnext_accounting.smartprocess_accounting.integrity.conversion_guard import (
+		assert_ledger_account_safe,
+	)
+
+	assert_ledger_account_safe(
+		invoice.company,
+		account,
+		party_type=party_type,
+		party=party,
+		currency=details.account_currency,
+		master_type=details.account_type,
+		label=_("Party Account"),
+	)
 	if details.account_type != PARTY_ACCOUNT_TYPES[party_type]:
 		frappe.throw(_("نوع حساب {0} برای {1} مناسب نیست.").format(account, party_type))
 	currency = invoice.party_account_currency or details.account_currency

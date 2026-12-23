@@ -53,6 +53,66 @@ Limits that stay in force:
 
 The app aligns the automatic Common Party Journal Entry when both party accounts use the same invoice currency. The default source is the invoice conversion rate. Settings live on SmartProcess Accounting Settings, tab نرخ ارز و تبدیل. The hook does not change manual Journal Entries or SmartProcess offset entries.
 
+## Accounting integrity safeguards (1.2.1)
+
+`smartprocess_accounting/integrity/` adds permanent, app-owned protection:
+
+- Account master guard hooks (`Account` before_validate/validate/on_trash) block
+  unsafe changes to `account_type`, `account_currency`, `company`,
+  `root_type`/`report_type`, `is_group`, classification-changing parent moves
+  and `account_category` when GL/PLE/Advance history or submitted/cancelled
+  documents exist. No Administrator bypass exists.
+- Incremental voucher-scoped validation runs after Submit, Cancel, Amend and
+  Reconciliation for native Payment Entry, Journal Entry, Sales Invoice,
+  Purchase Invoice, Unreconcile Payment, Payment Reconciliation and SmartProcess
+  documents/postings/conversions. It uses stored PLE `account_type` semantics
+  and savepoint rollback. It never scans the full ledger during normal posting.
+- Conversion safety validates account/party/company/currency consistency,
+  historical mixed stored account types, remaining balances and effective
+  exchange rates in Receipt and Balance conversion plus settlement/offset
+  consumers. Nothing is rewritten or repaired automatically.
+- Read-only health check reports five categories (active PLE on cancelled
+  vouchers, GL/PLE mismatches, historical account type/currency inconsistencies,
+  orphan references/amendment chains, duplicate postings/broken native links).
+  It respects permissions and Company access, is available via POST API and a
+  Settings button, and has configurable periodic scheduling
+  (`enable_periodic_accounting_health_check`, default off).
+
+### 1.2.1 UI, list and concurrency changes
+
+- Party titles resolve from the stored party type + ID through
+  `party_titles.py` (permission-aware, batched); the list client requests
+  operation party titles in sequential batches of at most 100 names and ignores
+  stale or failed batch responses.
+- The operational document lists default to active documents (`docstatus != 2`)
+  and expose standard «اسناد فعال», «اسناد لغوشده» and «همه اسناد» views.
+  Saved user filters/layouts and direct links/amend/audit access are unchanged.
+- Display labels swap for operation types without changing stored values:
+  `Transfer` displays «تهاتر», `Netting` displays «انتقال», and the sidebar item
+  under «عملیات» is «عملیات بانکی». Global Frappe/ERPNext translations and
+  financial values/routes/DocTypes/APIs are unchanged.
+- New Receipt/Payment/Transfer forms and new Financial Intermediary forms show
+  one untouched editable row. Existing, amended, submitted, populated,
+  conversion/source-generated and audit/settings grids are excluded; the
+  placeholder never reaches preview totals and is dropped before saving once
+  real rows exist.
+- Settlement workbench appends its body below the native page-form controls
+  (so Company/Party Type/Party/Account/Currency stay visible and editable),
+  disables actions until their prerequisites are met, clears stale allocations
+  on filter changes, keeps FIFO proposals read-only until Apply, separates
+  legacy unallocatable credits, and reloads entries after Unreconcile.
+- Posting/cancel operations lock accounts in sorted order and then lock the
+  source document row; a concurrent submit/cancel of the same document is
+  rejected after the row lock instead of posting twice. MariaDB error 1020 on
+  a changed account row is reported as a concurrent account change.
+- Standard Payment Reconciliation locks the Payment Entry/Journal Entry and
+  invoice rows involved, in sorted order, before locking the Account row. This
+  matches Frappe's document-before-account save order and prevents deadlocks
+  with a concurrent cancellation of the same payment or invoice.
+
+See `docs/ACCOUNTING_INTEGRITY.md` for the rules, field scope, limits and
+non-repair policy.
+
 ## Accounting rules
 
 - ERPNext GL is the only ledger.

@@ -85,4 +85,44 @@ smartprocess.operationList = {
 			{value: "0", label: __("پیش‌نویس")}, {value: "1", label: __("ثبت‌شده")}, {value: "2", label: __("لغوشده")},
 		]};
 	},
+	// Standard list views keep cancelled documents reachable without mixing them
+	// into the default active list. Saved user filters/layouts keep priority.
+	docstatusViews(doctype) {
+		return [
+			{ key: "active", label: __("اسناد فعال"), filters: [[doctype, "docstatus", "!=", 2]] },
+			{ key: "cancelled", label: __("اسناد لغوشده"), filters: [[doctype, "docstatus", "=", 2]] },
+			{ key: "all", label: __("همه اسناد"), filters: [] },
+		];
+	},
+	installDocstatusViews(listview, doctype) {
+		if (!listview || listview.__spDocstatusViews) return;
+		listview.__spDocstatusViews = true;
+		// Route links (for example the sidebar operation filter) must not drop
+		// the active-only default unless they explicitly name docstatus.
+		const original = listview.parse_filters_from_route_options?.bind(listview);
+		if (original) {
+			listview.parse_filters_from_route_options = (...args) => {
+				const filters = original(...args) || [];
+				if (!filters.some((filter) => filter && filter[1] === "docstatus")) {
+					filters.push([doctype, "docstatus", "!=", 2]);
+				}
+				return filters;
+			};
+		}
+		const page = listview.page;
+		if (!page?.add_menu_item) return;
+		for (const view of this.docstatusViews(doctype)) {
+			page.add_menu_item(view.label, async () => {
+				const area = listview.filter_area;
+				if (!area) return;
+				await area.clear(false);
+				if (view.filters.length) {
+					await area.add(view.filters.map((filter) => [...filter]));
+				} else {
+					listview.start = 0;
+					await listview.refresh();
+				}
+			});
+		}
+	},
 };

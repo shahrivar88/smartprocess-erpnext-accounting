@@ -82,7 +82,13 @@ class TestReceivableAccountCurrency(unittest.TestCase):
 
 	def test_runs_only_on_submit(self):
 		events = hooks.doc_events["Sales Invoice"]
-		self.assertEqual(events["before_submit"], HOOK)
+		self.assertEqual(
+			events["before_submit"],
+			[
+				"smartprocess_erpnext_accounting.smartprocess_accounting.integrity.posting_guard.before_submit_guard",
+				HOOK,
+			],
+		)
 		other = {event: path for event, path in events.items() if event != "before_submit"}
 		self.assertNotIn("receivable_account_currency", json.dumps(other))
 

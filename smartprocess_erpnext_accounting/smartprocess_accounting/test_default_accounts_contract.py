@@ -112,13 +112,20 @@ class TestCentralDefaultAccountsScope(unittest.TestCase):
 
 	def test_only_invoice_hooks_use_the_central_default_accounts(self):
 		module = "smartprocess_erpnext_accounting.smartprocess_accounting."
+		integrity = module + "integrity.posting_guard."
 		events = hooks.doc_events
 		self.assertEqual(
 			events["Sales Invoice"],
 			{
 				"before_validate": module + "sales_invoice_default_account.set_default_receivable_account",
 				"validate": module + "invoice_conversion_rate.validate_conversion_rate",
-				"before_submit": module + "receivable_account_currency.validate_receivable_account_currency",
+				"before_submit": [
+					integrity + "before_submit_guard",
+					module + "receivable_account_currency.validate_receivable_account_currency",
+				],
+				"on_submit": integrity + "after_submit_guard",
+				"before_cancel": integrity + "before_cancel_guard",
+				"on_cancel": integrity + "after_cancel_guard",
 			},
 		)
 		self.assertEqual(
@@ -126,6 +133,10 @@ class TestCentralDefaultAccountsScope(unittest.TestCase):
 			{
 				"before_validate": module + "purchase_invoice_default_account.set_default_payable_account",
 				"validate": module + "invoice_conversion_rate.validate_conversion_rate",
+				"before_submit": integrity + "before_submit_guard",
+				"on_submit": integrity + "after_submit_guard",
+				"before_cancel": integrity + "before_cancel_guard",
+				"on_cancel": integrity + "after_cancel_guard",
 			},
 		)
 		invoices = ("Sales Invoice", "Purchase Invoice")
