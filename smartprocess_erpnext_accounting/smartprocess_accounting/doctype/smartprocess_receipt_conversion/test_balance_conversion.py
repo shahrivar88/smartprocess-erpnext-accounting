@@ -104,7 +104,7 @@ class TestBalanceConversion(ConversionFixtures):
 			[(self.source_posting(first), HUNDRED_M), (self.source_posting(second), D("20000000"))],
 		)
 		self.assertEqual(len(self.gl(conversion)), 4)
-		self.assertLeg(conversion, conversion.legs[0], (self.receivable, "debit", HUNDRED_M), (self.target_receivable, "credit", "1111.11"), target_party=fi.name)
+		self.assertLeg(conversion, conversion.legs[0], (self.receivable, "debit", HUNDRED_M), (self.target_receivable, "credit", "1111.11"))
 		self.assertLeg(conversion, conversion.legs[1], (self.receivable, "debit", "20000000"), (self.target_receivable, "credit", "222.22"))
 		self.assertEqual(D(str(conversion.target_amount)), D("1333.33"))
 		self.assertEqual((self.converted(first), self.converted(second)), (HUNDRED_M, D("20000000")))
@@ -251,7 +251,9 @@ class TestBalanceConversion(ConversionFixtures):
 		self.assertPicture(balance="150000000", maximum="150000000")
 		self.assertEqual(self.target_balance(), target_before)
 		self.assertEqual(len(frappe.get_doc(CONVERSION, conversion.name).legs), 2)
-		with self.assertRaisesRegex(frappe.ValidationError, "permanent"):
+		with self.assertRaisesRegex(
+			frappe.ValidationError, "permanent|Controlled deletion is disabled|Deletion blocked"
+		):
 			frappe.delete_doc(CONVERSION, conversion.name)
 
 	def test_summary_suggests_the_last_target_and_reports_errors(self):

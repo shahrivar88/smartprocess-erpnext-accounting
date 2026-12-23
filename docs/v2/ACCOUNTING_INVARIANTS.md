@@ -147,9 +147,9 @@ It must not convert another currency's balance to manufacture this balance.
 ## Settlement limits
 
 1. Path A may post one Payment Entry for one party or bank pair.
-2. Multi-row documents stay on Path B until multi-Payment Entry submit is proven atomic.
+2. Multi-row and complex documents post native Journal Entry document(s) atomically when the native backend is enabled; otherwise they stay on Path B. A request never submits more than one Payment Entry.
 3. Offset may post one Journal Entry only when Company, currency, and rate match.
-4. Cancel of Path A must keep the parent-to-Payment Entry link and use native Payment Entry cancel.
+4. Cancel of a native posting must keep the audit links, cancel all linked native vouchers atomically, and use native cancel.
 
 ## Intercompany
 

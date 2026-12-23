@@ -9,7 +9,7 @@
   {"fieldname":"general_tab","fieldtype":"Tab Break","label":"عمومی"},
   {"fieldname":"feature_section","fieldtype":"Section Break","label":"قابلیت‌های عملیاتی"},
   {"default":"0","description":"ثبت نهایی (Submit) رسید، پرداخت و تبدیل ارز در دفتر کل فقط وقتی این گزینه روشن است انجام می‌شود. خاموش‌کردن آن روی اسنادی که قبلاً ثبت شده‌اند اثری ندارد.","fieldname":"enable_v2_posting","fieldtype":"Check","label":"فعال‌سازی ثبت حسابداری"},
-  {"default":"0","description":"وقتی روشن است، دریافت و پرداخت ساده مشتری یا تأمین‌کننده به‌جای ثبت حسابداری SmartProcess یک سند دریافت یا پرداخت استاندارد می‌سازد. اسناد ثبت‌شده قبلی تغییر نمی‌کنند. پیش‌فرض خاموش است.","fieldname":"enable_payment_entry_settlement","fieldtype":"Check","label":"تسویه فاکتور با سند دریافت و پرداخت استاندارد"},
+  {"default":"0","description":"وقتی روشن است، دریافت و پرداخت ساده مشتری یا تأمین‌کننده یک سند دریافت یا پرداخت استاندارد (Payment Entry) و مسیرهای پیچیده مانند چندردیفی، تهاتر، کارمزد، انتقال غیرنقدی و تبدیل‌های واجد شرایط سند حسابداری استاندارد (Journal Entry) می‌سازند. اسناد ثبت‌شده قبلی تغییر نمی‌کنند. پیش‌فرض خاموش است.","fieldname":"enable_payment_entry_settlement","fieldtype":"Check","label":"تسویه فاکتور با سند دریافت و پرداخت استاندارد"},
   {"description":"حساب هزینه‌ای که کارمزد ردیف‌های پرداخت به آن بدهکار می‌شود؛ باید فعال، غیرگروهی و هم‌ارز با ارز پرداخت‌کننده باشد.","fieldname":"payment_fee_account","fieldtype":"Link","label":"معین هزینه کارمزد پرداخت","options":"Account"},
   {"fieldname":"feature_column_break","fieldtype":"Column Break"},
   {"default":"1","description":"در فرم سند، حساب دریافتنی/پرداختنی تعریف‌شده برای طرف حساب و ارز را به‌صورت پیشنهادی پر می‌کند.","fieldname":"enable_counterpart_proposal","fieldtype":"Check","label":"پیشنهاد حساب مقابل"},

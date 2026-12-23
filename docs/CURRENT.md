@@ -27,18 +27,27 @@ Operational keys live on **تنظیمات حسابداری هوشمند → تأ
 
 Schema sync is required before the Settings checks, the Shareholder currency field, and the Receipt `Shareholder` option appear on a site.
 
-## Open-account settlement
+## Open-account settlement and native backend
 
-New documents default to Open. Auto and Manual require explicit selection. One party record per company has one ledger currency. Separate parties are required for other currencies. Document conversion requires posting units and is unavailable on the Payment Entry path.
+`enable_payment_entry_settlement` is the single opt-in gate for the native accounting backend. It defaults to off. When off, Receipt, Payment, Transfer and Netting keep the legacy Path B posting-unit path, conversion uses legacy SmartProcess postings, and historical documents are unchanged. A site must enable the switch after migrate to use native posting.
 
-Path A posts one standard `Payment Entry` for one Customer or Supplier row against one Bank or Cash account. Auto, Manual, and Open modes stay on that Payment Entry. The workbench later allocates through standard Payment Reconciliation. Offset creates one standard Journal Entry with no bank line.
+When on:
+
+- Path A posts one standard `Payment Entry` for one Customer or Supplier row against one Bank or Cash account. Auto, Manual, and Open modes stay on that Payment Entry. The workbench later allocates through standard Payment Reconciliation.
+- Complex flows post standard `Journal Entry` documents: multi-row documents, payment fees, non-cash account transfers, Netting and eligible conversions. Multiple posting dates create one Journal Entry per date. All created documents and link rows live in one savepoint; any failure rolls back the whole posting.
+- Every native voucher is linked through `SmartProcess Native Posting Link`. Links are generated only by accounting postings and are read-only audit records for runtime users; direct creation, update and deletion are rejected.
+- Linked native vouchers are protected by document hooks: direct cancel, delete, amend and non-reconciliation modification are rejected. Standard Payment Reconciliation reference updates remain allowed through ERPNext's reconciliation flag, and source cancellation passes an internal matching flag so only the SmartProcess document can drive native cancellation.
+- Conversion source and Balance mode recognize native `Payment Entry` and native `Journal Entry` open items when every active source leg is native. Consumption uses the link rows and source detail tokens, so legacy and native conversions share one consumption calculation and cannot double-consume a source. Legacy `SmartProcess Accounting Posting` sources keep the legacy posting path and `against_voucher` behavior.
+- Cancelling a SmartProcess document cancels all linked native vouchers atomically while keeping the audit links. Correction uses the same cancel-and-amend lifecycle as legacy documents.
+- The standard workbench handles advances, partial settlement, FIFO allocation, exchange gain/loss and Open Account for native vouchers.
 
 Limits that stay in force:
 
-- A multi-row Receipt or Payment stays on the current SmartProcess posting path (Path B). This version does not submit more than one Payment Entry in one request, because that path is not proven atomic on this site.
+- Path A submits at most one `Payment Entry` per request. Multi-row Receipt or Payment creates native `Journal Entry` document(s), not multiple Payment Entries.
+- A conversion source that mixes native and legacy source legs falls back to the legacy posting path; historical documents and conversions are never migrated or rewritten.
 - Offset requires the same Company, the same currency, and the same exchange rate on both sides. Multi-currency offset is off.
 - Historical SmartProcess credits without a Payment Entry appear on `Unallocatable Credits`. The report does not change those documents.
-- `enable_payment_entry_settlement` defaults to off. A site must turn it on after migrate.
+- Schema sync is required for `SmartProcess Native Posting Link` and `SmartProcess Receipt Conversion Leg.source_voucher_type` before enabling the backend on a site.
 
 ## Common Party rates
 

@@ -20,8 +20,10 @@ from smartprocess_erpnext_accounting.smartprocess_accounting.receipt_conversion_
 	preview_conversion_sides,
 )
 
-from .conversion_test_support import CONVERSION, HUNDRED_M, POSTING, ConversionFixtures
 from smartprocess_erpnext_accounting.smartprocess_accounting.posting_series import plan_posting_series, parse_posting_name
+from smartprocess_erpnext_accounting.smartprocess_accounting.precision_test_support import pin_currency_precision
+
+from .conversion_test_support import CONVERSION, HUNDRED_M, POSTING, ConversionFixtures
 
 DOCUMENT = "SmartProcess Accounting Document"
 EXPENSE = "Administrative Expenses - SPV2"
@@ -32,6 +34,7 @@ class TestConversionSourceOperations(ConversionFixtures):
 	BASE = "XBA"
 
 	def setUp(self):
+		self.enterContext(pin_currency_precision(2))
 		frappe.set_user("Administrator")
 		if not frappe.get_single_value("SmartProcess Accounting Settings", "enable_v2_posting"):
 			self.skipTest("V2 posting is disabled on this site.")
@@ -235,7 +238,7 @@ class TestConversionSourceOperations(ConversionFixtures):
 			conversion,
 			payer,
 			("Earnest Money - SPV2", "debit", "50000000"),
-			(self.target_receivable, "credit", "556"),
+			(self.target_receivable, "credit", "555.56"),
 		)
 		remaining = {
 			leg.source_side: Decimal(str(leg.remaining_amount))
@@ -297,7 +300,7 @@ class TestConversionSourceOperations(ConversionFixtures):
 			conversion,
 			next(leg for leg in self.legs(conversion) if leg.source_side == "Receiver"),
 			(self.receivable, "credit", str(HUNDRED_M)),
-			(self.target_receivable, "debit", "1111"),
+			(self.target_receivable, "debit", "1111.11"),
 		)
 
 	def test_payment_with_the_same_row_and_fee_account_is_still_safe(self):
@@ -351,7 +354,7 @@ class TestConversionSourceOperations(ConversionFixtures):
 			conversion,
 			next(leg for leg in self.legs(conversion) if leg.source_side == "Payer"),
 			("Earnest Money - SPV2", "debit", str(HUNDRED_M)),
-			(self.target_receivable, "credit", "1111"),
+			(self.target_receivable, "credit", "1111.11"),
 		)
 
 	def test_payment_receiver_side_reverses_the_row_debit(self):
@@ -376,7 +379,7 @@ class TestConversionSourceOperations(ConversionFixtures):
 			conversion,
 			next(leg for leg in self.legs(conversion) if leg.source_side == "Receiver"),
 			(self.receivable, "credit", "40000000"),
-			(self.target_receivable, "debit", "444"),
+			(self.target_receivable, "debit", "444.44"),
 		)
 
 	def test_transfer_is_a_source_with_the_receipt_ledger(self):
@@ -389,7 +392,7 @@ class TestConversionSourceOperations(ConversionFixtures):
 			conversion,
 			payer,
 			(self.receivable, "debit", "30000000"),
-			(self.target_receivable, "credit", "333"),
+			(self.target_receivable, "credit", "333.33"),
 		)
 		self.assertEqual(
 			frappe.db.get_value(DOCUMENT, transfer.name, "operation_type"),
@@ -636,7 +639,7 @@ class TestConversionSourceOperations(ConversionFixtures):
 		self.assertEqual(len(stored.balance_targets), 1)
 		self.assertEqual(Decimal(str(stored.balance_targets[0].conversion_amount)), Decimal("50000000"))
 		self.assertEqual(len(stored.legs), 1)
-		self.assertEqual(Decimal(str(stored.target_amount)), Decimal("556"))
+		self.assertEqual(Decimal(str(stored.target_amount)), Decimal("555.56"))
 		self.assertEqual(Decimal(str(stored.balance_remaining)), Decimal("50000000"))
 
 	def test_saved_legacy_balance_draft_submits_directly_from_database(self):

@@ -281,22 +281,30 @@ class TestSettlementEngine(unittest.TestCase):
 			patch("smartprocess_erpnext_accounting.smartprocess_accounting.settlement.engine.settlement_leg", return_value=leg),
 			patch("smartprocess_erpnext_accounting.smartprocess_accounting.settlement.engine.find_settlement_payment_entry", return_value=None),
 			patch("smartprocess_erpnext_accounting.smartprocess_accounting.settlement.engine.load_open_invoices", return_value=[]),
+			patch("smartprocess_erpnext_accounting.smartprocess_accounting.native_backend.links.lock_source_document"),
+			patch("smartprocess_erpnext_accounting.smartprocess_accounting.native_backend.links.assert_source_unposted"),
 			patch("smartprocess_erpnext_accounting.smartprocess_accounting.settlement.engine.frappe.get_doc", return_value=payment) as get_doc,
-			patch("smartprocess_erpnext_accounting.smartprocess_accounting.settlement.engine.frappe.get_meta") as get_meta,
+			patch("smartprocess_erpnext_accounting.smartprocess_accounting.settlement.engine._store_link"),
 		):
-			get_meta.return_value.has_field.return_value = False
 			self.assertTrue(post_via_payment_entry(receipt(settlement_mode="Open")))
-			values = get_doc.call_args[0][0]
+			payment_calls = [
+				call.args[0]
+				for call in get_doc.call_args_list
+				if isinstance(call.args[0], dict) and call.args[0].get("doctype") == "Payment Entry"
+			]
+			values = payment_calls[-1]
 			self.assertEqual(values["doctype"], "Payment Entry")
 			self.assertEqual(values["payment_type"], "Receive")
 			self.assertEqual(values["references"], [])
-			payment.insert.assert_called_once()
+			# The mocked factory also builds the immutable native link rows.
+			self.assertGreaterEqual(payment.insert.call_count, 1)
 			payment.submit.assert_called_once()
 
 	def test_existing_payment_entry_blocks_second_submit(self):
 		leg = pair_leg(receipt(), accounts=ACCOUNTS)
 		with (
 			patch("smartprocess_erpnext_accounting.smartprocess_accounting.settlement.engine.settlement_leg", return_value=leg),
+			patch("smartprocess_erpnext_accounting.smartprocess_accounting.native_backend.links.lock_source_document"),
 			patch("smartprocess_erpnext_accounting.smartprocess_accounting.settlement.engine.find_settlement_payment_entry", return_value="PE-EXISTING"),
 			patch("smartprocess_erpnext_accounting.smartprocess_accounting.settlement.engine.frappe.get_doc") as get_doc,
 			patch(

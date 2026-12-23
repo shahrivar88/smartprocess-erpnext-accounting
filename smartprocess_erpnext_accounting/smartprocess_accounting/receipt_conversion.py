@@ -85,7 +85,7 @@ class LegPosting:
 			amount=self.base_amount,
 			exchange_rate=Decimal("1"),
 			against=leg.target_account,
-			against_voucher_type=POSTING_DOCTYPE if source.posting else None,
+			against_voucher_type=source.voucher_type if source.posting else None,
 			against_voucher=source.posting or None,
 		)
 		target = PostingLine(
@@ -254,6 +254,7 @@ class ReceiptConversionService:
 		leg.update(
 			{
 				"source_posting": source.posting,
+				"source_voucher_type": source.voucher_type,
 				"source_account": source.account,
 				"source_party_type": source.party_type,
 				"source_party": source.party,

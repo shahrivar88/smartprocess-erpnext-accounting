@@ -1,0 +1,52 @@
+{
+ "actions": [],
+ "autoname": "hash",
+ "creation": "2026-12-23 00:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "source_doctype",
+  "source_name",
+  "source_row",
+  "source_side",
+  "link_role",
+  "native_doctype",
+  "native_name",
+  "native_detail_no",
+  "company",
+  "posting_date",
+  "amount"
+ ],
+ "fields": [
+  {"fieldname": "source_doctype", "fieldtype": "Link", "label": "Source DocType", "options": "DocType", "reqd": 1, "search_index": 1},
+  {"fieldname": "source_name", "fieldtype": "Dynamic Link", "label": "Source Name", "options": "source_doctype", "reqd": 1, "search_index": 1},
+  {"fieldname": "source_row", "fieldtype": "Data", "label": "Source Row", "search_index": 1},
+  {"fieldname": "source_side", "fieldtype": "Data", "label": "Source Side"},
+  {"fieldname": "link_role", "fieldtype": "Data", "label": "Link Role", "default": "Document"},
+  {"fieldname": "native_doctype", "fieldtype": "Link", "label": "Native DocType", "options": "DocType", "reqd": 1, "search_index": 1},
+  {"fieldname": "native_name", "fieldtype": "Dynamic Link", "label": "Native Name", "options": "native_doctype", "reqd": 1, "search_index": 1},
+  {"fieldname": "native_detail_no", "fieldtype": "Data", "label": "Native Detail No"},
+  {"fieldname": "company", "fieldtype": "Link", "label": "Company", "options": "Company"},
+  {"fieldname": "posting_date", "fieldtype": "Date", "label": "Posting Date"},
+  {"fieldname": "amount", "fieldtype": "Currency", "label": "Amount", "length": 24, "precision": "9"}
+ ],
+ "grid_page_length": 50,
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-23 00:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "SmartProcess Accounting",
+ "name": "SmartProcess Native Posting Link",
+ "owner": "Administrator",
+ "permissions": [
+  {"create": 1, "delete": 0, "email": 0, "export": 0, "print": 0, "read": 1, "report": 0, "role": "System Manager", "share": 0, "write": 0},
+  {"create": 1, "delete": 0, "email": 0, "export": 0, "print": 0, "read": 1, "report": 0, "role": "Accounts Manager", "share": 0, "write": 0},
+  {"create": 0, "delete": 0, "email": 0, "export": 0, "print": 0, "read": 1, "report": 0, "role": "Accounts User", "share": 0, "write": 0},
+  {"create": 0, "delete": 0, "email": 0, "export": 0, "print": 0, "read": 1, "report": 0, "role": "Auditor", "share": 0, "write": 0}
+ ],
+ "quick_entry": 0,
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1
+}

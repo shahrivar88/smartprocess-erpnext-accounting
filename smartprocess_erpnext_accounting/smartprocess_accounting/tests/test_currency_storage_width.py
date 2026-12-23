@@ -5,7 +5,7 @@ import unittest
 from decimal import Decimal
 
 DOCTYPES = {
-    "smartprocess_accounting_document": 3,
+    "smartprocess_accounting_document": 4,
     "smartprocess_accounting_pair": 5,
     "smartprocess_balance_conversion_target": 2,
     "smartprocess_conversion_row": 2,
@@ -13,6 +13,7 @@ DOCTYPES = {
     "smartprocess_receipt_conversion": 7,
     "smartprocess_receipt_conversion_leg": 6,
     "smartprocess_settlement_allocation": 2,
+    "smartprocess_native_posting_link": 1,
 }
 
 def monetary_fields():

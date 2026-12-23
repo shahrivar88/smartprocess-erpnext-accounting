@@ -545,7 +545,7 @@ class V2IntegrationTestCase(AccountingFixtureTestCase):
 		)
 
 	def accounting_vouchers(self, doc, *, include_cancelled=False):
-		if doc.operation_type not in ("Receipt", "Payment", "Transfer"):
+		if doc.operation_type not in ("Receipt", "Payment", "Transfer", "Netting"):
 			return doc.doctype, [doc.name]
 		filters = {"source_document": doc.name}
 		if not include_cancelled:

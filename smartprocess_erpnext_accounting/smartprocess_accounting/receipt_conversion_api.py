@@ -438,6 +438,7 @@ def _draft_leg(source, company_currency: str, target_currency: str | None, sugge
 		"source_pair": source.pair,
 		"source_side": source.side,
 		"source_posting": source.posting,
+		"source_voucher_type": source.voucher_type,
 		"source_account": source.account,
 		"source_party_type": source.party_type,
 		"source_party": source.party,

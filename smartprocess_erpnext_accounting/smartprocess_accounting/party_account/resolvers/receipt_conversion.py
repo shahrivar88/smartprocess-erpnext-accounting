@@ -46,6 +46,10 @@ LEG_COLUMNS = [
 ]
 
 
+def _source_doctype(leg):
+	return (leg.get("source_voucher_type") or ACCOUNTING_POSTING) if leg else ACCOUNTING_POSTING
+
+
 def resolve_receipt_conversion(gl, context):
 	doc = readable_doc(RECEIPT_CONVERSION, gl.voucher_no)
 	legs = [
@@ -92,7 +96,8 @@ def resolve_receipt_conversion(gl, context):
 def leg_items(gl, leg, titles):
 	if not leg:
 		return []
-	is_source = gl.against_voucher_type == ACCOUNTING_POSTING
+	source_doctype = _source_doctype(leg)
+	is_source = gl.against_voucher_type == source_doctype or gl.account == leg.source_account
 	return [
 		item("ردیف", leg.idx),
 		item("نقش این ردیف", "برگشت از مبدا" if is_source else "مقصد"),
@@ -107,11 +112,12 @@ def leg_items(gl, leg, titles):
 		item("طرف مقصد", party_title(titles, leg.target_party_type, leg.target_party)),
 		item("حساب مقصد", leg.target_account),
 		item("ردیف مبدا (Pair)", leg.get("source_pair")),
-		item("ثبت مبدا", leg.get("source_posting"), "link", ACCOUNTING_POSTING),
+		item("ثبت مبدا", leg.get("source_posting"), "link", source_doctype),
 	]
 
 
 def leg_row(leg, gl, titles):
+	source_doctype = _source_doctype(leg)
 	return {
 		"idx": leg.idx,
 		"side": SIDE_LABELS.get(leg.source_side, leg.source_side),
@@ -126,7 +132,7 @@ def leg_row(leg, gl, titles):
 		"target_party": party_title(titles, leg.target_party_type, leg.target_party),
 		"target_account": leg.target_account,
 		"source_posting": leg.get("source_posting"),
-		"source_posting_doctype": ACCOUNTING_POSTING,
+		"source_posting_doctype": source_doctype,
 		"is_current": leg.name == gl.voucher_detail_no,
 	}
 
@@ -134,6 +140,18 @@ def leg_row(leg, gl, titles):
 def source_links(leg):
 	if not leg or not leg.get("source_posting"):
 		return []
+	source_doctype = _source_doctype(leg)
+	if source_doctype != ACCOUNTING_POSTING:
+		links = [link(source_doctype, leg.source_posting, source_doctype)]
+		owner = frappe.db.get_value(
+			"SmartProcess Native Posting Link",
+			{"native_doctype": source_doctype, "native_name": leg.source_posting,
+			 "source_doctype": ACCOUNTING_DOCUMENT},
+			"source_name",
+		)
+		if owner:
+			links.append(link(ACCOUNTING_DOCUMENT, owner, "سند مبدا این ردیف"))
+		return links
 	source = frappe.db.get_value(ACCOUNTING_POSTING, leg.source_posting, "source_document")
 	return [
 		link(ACCOUNTING_POSTING, leg.source_posting, "ثبت حسابداری مبدا"),

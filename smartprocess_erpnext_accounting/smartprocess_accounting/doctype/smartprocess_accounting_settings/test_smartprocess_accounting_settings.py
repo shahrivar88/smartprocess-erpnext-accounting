@@ -49,6 +49,7 @@ TABS = {
 		"receipt_naming_series",
 		"payment_naming_series",
 		"transfer_naming_series",
+		"netting_naming_series",
 		"currency_conversion_naming_series",
 		"intermediary_naming_series",
 	],
@@ -86,7 +87,7 @@ TABS = {
 		"show_shareholder_in_party_explorer",
 		"cross_app_impact_html",
 	],
-	"پیشرفته": ["enable_templates", DEPRECATED],
+	"پیشرفته": ["enable_templates", DEPRECATED, "allow_cancelled_document_deletion"],
 }
 SIDEBAR_LABELS = [
 	"خانه",
@@ -358,7 +359,7 @@ class TestModuleNavigation(unittest.TestCase):
 		definition = json.loads(path.read_text(encoding="utf-8"))
 		field = next(row for row in definition["fields"] if row["fieldname"] == "operation_type")
 		# Stored historical values stay valid; only the filter's view is curated.
-		self.assertEqual(field["options"], "Transfer\nReceipt\nPayment\nCurrency Conversion")
+		self.assertEqual(field["options"], "Transfer\nReceipt\nPayment\nNetting\nCurrency Conversion")
 		self.assertFalse(field.get("in_standard_filter"))
 		self.assertNotIn("default", field, "the current default is preserved")
 		script = (
@@ -366,7 +367,7 @@ class TestModuleNavigation(unittest.TestCase):
 			/ "smartprocess_accounting/doctype/smartprocess_accounting_document/smartprocess_accounting_document_list.js"
 		).read_text(encoding="utf-8")
 		self.assertIn('fieldname: "operation_type"', script)
-		for label in ("همه عملیات", "انتقال", "دریافت", "پرداخت"):
+		for label in ("همه عملیات", "انتقال", "دریافت", "پرداخت", "تهاتر"):
 			self.assertIn(label, script)
 		self.assertNotIn("Currency Conversion", script)
 		self.assertNotIn("تبدیل ارز", script)

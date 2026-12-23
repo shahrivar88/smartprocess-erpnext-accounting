@@ -49,6 +49,7 @@ class SourceLeg:
 	party: str | None
 	original_amount: Decimal
 	account_root_type: str | None = None
+	voucher_type: str = POSTING_DOCTYPE
 
 	@property
 	def gl_side(self) -> str:
@@ -121,20 +122,9 @@ def load_source_leg(receipt: str, pair: str, side: str) -> SourceLeg:
 	):
 		frappe.throw(_("Source Pair {0} does not belong to document {1}.").format(pair, receipt))
 	gl_side = SOURCE_GL_SIDE[side]
-	# A Payment fee adds a second debit line to the same Pair. Identify the main
-	# row by the Pair's own side amount and party, not by the account name, so the
-	# fee remains outside the convertible amount even when both accounts are equal.
-	entry = _source_gl_entry(
-		pair,
-		gl_side,
-		pair_row.idx,
-		pair_row.get(f"{gl_side}_account"),
-		pair_row.get(f"{gl_side}_company_amount"),
-		pair_row.get(f"{gl_side}_party_type") or None,
-		pair_row.get(f"{gl_side}_party") or None,
-		bool(pair_row.get("payment_fee")),
+	entry, voucher_type = _native_or_legacy_entry(
+		receipt, pair_row, pair, side, gl_side
 	)
-	_validate_posting(entry, receipt)
 	original_amount = Decimal(str(entry[SOURCE_GL_SIDE[side]]))
 	if side == PAYER and pair_row.get("payment_fee"):
 		# The Payment fee is part of the payer's bank credit but is not a
@@ -160,7 +150,100 @@ def load_source_leg(receipt: str, pair: str, side: str) -> SourceLeg:
 		party=entry.party or None,
 		original_amount=original_amount,
 		account_root_type=frappe.get_cached_value("Account", entry.account, "root_type"),
+		voucher_type=voucher_type,
 	)
+
+
+def _native_or_legacy_entry(receipt: str, pair_row, pair: str, side: str, gl_side: str):
+	from smartprocess_erpnext_accounting.smartprocess_accounting.native_backend.links import (
+		LINK_DOCTYPE,
+		NATIVE_DOCTYPES,
+	)
+
+	links = frappe.get_all(
+		LINK_DOCTYPE,
+		filters={
+			"source_doctype": RECEIPT_DOCTYPE,
+			"source_name": receipt,
+			"source_row": pair,
+			"source_side": gl_side,
+			"native_doctype": ["in", list(NATIVE_DOCTYPES)],
+		},
+		fields=["native_doctype", "native_name", "native_detail_no"],
+		limit_page_length=0,
+	)
+	if links:
+		if len(links) != 1:
+			frappe.throw(
+				_("Source row {0} needs exactly one active native ledger line; found {1}.").format(
+					pair_row.idx, len(links)
+				)
+			)
+		link = links[0]
+		native = frappe.db.get_value(
+			link.native_doctype,
+			link.native_name,
+			["docstatus", "company"],
+			as_dict=True,
+		)
+		entry = _native_source_gl_entry(pair_row, link, gl_side)
+		if not native or cint(native.docstatus) != 1 or native.company != entry.get("company"):
+			frappe.throw(
+				_("Source row {0} native document {1} is not an active submitted voucher.").format(
+					pair_row.idx, link.native_name
+				)
+			)
+		return entry, link.native_doctype
+	entry = _source_gl_entry(
+		pair,
+		gl_side,
+		pair_row.idx,
+		pair_row.get(f"{gl_side}_account"),
+		pair_row.get(f"{gl_side}_company_amount"),
+		pair_row.get(f"{gl_side}_party_type") or None,
+		pair_row.get(f"{gl_side}_party") or None,
+		bool(pair_row.get("payment_fee")),
+	)
+	_validate_posting(entry, receipt)
+	return entry, POSTING_DOCTYPE
+
+
+def _native_source_gl_entry(pair_row, link, gl_side):
+	filters = {
+		"voucher_type": link.native_doctype,
+		"voucher_no": link.native_name,
+		"is_cancelled": 0,
+		gl_side: [">", 0],
+	}
+	if link.native_detail_no:
+		filters["voucher_detail_no"] = link.native_detail_no
+	else:
+		account = pair_row.get(f"{gl_side}_account")
+		if account:
+			filters["account"] = account
+		party_type = pair_row.get(f"{gl_side}_party_type") or None
+		party = pair_row.get(f"{gl_side}_party") or None
+		if party_type or party:
+			filters["party_type"] = party_type
+			filters["party"] = party
+	entries = frappe.get_all(
+		"GL Entry",
+		filters=filters,
+		fields=[
+			"voucher_type", "voucher_no", "company", "posting_date", "account",
+			"account_currency", "party_type", "party", "debit", "credit", "remarks",
+		],
+		limit_page_length=0,
+	)
+	if len(entries) > 1 and pair_row.get("payment_fee"):
+		entries = [entry for entry in entries if (entry.get("remarks") or None) != _("Payment Fee")]
+	if len(entries) != 1:
+		frappe.throw(
+			_("Source row {0} needs exactly one active {1} ledger line matching the Pair row; found {2}.").format(
+				pair_row.idx, _(gl_side), len(entries)
+			)
+		)
+	return entries[0]
 
 
 def assert_no_active_conversions(receipt: str) -> None:
@@ -197,7 +280,7 @@ def _consuming_active_conversions(receipt: str) -> list[str]:
 	conversion = frappe.qb.DocType(CONVERSION_DOCTYPE)
 	leg = frappe.qb.DocType(LEG_DOCTYPE)
 	posting = frappe.qb.DocType(POSTING_DOCTYPE)
-	return (
+	legacy = (
 		frappe.qb.from_(leg)
 		.join(conversion)
 		.on(leg.parent == conversion.name)
@@ -206,6 +289,44 @@ def _consuming_active_conversions(receipt: str) -> list[str]:
 		.select(conversion.name)
 		.where(leg.parenttype == CONVERSION_DOCTYPE)
 		.where(posting.source_document == receipt)
+		.where(conversion.docstatus == 1)
+		.limit(1)
+		.for_update()
+		.run(pluck=True)
+	)
+	if legacy:
+		return legacy
+	from smartprocess_erpnext_accounting.smartprocess_accounting.native_backend.links import (
+		LINK_DOCTYPE,
+		NATIVE_DOCTYPES,
+	)
+
+	native_names = [
+		row.native_name
+		for row in frappe.get_all(
+			LINK_DOCTYPE,
+			filters={
+				"source_doctype": RECEIPT_DOCTYPE,
+				"source_name": receipt,
+				"native_doctype": ["in", list(NATIVE_DOCTYPES)],
+			},
+			fields=["native_name"],
+			limit_page_length=0,
+		)
+	]
+	if not native_names:
+		return []
+	pairs = receipt_pair_names(receipt)
+	if not pairs:
+		return []
+	return (
+		frappe.qb.from_(leg)
+		.join(conversion)
+		.on(leg.parent == conversion.name)
+		.select(conversion.name)
+		.where(leg.parenttype == CONVERSION_DOCTYPE)
+		.where(leg.source_posting.isin(native_names))
+		.where(leg.source_pair.isin(pairs))
 		.where(conversion.docstatus == 1)
 		.limit(1)
 		.for_update()

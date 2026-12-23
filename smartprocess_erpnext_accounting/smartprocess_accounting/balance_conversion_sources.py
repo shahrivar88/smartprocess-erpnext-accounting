@@ -249,22 +249,31 @@ def _posting_rows(key: LedgerKey, postings: list[str]) -> dict[str, PostingRows]
 def _classify(
 	key: LedgerKey, item: OpenItem, balance: Decimal, posting: PostingRows | None, current_amount: Decimal
 ) -> BalanceSource:
-	if item.voucher_type != POSTING_DOCTYPE or posting is None:
+	from smartprocess_erpnext_accounting.smartprocess_accounting.native_backend.links import NATIVE_DOCTYPES
+
+	if item.voucher_type == POSTING_DOCTYPE:
+		if posting is None:
+			return _not_eligible(item, _("Only SmartProcess Receipt, Payment and Transfer postings can be converted for now."))
+		rows = posting.rows if posting else []
+		if not rows:
+			return _not_eligible(item, _("Source posting has no active row for this Party and Account."))
+		if len(rows) > 1:
+			return _not_eligible(
+				item, _("Source posting contains multiple matching accounting rows and cannot yet be allocated safely.")
+			)
+		row = rows[0]
+		row_side = _side(Decimal(str(row.debit)) - Decimal(str(row.credit)))
+		if row_side != _side(item.amount):
+			return _not_eligible(item, _("Open amount is on the opposite side of its source row."))
+		source = load_source_leg(posting.receipt, row.voucher_detail_no, RECEIVER if row_side == "debit" else PAYER)
+	elif item.voucher_type in NATIVE_DOCTYPES:
+		source = _native_source(key, item)
+		if source is None:
+			return _not_eligible(item, _("Only SmartProcess Receipt, Payment and Transfer postings can be converted for now."))
+	else:
 		return _not_eligible(item, _("Only SmartProcess Receipt, Payment and Transfer postings can be converted for now."))
 	if _side(item.amount) != _side(balance):
 		return _not_eligible(item, _("Open amount is on the opposite side of the net balance."))
-	rows = posting.rows if posting else []
-	if not rows:
-		return _not_eligible(item, _("Source posting has no active row for this Party and Account."))
-	if len(rows) > 1:
-		return _not_eligible(
-			item, _("Source posting contains multiple matching accounting rows and cannot yet be allocated safely.")
-		)
-	row = rows[0]
-	row_side = _side(Decimal(str(row.debit)) - Decimal(str(row.credit)))
-	if row_side != _side(item.amount):
-		return _not_eligible(item, _("Open amount is on the opposite side of its source row."))
-	source = load_source_leg(posting.receipt, row.voucher_detail_no, RECEIVER if row_side == "debit" else PAYER)
 	consumption = source_consumption(source, lock=key.lock)
 	available = min(abs(item.amount), abs(current_amount))
 	if available <= 0:
@@ -275,6 +284,63 @@ def _classify(
 	if convertible <= 0:
 		return BalanceSource(item, source, Decimal("0"), _("Source is already fully converted."), consumption)
 	return BalanceSource(item, source, convertible, None, consumption)
+
+
+def _native_source(key: LedgerKey, item: OpenItem) -> SourceLeg | None:
+	"""Resolve a native PE/JE open item back to its SmartProcess Pair side."""
+	from smartprocess_erpnext_accounting.smartprocess_accounting.native_backend.links import (
+		LINK_DOCTYPE,
+	)
+
+	side = _side(item.amount)
+	if not side:
+		return None
+	links = frappe.get_all(
+		LINK_DOCTYPE,
+		filters={
+			"source_doctype": RECEIPT_DOCTYPE,
+			"native_doctype": item.voucher_type,
+			"native_name": item.voucher_no,
+			"source_side": side,
+		},
+		fields=["source_name", "source_row", "source_side"],
+		limit_page_length=0,
+	)
+	found = []
+	for link in links:
+		if not link.source_name or not link.source_row:
+			continue
+		source_doc = frappe.db.get_value(
+			RECEIPT_DOCTYPE,
+			link.source_name,
+			["docstatus", "company", "operation_type"],
+			as_dict=True,
+		)
+		if (
+			not source_doc
+			or source_doc.docstatus != 1
+			or source_doc.company != key.company
+			or source_doc.operation_type not in FLOW_OPERATIONS
+		):
+			continue
+		try:
+			source = load_source_leg(
+				link.source_name,
+				link.source_row,
+				RECEIVER if link.source_side == "debit" else PAYER,
+			)
+		except frappe.ValidationError:
+			continue
+		if (
+			source.account == key.account
+			and (source.party_type or None) == (key.party_type or None)
+			and (source.party or None) == (key.party or None)
+			and source.company == key.company
+		):
+			found.append(source)
+	if len(found) != 1:
+		return None
+	return found[0]
 
 
 def _not_eligible(item: OpenItem, reason: str) -> BalanceSource:
