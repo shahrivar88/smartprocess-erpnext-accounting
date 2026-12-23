@@ -11,6 +11,7 @@ from frappe.desk.doctype.bulk_update.bulk_update import submit_cancel_or_update_
 from frappe.desk.form.linked_with import get_submitted_linked_docs
 from frappe.utils import add_days, getdate, nowdate
 
+from smartprocess_erpnext_accounting.smartprocess_accounting.precision_test_support import with_currency_precision
 from smartprocess_erpnext_accounting.smartprocess_accounting.v2_api import (
 	get_receipt_currency_options,
 	get_receipt_party_account_suggestion,
@@ -305,6 +306,7 @@ class TestReceiptUX(V2IntegrationTestCase):
 		with self.assertRaisesRegex(frappe.ValidationError, "نرخ ارز"):
 			doc.validate()
 
+	@with_currency_precision(2)
 	def test_each_generated_pair_balances_in_company_currency(self):
 		doc = self.receipt(
 			[

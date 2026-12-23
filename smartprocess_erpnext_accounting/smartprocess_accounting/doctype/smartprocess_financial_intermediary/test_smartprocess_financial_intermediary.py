@@ -172,7 +172,19 @@ class TestPartyMasterRules(unittest.TestCase):
 			journal_entry_party.validate_disabled_parties(doc)
 		self.assertEqual([call.args for call in check.call_args_list], [(DOCTYPE, "X"), (None, None)])
 		events = hooks.doc_events["Journal Entry"]
-		self.assertEqual(set(events), {"before_validate", "validate"})
+		self.assertEqual(
+			set(events),
+			{
+				"before_validate",
+				"validate",
+				"before_insert",
+				"before_cancel",
+				"before_update_after_submit",
+				"on_trash",
+			},
+		)
+		for event in ("before_insert", "before_cancel", "before_update_after_submit", "on_trash"):
+			self.assertIn("native_backend.guards.", events[event])
 
 	def test_dashboard_links_use_dynamic_party_type(self):
 		data = dashboard.get_data()
@@ -187,6 +199,7 @@ class TestPartyMasterRules(unittest.TestCase):
 		doc = SimpleNamespace(check_permission=lambda permission: None)
 		with (
 			patch(f"{PROFILE}.is_party_type", return_value=True),
+			patch(f"{PROFILE}.today", return_value="2026-01-01"),
 			patch.object(frappe, "get_doc", return_value=doc),
 			patch.object(frappe, "has_permission", return_value=False),
 			patch(f"{PROFILE}.draft_documents", return_value=[]),
@@ -252,19 +265,20 @@ class TestFinancialIntermediarySite(unittest.TestCase):
 			base = [row.name for row in rows if row.company == company and row.account_currency == currency]
 			foreign = [row.name for row in rows if row.company == company and row.account_currency != currency]
 			if base and foreign:
-				if company != default:
-					raise unittest.SkipTest(
-						"dual-currency receivables exist only on a non-default company; "
-						"ERPNext party currency checks the default Company"
-					)
 				return company, base[0], foreign[0]
 		raise unittest.SkipTest("No company with receivable accounts in two currencies.")
 
 	def setUp(self):
 		frappe.set_user("Administrator")
+		self.previous_company = frappe.db.get_default("company")
+		if self.previous_company != self.company:
+			# ERPNext party currency checks the default Company; pin it in this transaction.
+			frappe.db.set_default("company", self.company)
 
 	def tearDown(self):
 		frappe.set_user("Administrator")
+		if self.previous_company is not None:
+			frappe.db.set_default("company", self.previous_company)
 		frappe.db.rollback()
 
 	def intermediary(self, name="_SP Test Intermediary", account=None, **values):

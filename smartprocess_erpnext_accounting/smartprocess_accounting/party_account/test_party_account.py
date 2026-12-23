@@ -58,6 +58,9 @@ from smartprocess_erpnext_accounting.smartprocess_accounting.party_account.resol
 	RESOLVERS,
 	resolve_generic,
 )
+from smartprocess_erpnext_accounting.smartprocess_accounting.doctype.smartprocess_accounting_document.v2_test_support import (
+	AccountingFixtureTestCase,
+)
 
 PA = "smartprocess_erpnext_accounting.smartprocess_accounting.party_account"
 PAGE_JS = os.path.join(
@@ -91,6 +94,45 @@ def gl_row(name, debit=0, credit=0, debit_base=None, credit_base=None, **extra):
 
 def child(**values):
 	return frappe._dict(values)
+
+
+def proof_sales_invoice(item_name: str):
+	"""Create one submitted Sales Invoice on the proof Company for GL integration checks."""
+	from frappe.utils import nowdate
+
+	company = "SP V2 Proof Company"
+	customer = "SP SC Customer Base"
+	receivable = "MC Receivable Base - SPV2"
+	income, cost_center = frappe.db.get_value("Company", company, ["default_income_account", "cost_center"])
+	doc = frappe.get_doc(
+		{
+			"doctype": "Sales Invoice",
+			"company": company,
+			"customer": customer,
+			"posting_date": nowdate(),
+			"due_date": nowdate(),
+			"set_posting_time": 1,
+			"debit_to": receivable,
+			"currency": frappe.get_cached_value("Company", company, "default_currency"),
+			"conversion_rate": 1,
+			"price_list_currency": frappe.get_cached_value("Company", company, "default_currency"),
+			"plc_conversion_rate": 1,
+			"ignore_pricing_rule": 1,
+			"disable_rounded_total": 1,
+			"items": [
+				{
+					"item_name": item_name,
+					"qty": 1,
+					"rate": 100,
+					"income_account": income,
+					"cost_center": cost_center,
+				}
+			],
+		}
+	)
+	doc.insert()
+	doc.submit()
+	return doc
 
 
 class TestLabelsAndFormulas(unittest.TestCase):
@@ -537,8 +579,19 @@ class TestSmartProcessDialogDetails(unittest.TestCase):
 		self.assertTrue(detail["sections"][0]["rows"][0]["is_current"])
 
 
-class TestSiteLedgerReadOnly(unittest.TestCase):
-	"""Read-only checks against existing site data; skipped when it is absent."""
+class TestSiteLedgerReadOnly(AccountingFixtureTestCase):
+	"""Read-only checks against existing site data; a proof invoice covers an empty site."""
+
+	def setUp(self):
+		frappe.set_user("Administrator")
+		if not frappe.db.exists(
+			"GL Entry", {"voucher_type": "Sales Invoice", "is_cancelled": 0, "party_type": ["in", ["Customer", "Supplier"]]}
+		):
+			self.proof_invoice = proof_sales_invoice(f"SP Explorer Invoice {frappe.generate_hash(length=6)}")
+
+	def tearDown(self):
+		frappe.set_user("Administrator")
+		frappe.db.rollback()
 
 	def ledger_for(self, voucher_type):
 		from smartprocess_erpnext_accounting.smartprocess_accounting.party_account.ledger import AccountLedger
@@ -1317,10 +1370,16 @@ class TestHostileArgumentsOnSite(unittest.TestCase):
 		self.assertEqual(send.call_count, 3, "every export reached its file, none raised on the argument type")
 
 
-class TestInvoiceItemSearchGuardOnSite(unittest.TestCase):
-	"""Read-only, at the database: the guard inside the item branch decides whether an
-	invoice's item text can be matched at all. A probe row stands in for a GL line, so the
-	proof needs no posting and no fixture."""
+class TestInvoiceItemSearchGuardOnSite(AccountingFixtureTestCase):
+	"""Database check: the guard inside the item branch hides item text for restricted invoices."""
+
+	def setUp(self):
+		frappe.set_user("Administrator")
+		self.proof_invoice = proof_sales_invoice(f"SP Unique Item {frappe.generate_hash(length=8)}")
+
+	def tearDown(self):
+		frappe.set_user("Administrator")
+		frappe.db.rollback()
 
 	def invoice_item_text(self):
 		"""Text from one invoice item that no other branch of the search can match."""

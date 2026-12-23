@@ -110,6 +110,16 @@ doc_events = {
 	"Journal Entry": {
 		"before_validate": "smartprocess_erpnext_accounting.smartprocess_accounting.common_party_journal.align_common_party_rates",
 		"validate": "smartprocess_erpnext_accounting.smartprocess_accounting.journal_entry_party.validate_disabled_parties",
+		"before_insert": "smartprocess_erpnext_accounting.smartprocess_accounting.native_backend.guards.guard_native_amend",
+		"before_cancel": "smartprocess_erpnext_accounting.smartprocess_accounting.native_backend.guards.guard_native_cancel",
+		"before_update_after_submit": "smartprocess_erpnext_accounting.smartprocess_accounting.native_backend.guards.guard_native_update",
+		"on_trash": "smartprocess_erpnext_accounting.smartprocess_accounting.native_backend.guards.guard_native_trash",
+	},
+	"Payment Entry": {
+		"before_insert": "smartprocess_erpnext_accounting.smartprocess_accounting.native_backend.guards.guard_native_amend",
+		"before_cancel": "smartprocess_erpnext_accounting.smartprocess_accounting.native_backend.guards.guard_native_cancel",
+		"before_update_after_submit": "smartprocess_erpnext_accounting.smartprocess_accounting.native_backend.guards.guard_native_update",
+		"on_trash": "smartprocess_erpnext_accounting.smartprocess_accounting.native_backend.guards.guard_native_trash",
 	},
 	"Shareholder": {
 		"validate": "smartprocess_erpnext_accounting.smartprocess_accounting.shareholder_accounting.validate_shareholder",

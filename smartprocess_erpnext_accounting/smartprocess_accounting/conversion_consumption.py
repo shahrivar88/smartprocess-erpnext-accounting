@@ -25,6 +25,11 @@ from smartprocess_erpnext_accounting.smartprocess_accounting.receipt_conversion_
 	POSTING_DOCTYPE,
 	SourceLeg,
 )
+from smartprocess_erpnext_accounting.smartprocess_accounting.native_backend.links import (
+	JOURNAL_ENTRY_DOCTYPE,
+	LINK_DOCTYPE,
+	PAYMENT_ENTRY_DOCTYPE,
+)
 
 
 @dataclass(frozen=True)
@@ -54,18 +59,21 @@ def converted_amount(source: SourceLeg, *, lock: bool = False) -> Decimal:
 
 	Cancelled Conversions add nothing: their GL is ``is_cancelled``. ``lock`` makes
 	it a locking read, so it sees the latest committed Conversion even when this
-	transaction's snapshot is older.
+	transaction's snapshot is older. Both legacy Posting-unit conversions and native
+	Journal Entry conversions are counted by the same source key.
 	"""
+	if not source.posting:
+		return Decimal("0")
 	gle = frappe.qb.DocType("GL Entry")
 	leg = frappe.qb.DocType(LEG_DOCTYPE)
-	query = (
+	legacy = (
 		frappe.qb.from_(gle)
 		.join(leg)
 		.on((gle.voucher_detail_no == leg.name) & (gle.voucher_no == leg.parent))
 		.select(Sum(_gl_column(gle, source.reversal_side) - _gl_column(gle, source.gl_side)))
 		.where(gle.voucher_type == CONVERSION_DOCTYPE)
 		.where(leg.parenttype == CONVERSION_DOCTYPE)
-		.where(gle.against_voucher_type == POSTING_DOCTYPE)
+		.where(gle.against_voucher_type == source.voucher_type)
 		.where(gle.against_voucher == source.posting)
 		.where(gle.account == source.account)
 		.where(gle.is_cancelled == 0)
@@ -73,9 +81,37 @@ def converted_amount(source: SourceLeg, *, lock: bool = False) -> Decimal:
 		.where(leg.source_pair == source.pair)
 		.where(leg.source_side == source.side)
 	)
+	link = frappe.qb.DocType(LINK_DOCTYPE)
+	native = (
+		frappe.qb.from_(gle)
+		.join(link)
+		.on(
+			(gle.voucher_type == link.native_doctype)
+			& (gle.voucher_no == link.native_name)
+			& (gle.voucher_detail_no == link.native_detail_no)
+		)
+		.join(leg)
+		.on(
+			(link.source_doctype == CONVERSION_DOCTYPE)
+			& (link.source_name == leg.parent)
+			& (link.source_row == leg.name)
+		)
+		.select(Sum(_gl_column(gle, source.reversal_side) - _gl_column(gle, source.gl_side)))
+		.where(link.native_doctype.isin([JOURNAL_ENTRY_DOCTYPE, PAYMENT_ENTRY_DOCTYPE]))
+		.where(link.source_side == source.reversal_side)
+		.where(leg.parenttype == CONVERSION_DOCTYPE)
+		.where(gle.account == source.account)
+		.where(gle.is_cancelled == 0)
+		.where(leg.source_posting == source.posting)
+		.where(leg.source_pair == source.pair)
+		.where(leg.source_side == source.side)
+	)
 	if lock:
-		query = query.for_update()
-	return Decimal(str(query.run()[0][0] or 0))
+		legacy = legacy.for_update()
+		native = native.for_update()
+	legacy_amount = Decimal(str(legacy.run()[0][0] or 0))
+	native_amount = Decimal(str(native.run()[0][0] or 0))
+	return legacy_amount + native_amount
 
 
 def _gl_column(gle, side: str):

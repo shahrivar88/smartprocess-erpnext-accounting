@@ -11,9 +11,14 @@ from decimal import Decimal
 from unittest.mock import patch
 
 import frappe
+from frappe.model.meta import get_field_precision
 from frappe.utils import nowdate
 
 from smartprocess_erpnext_accounting.smartprocess_accounting import posting as posting_module
+from smartprocess_erpnext_accounting.smartprocess_accounting.precision_test_support import (
+	pin_currency_precision,
+	with_currency_precision,
+)
 from smartprocess_erpnext_accounting.smartprocess_accounting.receipt import ReceiptValidationError
 from smartprocess_erpnext_accounting.smartprocess_accounting.receipt_contract import NON_GENERIC_ACCOUNT_TYPES
 from smartprocess_erpnext_accounting.smartprocess_accounting.v2_validation import batch_party_currencies
@@ -44,6 +49,7 @@ class TestReceiptLifecycle(AccountingFixtureTestCase):
 		cls.base = frappe.get_cached_value("Company", cls.company, "default_currency")
 
 	def setUp(self):
+		self.enterContext(pin_currency_precision(0))
 		frappe.set_user("Administrator")
 		if not frappe.get_single_value(SETTINGS, "enable_v2_posting"):
 			self.skipTest("V2 posting is disabled on this site.")
@@ -83,6 +89,26 @@ class TestReceiptLifecycle(AccountingFixtureTestCase):
 				frappe.get_doc(POSTING, postings[0]).cancel()
 		self.cancel_and_assert_reversed(doc, postings)
 
+	def test_currency_precision_is_irr_zero_and_foreign_two(self):
+		field = frappe.get_meta("GL Entry").get_field("debit_in_account_currency")
+		self.assertEqual(get_field_precision(field, currency="IRR"), 0)
+		self.assertEqual(get_field_precision(field, currency=self.base), 0)
+		bank = self.company_bank_account(self.base)
+		customer, receivable = self.customer_with_account(self.base)
+		base_decimal = self.receipt(
+			self.base,
+			self.base,
+			{"receipt_receiver_kind": "بانک", "receipt_bank_account": bank.name},
+			[self.customer_row(customer, receivable, "125.5")],
+		)
+		with self.assertRaises(ReceiptValidationError):
+			base_decimal.validate()
+		with pin_currency_precision(2):
+			foreign = self.foreign_currency()
+			self.assertNotEqual(foreign, self.base)
+			self.assertEqual(get_field_precision(field, currency=foreign), 2)
+
+	@with_currency_precision(2)
 	def test_foreign_receiver_foreign_payer_conserves_the_currency_amount(self):
 		currency = self.foreign_currency()
 		receiver = self.generic_account(currency)
@@ -100,6 +126,7 @@ class TestReceiptLifecycle(AccountingFixtureTestCase):
 		with self.assertRaisesRegex(ReceiptValidationError, "تبدیل ارز"):
 			spread.insert()
 
+	@with_currency_precision(2)
 	def test_base_receiver_foreign_payer(self):
 		currency = self.foreign_currency()
 		bank = self.company_bank_account(self.base)
@@ -116,6 +143,7 @@ class TestReceiptLifecycle(AccountingFixtureTestCase):
 			(receivable, currency, "credit", "2", "3200000"),
 		])
 
+	@with_currency_precision(2)
 	def test_foreign_receiver_base_payer(self):
 		currency = self.foreign_currency()
 		receiver = self.generic_account(currency)
@@ -132,6 +160,7 @@ class TestReceiptLifecycle(AccountingFixtureTestCase):
 			(receivable, self.base, "credit", "3200000", "3200000"),
 		])
 
+	@with_currency_precision(2)
 	def test_same_currency_rows_each_conserve_their_amount(self):
 		currency = self.foreign_currency()
 		receiver = self.generic_account(currency)
@@ -153,6 +182,7 @@ class TestReceiptLifecycle(AccountingFixtureTestCase):
 			self.assertEqual(Decimal(str(row.debit_company_amount)), Decimal(str(row.credit_company_amount)), row.idx)
 		self.cancel_and_assert_reversed(doc, postings)
 
+	@with_currency_precision(2)
 	def test_foreign_payer_rows_with_different_rates_balance_and_cancel(self):
 		currency = self.foreign_currency()
 		bank = self.company_bank_account(self.base)
@@ -180,6 +210,7 @@ class TestReceiptLifecycle(AccountingFixtureTestCase):
 		])
 		self.cancel_and_assert_reversed(doc, postings)
 
+	@with_currency_precision(2)
 	def test_payer_account_in_another_currency_is_rejected_before_posting(self):
 		currency = self.foreign_currency()
 		bank = self.company_bank_account(self.base)

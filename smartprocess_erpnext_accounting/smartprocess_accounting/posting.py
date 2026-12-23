@@ -57,6 +57,7 @@ class PostingLine:
 	cost_center: str | None = None
 	against_voucher_type: str | None = None
 	against_voucher: str | None = None
+	is_fee: bool = False
 
 
 def validate_document(doc) -> list[PostingLine]:
@@ -201,6 +202,7 @@ def _validate_fee(doc, row, number, debit, credit, posting_date, account_details
 		remarks=_("Payment Fee"),
 		against=row.credit_account,
 		cost_center=cost_center,
+		is_fee=True,
 	)
 
 
@@ -224,9 +226,31 @@ def post_document(doc) -> None:
 
 		if post_via_payment_entry(doc):
 			return
+		from smartprocess_erpnext_accounting.smartprocess_accounting.native_backend.links import (
+			native_backend_enabled,
+		)
+
+		if native_backend_enabled():
+			from smartprocess_erpnext_accounting.smartprocess_accounting.native_backend.journal_entry import (
+				post_document_via_journal_entry,
+			)
+
+			post_document_via_journal_entry(doc)
+			return
 		_submit_by_units(doc)
 		return
 	if doc.operation_type == "Netting":
+		from smartprocess_erpnext_accounting.smartprocess_accounting.native_backend.links import (
+			native_backend_enabled,
+		)
+
+		if native_backend_enabled():
+			from smartprocess_erpnext_accounting.smartprocess_accounting.native_backend.journal_entry import (
+				post_document_via_journal_entry,
+			)
+
+			post_document_via_journal_entry(doc)
+			return
 		from .posting_units import submit_by_units
 
 		submit_by_units(doc)
@@ -283,6 +307,12 @@ def cancel_document(doc) -> None:
 	if cint(doc.docstatus) != 2:
 		frappe.throw(_("Only a cancelled SmartProcess Accounting Document can reverse its ledger."))
 	assert_native_posting_contract()
+	from smartprocess_erpnext_accounting.smartprocess_accounting.native_backend.links import (
+		cancel_linked_documents,
+	)
+
+	if cancel_linked_documents(doc):
+		return
 	if posted_by_units(doc):
 		_cancel_by_units(doc)
 		return

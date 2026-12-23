@@ -14,6 +14,9 @@ from .v2_test_support import (
 	COMPANY,
 	CUSTOMER_BASE as CUSTOMER_BASE_PARTY,
 	OTHER_COMPANY,
+	PAYABLE_BASE,
+	RECEIVABLE_BASE,
+	SUPPLIER_BASE,
 	V2IntegrationTestCase,
 )
 
@@ -62,6 +65,8 @@ class TestV2LiveReadiness(V2IntegrationTestCase):
 					continue
 				if operation_type in ("Receipt", "Transfer"):
 					doc = self._submit_base_flow_operation(operation_type)
+				elif operation_type == "Netting":
+					doc = self._submit_base_netting()
 				else:
 					doc = self._submit_base_payment()
 				rows = self.active_gl(doc)
@@ -183,6 +188,28 @@ class TestV2LiveReadiness(V2IntegrationTestCase):
 						"debit_amount": 100,
 					}
 				],
+			}
+		).insert().submit()
+
+	def _submit_base_netting(self):
+		self.submit_base_transfer()
+		return frappe.get_doc(
+			{
+				"doctype": "SmartProcess Accounting Document",
+				"operation_type": "Netting",
+				"company": COMPANY,
+				"posting_date": frappe.utils.nowdate(),
+				"general_reference": frappe.generate_hash(length=10),
+				"general_description": "Live readiness netting proof",
+				"netting_mode": "Transfer Balance",
+				"netting_currency": BASE,
+				"netting_amount": 100,
+				"netting_source_party_type": "Customer",
+				"netting_source_party": CUSTOMER_BASE_PARTY,
+				"netting_source_account": RECEIVABLE_BASE,
+				"netting_target_party_type": "Supplier",
+				"netting_target_party": SUPPLIER_BASE,
+				"netting_target_account": PAYABLE_BASE,
 			}
 		).insert().submit()
 

@@ -13,6 +13,7 @@ import frappe
 from frappe.utils import nowdate
 
 from smartprocess_erpnext_accounting.smartprocess_accounting.receipt_contract import NON_GENERIC_ACCOUNT_TYPES
+from smartprocess_erpnext_accounting.smartprocess_accounting.precision_test_support import pin_currency_precision
 from smartprocess_erpnext_accounting.smartprocess_accounting.receipt_conversion_api import (
 	make_receipt_conversion,
 )
@@ -162,19 +163,51 @@ HUNDRED_M = Decimal("100000000")
 
 
 class ConversionFixtures(AccountingFixtureTestCase):
-	# A subclass may pin the proof Company; otherwise the site's default Company is used.
+	# A subclass may pin the proof Company; otherwise the default Company is used
+	# when it supports a foreign-currency ledger, else a dual-currency test Company.
 	COMPANY = None
 	BASE = None
 
 	@classmethod
 	def setUpClass(cls):
 		super().setUpClass()
-		cls.company = cls.COMPANY or frappe.defaults.get_global_default("company")
+		cls.company = cls.COMPANY or cls._default_company()
 		cls.base = cls.BASE or frappe.get_cached_value("Company", cls.company, "default_currency")
 		if frappe.local.site == "lab.localhost":
 			ensure_lab_conversion_masters(cls.company, cls.base)
 
+	@classmethod
+	def _default_company(cls):
+		default = frappe.defaults.get_global_default("company")
+		candidates = []
+		if default:
+			candidates.append(default)
+		if frappe.db.exists("Company", "SP V2 Proof Company"):
+			candidates.append("SP V2 Proof Company")
+		for name in frappe.get_all("Company", pluck="name", order_by="name", limit_page_length=0):
+			if name not in candidates:
+				candidates.append(name)
+		for name in candidates:
+			currencies = set(
+				frappe.get_all(
+					"Account",
+					filters={"company": name, "disabled": 0, "is_group": 0, "account_type": "Receivable"},
+					pluck="account_currency",
+					distinct=True,
+					limit_page_length=0,
+				)
+			)
+			currencies.discard(None)
+			currencies.discard("")
+			has_bank = frappe.db.exists(
+				"Bank Account", {"company": name, "is_company_account": 1, "disabled": 0}
+			)
+			if len(currencies) >= 2 and has_bank:
+				return name
+		return default
+
 	def setUp(self):
+		self.enterContext(pin_currency_precision(2))
 		frappe.set_user("Administrator")
 		if not frappe.get_single_value(SETTINGS, "enable_v2_posting"):
 			self.skipTest("V2 posting is disabled on this site.")

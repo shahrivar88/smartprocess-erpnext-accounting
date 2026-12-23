@@ -96,6 +96,13 @@ class SmartProcessAccountingDocument(AccountsController):
 		if cancel_settlement_if_present(self):
 			self._set_cancel_link_exceptions()
 			return
+		from smartprocess_erpnext_accounting.smartprocess_accounting.native_backend.links import (
+			cancel_linked_documents,
+		)
+
+		if cancel_linked_documents(self):
+			self._set_cancel_link_exceptions()
+			return
 		if posted_by_units(self):
 			self._set_cancel_link_exceptions()
 			cancel_document(self)
@@ -118,6 +125,7 @@ class SmartProcessAccountingDocument(AccountsController):
 	def _set_cancel_link_exceptions(self):
 		self.ignore_linked_doctypes = (
 			"SmartProcess Accounting Posting",
+			"SmartProcess Native Posting Link",
 			"Payment Entry",
 			"GL Entry",
 			"Payment Ledger Entry",

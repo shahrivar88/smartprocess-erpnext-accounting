@@ -19,6 +19,7 @@ from smartprocess_erpnext_accounting.smartprocess_accounting.party_account.docum
 from smartprocess_erpnext_accounting.smartprocess_accounting.payment import PaymentValidationError
 from smartprocess_erpnext_accounting.smartprocess_accounting.payment_api import preview_payment
 from smartprocess_erpnext_accounting.smartprocess_accounting.posting import validate_document
+from smartprocess_erpnext_accounting.smartprocess_accounting.precision_test_support import with_currency_precision
 
 
 @contextmanager
@@ -80,6 +81,7 @@ class TestPaymentLifecycle(AccountingFixtureTestCase):
 				frappe.get_doc(POSTING, postings[0]).cancel()
 		self.cancel_and_assert_reversed(doc, postings)
 
+	@with_currency_precision(2)
 	def test_foreign_payer_foreign_recipient_conserves_the_currency_amount(self):
 		currency = self.foreign_currency()
 		payer = self.generic_account(currency)
@@ -94,6 +96,7 @@ class TestPaymentLifecycle(AccountingFixtureTestCase):
 		with self.assertRaisesRegex(PaymentValidationError, "تبدیل ارز"):
 			spread.insert()
 
+	@with_currency_precision(2)
 	def test_posting_engine_rejects_a_same_currency_pair_that_changes_the_amount(self):
 		currency = self.foreign_currency()
 		payer = self.generic_account(currency)
@@ -106,6 +109,7 @@ class TestPaymentLifecycle(AccountingFixtureTestCase):
 			with self.assertRaisesRegex(frappe.ValidationError, "same currency"):
 				validate_document(doc)
 
+	@with_currency_precision(2)
 	def test_base_payer_foreign_recipient(self):
 		currency = self.foreign_currency()
 		payer = self.generic_account(self.base)
@@ -117,6 +121,7 @@ class TestPaymentLifecycle(AccountingFixtureTestCase):
 			(payer, self.base, "credit", "3200000", "3200000"),
 		])
 
+	@with_currency_precision(2)
 	def test_foreign_payer_base_recipient(self):
 		currency = self.foreign_currency()
 		payer = self.generic_account(currency)
@@ -128,6 +133,7 @@ class TestPaymentLifecycle(AccountingFixtureTestCase):
 			(payer, currency, "credit", "2", "3200000"),
 		])
 
+	@with_currency_precision(2)
 	def test_base_payer_foreign_rows_with_different_rates(self):
 		currency = self.foreign_currency()
 		payer = self.generic_account(self.base)
@@ -143,6 +149,7 @@ class TestPaymentLifecycle(AccountingFixtureTestCase):
 			(payer, self.base, "credit", "5505000", "5505000"),
 		])
 
+	@with_currency_precision(2)
 	def test_three_rows_post_three_independent_pairs_without_aggregating_the_payer(self):
 		currency = self.foreign_currency()
 		payer = self.generic_account(currency)
@@ -296,6 +303,7 @@ class TestPaymentLifecycle(AccountingFixtureTestCase):
 		dates = {entry.voucher_detail_no: getdate(entry.posting_date) for entry in self.gl([unit.name for unit in units])}
 		self.assertEqual([dates[row.name] for row in doc.operational_pairs], [today, yesterday])
 
+	@with_currency_precision(2)
 	def test_account_and_party_currency_are_validated_before_posting(self):
 		currency = self.foreign_currency()
 		bank = self.company_bank_account(self.base)
@@ -324,6 +332,7 @@ class TestPaymentLifecycle(AccountingFixtureTestCase):
 		with self.assertRaisesRegex(PaymentValidationError, "دریافت‌کننده با پرداخت‌کننده یکسان است"):
 			doc.insert()
 
+	@with_currency_precision(2)
 	def test_preview_reports_the_header_share_and_never_writes(self):
 		currency = self.foreign_currency()
 		payer = self.generic_account(self.base)
@@ -378,7 +387,12 @@ class TestPaymentLifecycle(AccountingFixtureTestCase):
 		self.assertEqual(set(ledger_parties), {receivable})
 		self.cancel_and_assert_reversed(doc, postings)
 
-	def test_payment_fee_posts_internally_even_when_settlement_is_enabled(self):
+	def test_payment_fee_posts_native_journal_entry_when_settlement_is_enabled(self):
+		from smartprocess_erpnext_accounting.smartprocess_accounting.native_backend.links import (
+			JOURNAL_ENTRY_DOCTYPE,
+			links_for_source,
+		)
+
 		pin_accounting_settings(enable_payment_entry_settlement=1)
 		bank = self.company_bank_account(self.base)
 		customer, receivable = self.customer_with_account(self.base)
@@ -389,11 +403,35 @@ class TestPaymentLifecycle(AccountingFixtureTestCase):
 		doc = self.payment(self.base, self.base, self.bank_header(bank), [row])
 		doc.insert().submit()
 		self.assertFalse(doc.get("settlement_payment_entry"))
-		self.assertLedger(self.postings(doc), [
-			(receivable, self.base, "debit", "100", "100"),
-			(fee_account, self.base, "debit", "5", "5"),
-			(bank.account, self.base, "credit", "105", "105"),
-		])
+		links = links_for_source(doc.doctype, doc.name)
+		self.assertEqual({link.native_doctype for link in links}, {JOURNAL_ENTRY_DOCTYPE})
+		rows = frappe.get_all(
+			"GL Entry",
+			filters={
+				"voucher_type": JOURNAL_ENTRY_DOCTYPE,
+				"voucher_no": ["in", sorted({link.native_name for link in links})],
+				"is_cancelled": 0,
+			},
+			fields=[
+				"account", "account_currency", "debit", "credit",
+				"debit_in_account_currency", "credit_in_account_currency",
+			],
+		)
+		actual = {}
+		for row in rows:
+			side = "debit" if row.debit else "credit"
+			actual[(row.account, row.account_currency, side)] = (
+				Decimal(str(row[f"{side}_in_account_currency"])),
+				Decimal(str(row[side])),
+			)
+		self.assertEqual(
+			actual,
+			{
+				(receivable, self.base, "debit"): (Decimal("100"), Decimal("100")),
+				(fee_account, self.base, "debit"): (Decimal("5"), Decimal("5")),
+				(bank.account, self.base, "credit"): (Decimal("105"), Decimal("105")),
+			},
+		)
 
 	def test_payment_fee_zero_keeps_the_existing_posting(self):
 		bank = self.company_bank_account(self.base)

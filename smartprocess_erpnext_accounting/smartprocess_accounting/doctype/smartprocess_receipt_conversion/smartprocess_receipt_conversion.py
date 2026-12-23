@@ -56,22 +56,68 @@ class SmartProcessReceiptConversion(AccountsController):
 		service = self._service()
 		service.validate(for_submit=True)
 		self.flags.posting_lines = service.posting_lines()
+		from smartprocess_erpnext_accounting.smartprocess_accounting.native_backend.links import (
+			native_backend_enabled,
+		)
+
+		self.flags.use_native_journal_entry = bool(native_backend_enabled()) and self._can_use_native_journal_entry(service)
 
 	def on_submit(self):
 		if not self.flags.posting_lines:
 			frappe.throw(_("Posting lines are required to submit a Receipt Conversion."))
+		if self.flags.get("use_native_journal_entry"):
+			from smartprocess_erpnext_accounting.smartprocess_accounting.native_backend.journal_entry import (
+				post_lines_via_journal_entry,
+			)
+
+			post_lines_via_journal_entry(
+				self,
+				self.flags.posting_lines,
+				source_doctype=self.doctype,
+				source_name=self.name,
+				link_role="Conversion",
+				remark=f"SmartProcess Currency Conversion: {self.name}",
+			)
+			return
 		post_lines(self, self.flags.posting_lines)
 
+	def before_cancel(self):
+		self._set_cancel_ignore_doctypes()
+
 	def on_cancel(self):
+		self._set_cancel_ignore_doctypes()
+		from smartprocess_erpnext_accounting.smartprocess_accounting.native_backend.links import (
+			cancel_linked_documents,
+		)
+
+		if cancel_linked_documents(self):
+			return
+		cancel_voucher(self)
+
+	def _set_cancel_ignore_doctypes(self):
 		self.ignore_linked_doctypes = (
 			"GL Entry",
+			"SmartProcess Native Posting Link",
 			"Payment Ledger Entry",
 			"Repost Payment Ledger",
 			"Repost Payment Ledger Items",
 			"Repost Accounting Ledger",
 			"Repost Accounting Ledger Items",
 		)
-		cancel_voucher(self)
+
+	def _can_use_native_journal_entry(self, service) -> bool:
+		from smartprocess_erpnext_accounting.smartprocess_accounting.receipt_conversion_source import (
+			POSTING_DOCTYPE,
+		)
+
+		postings = service.postings
+		if not postings:
+			return False
+		for posting in postings:
+			source = posting.source
+			if source.posting and source.voucher_type == POSTING_DOCTYPE:
+				return False
+		return True
 
 	def on_trash(self):
 		keep_cancelled_history(self)

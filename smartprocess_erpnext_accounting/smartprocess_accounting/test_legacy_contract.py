@@ -81,11 +81,11 @@ class TestLegacyContract(unittest.TestCase):
 			for field in json.loads(DOCUMENT_JSON.read_text(encoding="utf-8"))["fields"]
 			if field["fieldname"] == "operation_type"
 		)
-		# The form's selectable order is Transfer, Receipt, Payment; the stored
-		# historical value stays last so old documents keep their data.
-		self.assertEqual(options.split("\n"), ["Transfer", "Receipt", "Payment", "Currency Conversion"])
+		# The form's selectable order is Transfer, Receipt, Payment, Netting; the
+		# stored historical value stays last so old documents keep their data.
+		self.assertEqual(options.split("\n"), ["Transfer", "Receipt", "Payment", "Netting", "Currency Conversion"])
 		self.assertEqual(FLOW_OPERATIONS, ("Receipt", "Payment", "Transfer"))
-		self.assertEqual(set(SERIES_FIELDS), {"Receipt", "Payment", "Transfer", "Currency Conversion"})
+		self.assertEqual(set(SERIES_FIELDS), {"Receipt", "Payment", "Transfer", "Netting", "Currency Conversion"})
 
 	def test_generic_posting_still_exists_for_supported_operations(self):
 		source = (APP_DIR / "smartprocess_accounting" / "posting.py").read_text(encoding="utf-8")

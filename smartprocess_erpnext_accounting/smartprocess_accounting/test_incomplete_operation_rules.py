@@ -193,6 +193,21 @@ class TestIncompleteOperationRules(unittest.TestCase):
 	def test_standard_erpnext_doctypes_are_not_hooked(self):
 		events = hooks.doc_events
 		self.assertNotIn("Journal Entry", str(hooks.company_data_to_be_ignored))
-		self.assertNotIn("incomplete_operation_rules", str(events.get("Sales Invoice")))
-		self.assertNotIn("incomplete_operation_rules", str(events.get("Payment Entry", {})))
-		self.assertNotIn("Payment Entry", events)
+		for doctype in ("Sales Invoice", "Purchase Invoice", "Journal Entry", "Payment Entry"):
+			self.assertNotIn("incomplete_operation_rules", str(events.get(doctype)))
+		# Standard vouchers only receive the native backend integrity guards.
+		guards = {
+			"before_insert",
+			"before_cancel",
+			"before_update_after_submit",
+			"on_trash",
+		}
+		self.assertEqual(set(events["Journal Entry"]), guards | {"before_validate", "validate"})
+		self.assertEqual(set(events["Payment Entry"]), guards)
+		for doctype in ("Journal Entry", "Payment Entry"):
+			for event in guards:
+				self.assertIn("native_backend.guards.", events[doctype][event])
+		self.assertNotIn("Sales Invoice", {
+			doctype for doctype, events_map in events.items()
+			if any("native_backend.guards." in value for value in events_map.values())
+		})

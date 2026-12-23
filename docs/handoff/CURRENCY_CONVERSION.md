@@ -11,7 +11,7 @@ DocType: `SmartProcess Receipt Conversion`. Primary code under `smartprocess_acc
 - Server loads convertible Receiver/Payer legs (`get_conversion_legs`). Receiver is the Pair debit side, Payer the credit side, for all three operations.
 - UI: one standard Frappe Grid (`legs` child table) with row numbers, checkbox, Add/Delete in Draft, row details and column settings.
 - One source row side may appear on several Legs: the sum of its conversion amounts is checked against the remaining amount. The main row and fee are identified by the Pair side amount and party, not by account name; a Payment fee is excluded from the payer capacity.
-- Submit locks the source document, consumes remaining amounts, posts GL/PLE with `against_voucher` on the source posting.
+- Submit locks the source document, consumes remaining amounts, and posts GL/PLE. Legacy sources keep `against_voucher` on the source posting; native sources post a native `Journal Entry` through the link records and source detail tokens.
 - Common rate option exists only in From Document mode.
 
 ### 2. From Balance — normal (`conversion_mode = Balance`, `off_balance_conversion = 0`)
@@ -21,8 +21,8 @@ DocType: `SmartProcess Receipt Conversion`. Primary code under `smartprocess_acc
 - Direction of posting follows the balance side / allocated source legs (not free user choice).
 - Amount must be `> 0` and `<= max_convertible`.
 - FIFO allocation over eligible open items (`_allocate` in `balance_conversion.py`).
-- Eligible sources today: SmartProcess **Receipt**, **Payment** and **Transfer** posting units with a clear single source row (`balance_conversion_sources.py`). Expense and Income sides are excluded from source conversion.
-- **Not eligible (max contribution 0):** standard Journal Entry, native Payment Entry without a SmartProcess posting unit, ambiguous multi-row postings, opposite-side open amounts.
+- Eligible sources today: SmartProcess **Receipt**, **Payment** and **Transfer** posting units with a clear single source row, plus native `Payment Entry`/`Journal Entry` open items linked through `SmartProcess Native Posting Link` when the native backend is enabled (`balance_conversion_sources.py`). Expense and Income sides are excluded from source conversion.
+- **Not eligible (max contribution 0):** ambiguous multi-row postings, mixed native/legacy conversion sources, opposite-side open amounts, and native vouchers created outside the SmartProcess posting flow with no link records.
 
 ### 3. From Balance — off-balance (`off_balance_conversion = 1`)
 
@@ -72,6 +72,6 @@ Important DocType fields (`smartprocess_receipt_conversion.json`):
 
 ## Known product limits (by design)
 
-- Journal Entry open items: not convertible in normal Balance mode.
-- Settlement bank Receipts that post as native Payment Entry: often `max_convertible = 0` unless a SmartProcess posting unit exists.
+- Linked native Journal Entry open items are convertible in normal Balance mode when the native backend is enabled; unlinked manual Journal Entries stay excluded.
+- Linked native Payment Entry settlement Receipts are convertible in Balance mode when the native backend is enabled; legacy unlinked Payment Entries stay excluded.
 - Balance posting date: today-only (server validation).

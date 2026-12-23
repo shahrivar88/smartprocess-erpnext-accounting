@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import frappe
 from frappe import _
-from frappe.utils import cint
+from frappe.utils import cint, getdate
 
 from smartprocess_erpnext_accounting.smartprocess_accounting.settlement.allocation import (
 	INVOICE_TYPES,
@@ -35,9 +35,18 @@ def post_via_payment_entry(doc) -> bool:
 	leg = settlement_leg(doc)
 	if isinstance(leg, SettlementSkip):
 		return False
+	from smartprocess_erpnext_accounting.smartprocess_accounting.native_backend.links import (
+		assert_source_unposted,
+		atomic as run_atomically,
+		lock_source_document,
+		record_payment_entry_links,
+	)
+
+	lock_source_document(doc.doctype, doc.name)
 	existing = find_settlement_payment_entry(doc.name)
 	if existing:
 		frappe.throw(_("This document already has Payment Entry {0}.").format(existing))
+	assert_source_unposted(doc.doctype, doc.name)
 	invoices = [] if normalize_mode(doc.get(MODE_FIELD)) == "Open" else load_open_invoices(leg)
 	plan = resolve_allocations(
 		doc.get(MODE_FIELD),
@@ -49,10 +58,16 @@ def post_via_payment_entry(doc) -> bool:
 		party_type=leg.party_type,
 	)
 	values = payment_entry_values(leg, plan, source_doctype=doc.doctype, source_name=doc.name)
-	payment = frappe.get_doc(values)
-	payment.insert()
-	payment.submit()
-	_store_link(doc, payment.name)
+
+	def _create():
+		payment = frappe.get_doc(values)
+		payment.insert()
+		payment.submit()
+		record_payment_entry_links(doc, payment.name, payment)
+		_store_link(doc, payment.name)
+		return payment
+
+	run_atomically(_create)
 	return True
 
 
@@ -67,12 +82,17 @@ def cancel_settlement_if_present(doc) -> bool:
 	if cint(payment.docstatus) != 1:
 		frappe.throw(_("وضعیت سند پرداخت معتبر نیست."))
 	frappe.has_permission("Payment Entry", "cancel", doc=payment, throw=True)
+	from smartprocess_erpnext_accounting.smartprocess_accounting.native_backend.links import allow_native_cancel
+
+	allow_native_cancel(payment, doc)
 	_cancel_payment_keeping_parent_link(payment)
 	return True
 
 
 def settlement_used(doc) -> bool:
-	return bool(find_settlement_payment_entry(doc.name, include_cancelled=True))
+	from smartprocess_erpnext_accounting.smartprocess_accounting.native_backend.links import has_links
+
+	return bool(find_settlement_payment_entry(doc.name, include_cancelled=True)) or has_links(doc.doctype, doc.name)
 
 
 def find_settlement_payment_entry(source_name, include_cancelled=False):
@@ -107,7 +127,13 @@ def load_open_invoices(leg):
 	from erpnext.accounts.utils import get_outstanding_invoices
 
 	expected = INVOICE_TYPES[leg.party_type]
-	rows = get_outstanding_invoices(leg.party_type, leg.party, [leg.party_account], posting_date=leg.posting_date)
+	ple = frappe.qb.DocType("Payment Ledger Entry")
+	rows = get_outstanding_invoices(
+		leg.party_type,
+		leg.party,
+		[leg.party_account],
+		posting_date=[ple.posting_date <= getdate(leg.posting_date)],
+	)
 	visible = set(frappe.get_list(expected, filters={"company": leg.company, "name": ["in", [r.get("voucher_no") for r in rows]]}, pluck="name", limit_page_length=0)) if rows else set()
 	return offers_from_outstanding(
 		[row for row in rows if row.get("voucher_no") in visible and (row.get("voucher_type") or expected) == expected and row.get("posting_date") and frappe.utils.getdate(row["posting_date"]) <= frappe.utils.getdate(leg.posting_date)],
@@ -138,8 +164,9 @@ def _cancel_payment_keeping_parent_link(payment) -> None:
 	def on_cancel(*_args, **_kwargs):
 		original()
 		ignored = list(getattr(payment, "ignore_linked_doctypes", None) or [])
-		if PARENT_DOCTYPE not in ignored:
-			ignored.append(PARENT_DOCTYPE)
+		for doctype in (PARENT_DOCTYPE, "SmartProcess Native Posting Link"):
+			if doctype not in ignored:
+				ignored.append(doctype)
 		payment.ignore_linked_doctypes = ignored
 
 	payment.on_cancel = on_cancel
