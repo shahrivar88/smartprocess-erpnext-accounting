@@ -1,4 +1,4 @@
-# Accounting integrity safeguards (proposed 1.2.1)
+# Accounting integrity safeguards (1.2.1, extended in 1.2.2)
 
 This document describes the permanent safeguards added on top of the v1.2.0
 baseline. The implementation is app-owned. It does not edit or monkey-patch

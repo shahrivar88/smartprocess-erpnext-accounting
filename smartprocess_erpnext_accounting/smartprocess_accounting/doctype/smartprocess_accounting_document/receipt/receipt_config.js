@@ -12,9 +12,9 @@ const spReceiptConfig = {
 	OTHER_RECEIVER: "سایر حساب‌ها",
 	PARTY_TYPES: ["Customer", "Supplier", "Employee", "SmartProcess Financial Intermediary", "Shareholder"],
 	RECEIVER_ACCOUNT_TYPES: { "بانک": "Bank", "صندوق": "Cash" },
-	// Intermediaries and partners keep one current account per currency; its
-	// balance may be debit or credit, so both ledger types are valid.
-	BOTH_DIRECTIONS: ["SmartProcess Financial Intermediary", "Shareholder"],
+	// Current accounts of intermediaries (Receivable) and shareholders (Payable)
+	// hold one account per currency and accept both debit and credit movements;
+	// the account type itself must match the Party Type defined by ERPNext core.
 	PARTY_ACCOUNT_TYPES: {
 		Customer: "Receivable",
 		"SmartProcess Financial Intermediary": "Receivable",
@@ -198,9 +198,6 @@ const spReceiptConfig = {
 	},
 
 	partyAccountType(partyType) {
-		if (this.BOTH_DIRECTIONS.includes(partyType)) {
-			return ["in", ["Receivable", "Payable"]];
-		}
 		return this.PARTY_ACCOUNT_TYPES[partyType] || null;
 	},
 

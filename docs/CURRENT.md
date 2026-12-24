@@ -23,6 +23,18 @@ Transfer has its own engine — `transfer_api.py`, `transfer_builder.py`, `trans
 
 Shareholder is the native ERPNext Party Type (`account_type = Payable`). Capital stays on standard `Share Transfer`. Current-account movement uses the shared default-accounts row **Shareholder Current** (Payable) and the standard GL `party_type` / `party` columns.
 
+## Party current-account model (1.2.2)
+
+- Shareholder current accounts are independent **Payable** accounts per currency (IRR and USD each have their own account); intermediary current accounts are independent **Receivable** accounts per currency.
+- Both debit and credit directions are allowed on the compatible account. Balances stay separated by Company, Party Type, Party, Account and Account Currency.
+- Server pre-submit validation (`v2_validation.validate_party`) and the Receipt, Conversion, Settings and Netting UI filters enforce the same Party Type account type as ERPNext core. A mismatched account type is rejected with a bilingual Persian/English error before posting; core Journal Entry / Payment Entry validation is never disabled or bypassed.
+- Path A (`enable_payment_entry_settlement=1`) remains Customer/Supplier only. Shareholder and intermediary flows post through native Journal Entries when the flag is on and keep their unchanged legacy posting path when it is off. The flag default remains `0` and Open Account stays the default settlement mode.
+- Historical documents, historical account types and historical PLE records are not converted, rewritten or repaired.
+
+## Migration and source-transfer registry (1.2.2)
+
+`SmartProcess Migration Mapping` and `SmartProcess Migration Target` provide an append-only, searchable source-identity registry with company-scoped idempotency, server-computed content hash, drift detection, one-to-many targets, outcome/error fields and read-only permissions. System-generated ledger/posting DocTypes are rejected as sources/targets. See `docs/MIGRATION_REGISTRY.md`. The registry never imports or converts documents and performs no PRE/Sepidar transfer.
+
 Operational keys live on **تنظیمات حسابداری هوشمند → تأثیرات بر سایر ماژول‌ها**. The master key and each child must both be on. Turning a key off does not delete the Custom Field, stored values, or GL.
 
 Schema sync is required before the Settings checks, the Shareholder currency field, and the Receipt `Shareholder` option appear on a site.
@@ -53,7 +65,7 @@ Limits that stay in force:
 
 The app aligns the automatic Common Party Journal Entry when both party accounts use the same invoice currency. The default source is the invoice conversion rate. Settings live on SmartProcess Accounting Settings, tab نرخ ارز و تبدیل. The hook does not change manual Journal Entries or SmartProcess offset entries.
 
-## Accounting integrity safeguards (1.2.1)
+## Accounting integrity safeguards (1.2.1, verified and extended in 1.2.2)
 
 `smartprocess_accounting/integrity/` adds permanent, app-owned protection:
 
@@ -140,6 +152,7 @@ These paths reject new writes. Their tables stay in place.
 | `docs/archive/` | Cancelled proofs and obsolete drafts |
 | `docs/ROLLBACK.md` | Uninstall and restore |
 | `docs/v2/MIGRATION_AND_ROLLBACK.md` | Migration policy |
+| `docs/MIGRATION_REGISTRY.md` | Migration/source-transfer audit registry (1.2.2) |
 | `docs/cross-app-impact-standard.md` | Cross-app settings contract |
 
 For the next agent: start at `docs/handoff/NEXT_AGENT_INSTRUCTIONS.md`. Balance UI OPEN items in `docs/handoff/UI_DESIGN_AND_BUGS.md` override older PASS claims.

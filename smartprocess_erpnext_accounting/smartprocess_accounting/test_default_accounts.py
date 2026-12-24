@@ -14,6 +14,7 @@ ACCOUNTS = {
 	"Debtors IRR - A": ("A", "Receivable", "IRR", 0, 0),
 	"Debtors - A": ("A", "Receivable", "USD", 0, 0),
 	"Creditors USD - A": ("A", "Payable", "USD", 0, 0),
+	"Creditors IRR - A": ("A", "Payable", "IRR", 0, 0),
 	"Bank USD - A": ("A", "Bank", "USD", 0, 0),
 	"Cash IRR - A": ("A", "Cash", "IRR", 0, 0),
 	"Debtors USD - B": ("B", "Receivable", "USD", 0, 0),
@@ -211,18 +212,24 @@ class TestDefaultAccountReader(unittest.TestCase):
 		with self.assertRaises(ValueError):
 			da.get_default_account("A", "USD", "Expense")
 
-	def test_shareholder_current_accepts_both_ledger_types_only(self):
-		for account, currency in (("Creditors USD - A", "USD"), ("Debtors - A", "USD"), ("Debtors IRR - A", "IRR")):
+	def test_shareholder_current_accepts_only_payable_ledger_type(self):
+		for account, currency in (("Creditors USD - A", "USD"), ("Creditors IRR - A", "IRR")):
 			self.assertIsNone(rules().row_problem(row(1, "A", currency, "Shareholder Current", account)))
-		for account, currency, actual in (("Bank USD - A", "USD", "Bank"), ("Cash IRR - A", "IRR", "Cash"), ("Sales - A", "IRR", "Income Account")):
+		for account, currency, actual in (
+			("Debtors - A", "USD", "Receivable"),
+			("Debtors IRR - A", "IRR", "Receivable"),
+			("Bank USD - A", "USD", "Bank"),
+			("Cash IRR - A", "IRR", "Cash"),
+			("Sales - A", "IRR", "Income Account"),
+		):
 			self.assertEqual(
 				rules().row_problem(row(1, "A", currency, "Shareholder Current", account)),
-				_(da.MSG_TYPE).format(1, account, f"{_('Receivable')} / {_('Payable')}", _(actual)),
+				_(da.MSG_TYPE).format(1, account, _("Payable"), _(actual)),
 			)
 		for account in ("Old Debtors - A", "Debtors Group - A", "Debtors USD - B", "Debtors USD - A"):
 			self.assertIsNotNone(rules().row_problem(row(1, "A", "USD", "Shareholder Current", account)))
 
-	def test_shareholder_current_reader_accepts_receivable_and_payable(self):
-		for account in ("Debtors - A", "Creditors USD - A"):
-			self.assertEqual(self.read(account, purpose="Shareholder Current")[0], account)
-		self.assertEqual(self.read("Debtors IRR - A", currency="IRR", purpose="Shareholder Current")[0], "Debtors IRR - A")
+	def test_shareholder_current_reader_accepts_payable_only(self):
+		self.assertEqual(self.read("Creditors USD - A", purpose="Shareholder Current")[0], "Creditors USD - A")
+		self.assertIsNone(self.read("Debtors - A", purpose="Shareholder Current")[0])
+		self.assertIsNone(self.read("Debtors IRR - A", currency="IRR", purpose="Shareholder Current")[0])

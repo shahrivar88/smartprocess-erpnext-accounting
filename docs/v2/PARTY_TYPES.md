@@ -84,7 +84,7 @@ Smart Receipt or a Journal Entry instead.
 
 ## Native Shareholder
 
-`Shareholder` is a standard ERPNext Party Type (`Payable`). Do not create a second DocType for it. Current-account paths are optional SmartProcess settings. Capital remains `Share Transfer`. The Shareholder Current default-account purpose accepts Receivable or Payable ledger accounts, subject to the existing company, currency, enabled and non-group checks. Invoice defaults are unchanged. Shareholder has no `accounts` child table and no `default_currency`; the app adds only `custom_sp_default_currency` as a preference for new documents.
+`Shareholder` is a standard ERPNext Party Type (`Payable`). Do not create a second DocType for it. Current-account paths are optional SmartProcess settings. Capital remains `Share Transfer`. The Shareholder Current default-account purpose accepts only Payable ledger accounts, matching ERPNext core Party Type validation, subject to the existing company, currency, enabled and non-group checks. Each currency uses an independent Payable current account; both debit and credit movements are allowed on that compatible account. `SmartProcess Financial Intermediary` is `Receivable`, with an independent Receivable current account per currency and both debit and credit movements. The app rejects a mismatched account type before posting and never bypasses core Journal Entry validation. Invoice defaults are unchanged. Shareholder has no `accounts` child table and no `default_currency`; the app adds only `custom_sp_default_currency` as a preference for new documents.
 
 ## Add a new party type
 

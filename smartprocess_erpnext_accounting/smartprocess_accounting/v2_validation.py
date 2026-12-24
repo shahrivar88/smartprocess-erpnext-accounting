@@ -104,19 +104,18 @@ def validate_party(party_type: str | None, party: str | None, account_type: str 
 	if not frappe.has_permission(party_type, "read", doc=party):
 		frappe.throw(_("You do not have permission to use Party {0}.").format(party), frappe.PermissionError)
 	party_account_type = frappe.get_cached_value("Party Type", party_type, "account_type")
-	# A current account serves both directions: an intermediary or a partner may
-	# carry a Receivable or a Payable ledger without being forced to switch.
-	both_directions = party_type in ("SmartProcess Financial Intermediary", "Shareholder")
-	if both_directions:
-		if account_type not in ("Receivable", "Payable"):
-			frappe.throw(
-				_("Party Type {0} requires a Receivable or Payable Account, not {1}.").format(
-					party_type, account_type or _("blank")
-				)
-			)
-	elif account_type not in ("Receivable", "Payable") or party_account_type != account_type:
+	# Keep the same account-type contract as ERPNext core: one Party Type maps
+	# to its own account type (Shareholder=Payable, Intermediary=Receivable).
+	# Both debit and credit movements remain allowed on that compatible account;
+	# only posting to a differently classified account is rejected. The app must
+	# never bypass the core Journal Entry / Payment Entry validation.
+	if account_type not in ("Receivable", "Payable") or party_account_type != account_type:
 		frappe.throw(
-			_("Party Type {0} requires an Account of type {1}, not {2}.").format(
+			_(
+				"حساب معین با نوع طرف‌حساب «{0}» سازگار نیست: نوع موردنیاز «{1}» است، نه «{2}». "
+				"ثبت بدهکار و بستانکار هر دو روی همان حساب سازگار مجاز است، اما نوع حساب باید با نوع طرف‌حساب یکی باشد. "
+				"Party Type {0} requires an Account of type {1}, not {2}."
+			).format(
 				party_type,
 				party_account_type or _("Receivable or Payable"),
 				account_type or _("blank"),

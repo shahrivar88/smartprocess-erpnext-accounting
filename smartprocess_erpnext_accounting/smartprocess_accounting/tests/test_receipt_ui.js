@@ -236,8 +236,8 @@ test("5 row Account query uses the header Payer Currency", () => {
 	);
 	assert.equal(filters("Customer").account_type, "Receivable");
 	assert.equal(filters("Employee").account_type, "Payable");
-	assert.deepEqual(filters("SmartProcess Financial Intermediary").account_type, ["in", ["Receivable", "Payable"]]);
-	assert.deepEqual(filters("Shareholder").account_type, ["in", ["Receivable", "Payable"]]);
+	assert.equal(filters("SmartProcess Financial Intermediary").account_type, "Receivable");
+	assert.equal(filters("Shareholder").account_type, "Payable");
 	assert.equal(filters("Bank Account").account_type, "Bank");
 	assert.deepEqual(filters("Account").account_type, ["not in", ["Receivable", "Payable"]]);
 	assert.deepEqual([filters("Account").disabled, filters("Account").is_group], [0, 0]);
