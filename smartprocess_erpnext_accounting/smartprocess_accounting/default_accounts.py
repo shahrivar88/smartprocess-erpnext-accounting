@@ -30,7 +30,9 @@ ACCOUNT_TYPES = {
 	"Payable": "Payable",
 	"Bank": "Bank",
 	"Cash": "Cash",
-	"Shareholder Current": ("Receivable", "Payable"),
+	# Shareholder is a Payable Party Type in ERPNext core; both debit and credit
+	# movements stay allowed on that compatible account.
+	"Shareholder Current": "Payable",
 }
 # Invoice forms only read Receivable and Payable. Bank/Cash are stored only.
 # Shareholder Current is read by shareholder_accounting, not by invoices.

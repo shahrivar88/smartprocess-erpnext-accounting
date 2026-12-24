@@ -527,7 +527,8 @@ test("account and party filters follow the target currency and the chosen Party"
 	});
 	assert.equal(spConversionLegs.accountFilters("SP", "USD", "Customer", "CUST-1").account_type, "Receivable");
 	assert.equal(spConversionLegs.accountFilters("SP", "USD", "Supplier", "SUP-1").account_type, "Payable");
-	assert.deepEqual(spConversionLegs.accountFilters("SP", "USD", "Shareholder", "SH-1").account_type, ["in", ["Receivable", "Payable"]]);
+	assert.equal(spConversionLegs.accountFilters("SP", "USD", "Shareholder", "SH-1").account_type, "Payable");
+	assert.equal(spConversionLegs.accountFilters("SP", "USD", "SmartProcess Financial Intermediary", "FI-1").account_type, "Receivable");
 	assert.deepEqual(spConversionLegs.currencyFilters("IRR"), { enabled: 1, name: ["!=", "IRR"] });
 });
 
