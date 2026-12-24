@@ -184,6 +184,12 @@ test("7 SmartProcess forms keep their own rate locks; only UI code reads the set
 	// copies would only evaluate the same idempotent file again.
 	assert.match(hooks, /app_asset_url\("js\/native_rate_fields\.js"\)/);
 	assert.doesNotMatch(hooks, /doctype_js\s*=\s*\{[^}]*native_rate_fields\.js/s);
+	// Doctype scripts are concatenated without a separator. Quotation gets a
+	// semicolon-only boundary file because CRM's script ends without one and
+	// SmartProcess Logistics' starts with an IIFE.
+	assert.match(hooks, /"Quotation"\s*:\s*"public\/js\/doctype_script_boundary\.js"/);
+	const boundary = fs.readFileSync(path.join(APP_DIR, "public", "js", "doctype_script_boundary.js"), "utf-8");
+	assert.match(boundary, /;\s*$/);
 	const source = fs.readFileSync(path.join(APP_DIR, "public", "js", "native_rate_fields.js"), "utf-8");
 	for (const forbidden of ["prototype", "eval(", "set_value(", "innerHTML", ".html("]) {
 		assert.ok(!source.includes(forbidden), forbidden);

@@ -3,24 +3,62 @@
 const spReceiptGuardedGrids = new WeakSet();
 
 const spReceiptValidation = {
-	// A row with only the default type (and its mirrored currency) is an
-	// untouched placeholder. Row accounting values, a payment fee and optional
-	// banking/reference details all count as user input.
+	// Frappe metadata is authoritative; fallback lists keep cold/test forms
+	// deterministic. Numeric fields keep zero as empty/default; text fields
+	// count every non-whitespace value, including zero-only identifiers.
+	isNumericField(name) {
+		const doctype = spReceiptConfig.CHILD_DOCTYPE;
+		const df = frappe?.meta?.docfield_map?.[doctype]?.[name]
+			?? (typeof frappe?.meta?.get_docfield === "function" ? frappe.meta.get_docfield(doctype, name) : null);
+		const fieldtype = df?.fieldtype || (spReceiptConfig.ROW_NUMERIC_FIELDS.includes(name) ? "Currency" : "Data");
+		return ["Currency", "Float", "Int", "Percent", "Check"].includes(fieldtype);
+	},
+
+	hasTextContent(value) {
+		return value !== null && value !== undefined && String(value).trim() !== "";
+	},
+
+	hasNumericContent(value) {
+		if (value === null || value === undefined) return false;
+		if (typeof value === "string" && value.trim() === "") return false;
+		return Number(value) !== 0;
+	},
+
+	hasFieldContent(name, value) {
+		return this.isNumericField(name) ? this.hasNumericContent(value) : this.hasTextContent(value);
+	},
+
+	// Automatic row defaults (type, mirrored currency, posting date, base/header
+	// rate, zero amount/fee, suggested account/currency, company amount) are not
+	// user content. Intentional non-default rates, accounting values, fees and
+	// optional details are.
+	hasNonDefaultRate(row, doc) {
+		const name = spReceiptConfig.rowField(doc, "exchange_rate");
+		const value = row?.[name];
+		if (!this.hasNumericContent(value)) return false;
+		const autoRate = doc && spReceiptConfig.isBasePayer(doc)
+			? 1
+			: (doc && spReceiptConfig.isSameCurrency(doc) && doc.receipt_payer_exchange_rate
+				? Number(doc.receipt_payer_exchange_rate) : null);
+		return !(autoRate !== null && Number(value) === autoRate);
+	},
+
 	rowHasUserContent(row, doc = null) {
+		if (!row) return false;
 		const field = (name) => spReceiptConfig.rowField(doc, name);
 		if (
-			row?.receipt_recipient
-			|| row?.[field("account")]
-			|| Number(row?.[field("amount")])
-			|| row?.[field("description")]
-			|| Number(row?.payment_fee)
+			this.hasFieldContent("receipt_recipient", row.receipt_recipient)
+			|| this.hasFieldContent(field("account"), row[field("account")])
+			|| this.hasFieldContent(field("amount"), row[field("amount")])
+			|| this.hasFieldContent(field("description"), row[field("description")])
+			|| this.hasFieldContent("payment_fee", row.payment_fee)
+			|| this.hasNonDefaultRate(row, doc)
 		) {
 			return true;
 		}
-		return spReceiptConfig.ROW_DETAIL_FIELDS.some((name) => {
-			const value = row?.[name];
-			return value !== null && value !== undefined && String(value).trim() !== "" && Number(value) !== 0;
-		});
+		return spReceiptConfig.ROW_DETAIL_FIELDS.some((name) =>
+			this.hasFieldContent(name, row?.[name]),
+		);
 	},
 
 	rowIssues(preview, number) {

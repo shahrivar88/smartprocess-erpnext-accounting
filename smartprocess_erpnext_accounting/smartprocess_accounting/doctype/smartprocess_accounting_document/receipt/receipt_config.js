@@ -31,6 +31,14 @@ const spReceiptConfig = {
 		"cheque_date", "bank_reference", "deposit_identifier", "bank_name",
 		"target_account_no", "target_account_holder", "target_bank", "details_note",
 	],
+	// Fallback types when Frappe metadata is not loaded (tests or cold forms).
+	// Every other row field is text-like: non-whitespace text, including "0",
+	// "0000", "0.0" and Persian/Arabic zero digits, is user content.
+	ROW_NUMERIC_FIELDS: [
+		"debit_amount", "credit_amount", "payment_fee",
+		"debit_exchange_rate", "credit_exchange_rate",
+		"debit_company_amount", "credit_company_amount",
+	],
 	// Display labels only; stored values stay the native Party Type names.
 	RECEIVER_KIND_LABELS: {
 		Customer: "مشتری",
