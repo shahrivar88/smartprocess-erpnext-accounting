@@ -5,7 +5,6 @@
 
 from __future__ import annotations
 
-from smartprocess_erpnext_accounting.smartprocess_accounting.decimal_utils import decimal_text
 from smartprocess_erpnext_accounting.smartprocess_accounting.settlement.allocation import AllocationPlan
 from smartprocess_erpnext_accounting.smartprocess_accounting.settlement.eligibility import SettlementLeg
 
@@ -60,15 +59,3 @@ def payment_entry_values(leg: SettlementLeg, plan: AllocationPlan, *, source_doc
 	if leg.remarks:
 		values["remarks"] = f"{values['remarks']}\n{leg.remarks}"
 	return values
-
-
-def allocation_table_rows(plan: AllocationPlan) -> list[dict]:
-	return [
-		{
-			"voucher_type": row.voucher_type,
-			"voucher_no": row.voucher_no,
-			"outstanding_amount": decimal_text(row.outstanding),
-			"allocated_amount": decimal_text(row.allocated),
-		}
-		for row in plan.rows
-	]

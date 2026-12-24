@@ -152,24 +152,6 @@ def voucher_exists_map(pairs) -> dict:
 	return result
 
 
-def voucher_company(voucher_type: str | None, voucher_no: str | None, cache: dict | None = None):
-	key = (voucher_type, voucher_no)
-	if cache is not None and key in cache:
-		return cache[key]
-	company = None
-	if voucher_type and voucher_no and frappe.db.exists("DocType", voucher_type):
-		meta = frappe.get_meta(voucher_type)
-		if meta.has_field("company"):
-			company = frappe.db.get_value(voucher_type, voucher_no, "company")
-	if cache is not None:
-		cache[key] = company
-	return company
-
-
 def _chunks(items, size: int = 500):
 	for index in range(0, len(items), size):
 		yield items[index : index + size]
-
-
-def bilingual(english: str, persian: str) -> str:
-	return f"{persian} ({english})"

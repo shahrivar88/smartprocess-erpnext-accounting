@@ -7,7 +7,7 @@ or, for an account ledger, one row per Account."""
 import heapq
 
 import frappe
-from frappe.utils import cint, flt, getdate, today
+from frappe.utils import cint, getdate, today
 
 from smartprocess_erpnext_accounting.smartprocess_accounting.shareholder_accounting import (
 	PARTY_TYPE as SHAREHOLDER,
@@ -18,7 +18,6 @@ from .access import (
 	ACCOUNT,
 	ACCOUNT_CURRENCY,
 	ACCOUNT_LEDGER,
-	GL,
 	POSTED_IN_OTHER_CURRENCY,
 	GLScope,
 	assert_readable,

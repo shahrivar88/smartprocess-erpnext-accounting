@@ -105,7 +105,7 @@ const spReceiptRowEvents = {
 		}
 		const used = [frm.doc[spReceiptConfig.PAYER_CURRENCY], ...this.rows(frm).map((row) => row.receipt_currency)];
 		const options = [...new Set([...values, ...used].filter(Boolean))].join("\n");
-		spReceiptForm.setGridProperty(frm, grid, "receipt_currency", "options", options);
+		spReceiptGridLayout.setProperty(frm, grid, "receipt_currency", "options", options);
 	},
 
 	// Payers, ledgers and rates belong to one currency; a row that already

@@ -1,3 +1,5 @@
+> Historical handoff (v0.5.0) — the in-cell DOM prototype below was replaced by native grids; see `docs/CURRENT.md` and `docs/handoff/TECHNICAL_NOTES.md` for v1.3.0.
+
 # UI Design and Bugs — Currency Conversion (Balance)
 
 ## Approved design (user)

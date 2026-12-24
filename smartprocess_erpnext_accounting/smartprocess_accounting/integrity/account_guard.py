@@ -14,7 +14,7 @@ import frappe
 from frappe.utils import cint
 
 from .locking import account_scope_history_names, lock_accounts
-from .semantics import GL, PLE
+from .semantics import PLE
 
 ACCOUNT = "Account"
 GUARDED_FIELDS = (

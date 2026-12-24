@@ -1,3 +1,5 @@
+> Historical handoff (v0.5.0) — test commands and counts below are superseded by the v1.3.0 release validation; see `docs/CURRENT.md` and the release notes.
+
 # Testing
 
 ## JavaScript (local, no site)

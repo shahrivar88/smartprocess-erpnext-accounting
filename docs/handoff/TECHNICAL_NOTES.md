@@ -1,81 +1,72 @@
-# Technical Notes (verified vs unverified)
+# Technical Notes — v1.3.0
 
-## Verified in code and browser
+This note describes the current conversion and receipt implementation. Older
+handoff notes that named `refreshConversionValue`, `mountNumberControl`,
+`payer_conversion_html` or in-cell native control relocation describe a retired
+prototype and were removed in v1.3.0.
 
-### Target amount display
+## Receipt / Payment / Transfer row editor
 
-- Balance fields use `frappe.ui.form.make_control` with `only_input: true` inside
-  `payer_conversion_html` (`balance_form.js` → `mountNumberControl`).
-- A read-only Currency control can lose its visible value when only `refresh()`
-  is relied on. `writeControlValue` therefore writes the formatted value straight
-  to `$input.val()` and still calls `set_formatted_input`.
-- `refreshConversionValue` is called after every render and after the preview, and
-  rebinds `control.doc` / `frm` / `docname` to the current document.
-- `target_amount` also goes through `spReceiptNumbers.prepare`, so the display
-  uses the same compact formatting as the Receipt controls (`200.000000000` → `200`).
-- Verified: live typing, both entry orders, and a fresh render from `frm.doc`.
+- `SmartProcess Accounting Pair` has two side sections: `debit_section` and
+  `credit_section`. Flow forms show only the active row side under the label
+  «اطلاعات حساب و مبلغ»; the header side section is hidden, so no empty
+  «بدهکار» heading remains in the expanded row editor.
+- The generic two-sided display for historical Payment documents without
+  `receipt_payer_account` still shows both sections.
+- Optional banking/reference fields live in the collapsible `details_section`.
+  `bank_name` (نام بانک) and `source_bank` (بانک مبدأ) are distinct stored
+  business values and are not merged.
+- Any accounting value, payment fee or optional row detail counts as user
+  content. A populated row is neither dropped as a placeholder nor cleared by
+  an operation switch without confirmation.
+- Base-currency exchange-rate fields are hidden on the header and omitted from
+  the default grid; a saved user column layout that explicitly includes a
+  column is preserved. Base-currency Base Amount is omitted from the default
+  grid because it duplicates Amount, while saved user preferences still win.
 
-### Preview wiring
+## Conversion forms
 
-- `bindConversionControl` listens to `change` / `input` / `blur` on amount and rate.
-- `preview` calls `receipt_conversion_api.preview_target_amounts` with one
-  synthetic leg `{ name: "total", conversion_amount, target_rate }`.
-- Stale responses are ignored via `previewRequest` and `state.doc !== frm.doc`.
-- The server returns no entry for a disabled currency; the display then clears,
-  which is the intended behaviour.
+- Both Receipt and Balance conversion forms use server previews. They never
+  compute a final rate or target amount on the client.
+- Receipt mode uses independent `payer_rows` and `receiver_rows` grids;
+  Balance mode uses one `balance_targets` grid and keeps `legs` as the
+  server-owned allocation audit table.
+- `preview_target_amounts` and `preview_conversion_sides` return the server
+  target amounts; requests are guarded by per-document request counters and
+  document identity checks (`frm.doc` replacement on reload is covered).
+- Balance mode still supports legacy single-target drafts through the
+  backfill into one destination row; submitted and cancelled history is never
+  rewritten.
+- A Base target currency is rejected by the server; target rate input is kept
+  for foreign target currencies only. No currency pair is hard-coded.
 
-### Save / Reload
+## Settlement controls
 
-- Real draft `SP-RCONV-2026-00058` (off-balance, docstatus 0) was saved, reloaded
-  and compared with the server values, then deleted. No GL/PLE was posted.
-- `refresh` → `renderLayout` → `refreshConversionValue(frm, "target_amount")`
-  repopulates the visible target after reload.
+- `enable_payment_entry_settlement` remains off by default and Open Account
+  stays the default. While disabled, settlement inputs are hidden on new flow
+  forms. Historical documents that carry settlement data keep the section
+  visible for reading; stored values are never cleared by hiding.
 
-### Awesomplete / overflow
+## GL vs PLE and source eligibility
 
-- `.main-section` is `overflow-x: hidden; overflow-y: auto`.
-- Table 2 is a real `<table>` with **no overflow wrapper** and
-  `table-layout: fixed`; adding `overflow-x: auto` would force `overflow-y: auto`
-  and clip the list.
-- The destination Links stay the **native** Frappe controls; only their wrapper
-  moves into the table cell. Queries, model commits and Awesomplete are untouched.
-- Verified: all three dropdowns open with items, stay inside `.main-section`, and
-  accept keyboard and mouse selection.
-
-### Receipt-only vs Balance sources
-
-- Receipt mode needs a real source Receipt and `source_posting` on each consumed leg.
-- Balance normal mode builds legs from eligible open items; Payment SmartProcess
-  postings are eligible; JE / ambiguous / native PE without posting unit are not
-  (`balance_conversion_sources.py`).
-- Off-balance uses `OFF_BALANCE_PAIR` and empty posting
+- Receipt mode needs a real submitted source Receipt and a `source_posting` on
+  each consumed leg.
+- Balance normal mode builds legs from eligible open items; SmartProcess
+  Payment postings and eligible native open items are supported. Off-balance
+  uses `OFF_BALANCE_PAIR` and an empty posting
   (`receipt_conversion_source.py`, `balance_conversion.py`).
-
-### GL vs PLE
-
-- GL lines from `LegPosting.lines`: source reversal may set `against_voucher` to
-  source posting; target against Conversion.
-- PLE outstanding drives Balance eligibility; Conversion cancel must restore
-  convertible remainder for normal mode.
 - Outstanding policy: convertible amount is min(|GL balance|, sum of eligible
   open PLE), not raw GL alone.
-
-### frm.doc identity
-
-- Frappe may replace `frm.doc` on save/reload. Balance UI state keys off
-  `frm.__sp_balance.doc !== frm.doc` and request counters. Tests cover «کل مانده
-  after Frappe replaces frm.doc».
+- Conversion cancel restores the convertible remainder for normal mode.
 
 ## Test language
 
-- The Python fixture suites assert English source messages.
-- `test_balance_conversion.py` and `test_receipt_conversion.py` pin
-  `frappe.local.lang = "en"` in `setUpModule` and restore it in `tearDownModule`.
-- This is a test-only determinism fix; accounting code was not changed.
+- Python fixture suites assert English source messages and pin
+  `frappe.local.lang = "en"` in conversion modules when needed; accounting
+  code is unchanged.
 
-## Unverified / environment
+## Environment
 
-- «کل مانده» with a nonzero Company-currency source balance was not exercised
-  visually (the sampled parties on this site had no such balance).
-- `bench build` is unnecessary while `developer_mode` is on; a hard reload picks
-  up the doctype JS from the mounted app.
+- On Local, `bench build` is unnecessary while `developer_mode` is on; a hard
+  reload picks up mounted doctype JS. Public assets still carry content-based
+  `?v=` fingerprints from `hooks.py`.

@@ -36,6 +36,12 @@ DISPLAY_FLAGS = {
 APP_DIR = Path(__file__).resolve().parents[3]
 DISPLAY_ONLY_NOTE = "فقط نحوه نمایش را تغییر می‌دهد و روی مقدار واقعی، دقت محاسبه یا مقدار ذخیره‌شده اثری ندارد."
 DEPRECATED = "enable_multi_currency_party_compatibility"
+RESERVED_FIELDS = (
+	"enable_templates",
+	"base_currency_rounding_tolerance",
+	"monetary_display_precision",
+	"exchange_rate_display_precision",
+)
 LAYOUT_TYPES = {"Tab Break", "Section Break", "Column Break"}
 TABS = {
 	"عمومی": [
@@ -268,6 +274,19 @@ class TestSettingsLayout(unittest.TestCase):
 			if path.name.startswith(("test_", "archived_")):
 				continue
 			self.assertNotIn(DEPRECATED, path.read_text(encoding="utf-8"), path.name)
+
+	def test_reserved_fields_are_hidden_but_preserved_for_compatibility(self):
+		meta = frappe.get_meta(SETTINGS)
+		for fieldname in RESERVED_FIELDS:
+			df = meta.get_field(fieldname)
+			self.assertIsNotNone(df, fieldname)
+			self.assertEqual(df.hidden, 1, fieldname)
+		for path in [*APP_DIR.rglob("*.py"), *APP_DIR.rglob("*.js")]:
+			if path.name.startswith(("test_", "archived_")) or "tests" in path.parts:
+				continue
+			text = path.read_text(encoding="utf-8")
+			for fieldname in RESERVED_FIELDS:
+				self.assertNotIn(fieldname, text, f"{path.name} should not use reserved field {fieldname}")
 
 	def test_no_property_setter_reshapes_the_settings(self):
 		# The app must never reshape the Settings form or invent core fields.

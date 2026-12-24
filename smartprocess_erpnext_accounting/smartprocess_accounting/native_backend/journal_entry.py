@@ -6,7 +6,7 @@ from collections import defaultdict
 
 import frappe
 from frappe import _
-from frappe.utils import cint, getdate
+from frappe.utils import getdate
 
 from smartprocess_erpnext_accounting.smartprocess_accounting.native_backend.links import (
 	JOURNAL_ENTRY_DOCTYPE,
@@ -15,7 +15,6 @@ from smartprocess_erpnext_accounting.smartprocess_accounting.native_backend.link
 	atomic,
 	lock_source_document,
 	record_document_links,
-	record_link,
 )
 from smartprocess_erpnext_accounting.smartprocess_accounting.v2_validation import get_company_currency
 

@@ -1,7 +1,11 @@
 # Copyright (c) 2026, Smart Process and contributors
 # For license information, please see license.txt
 
-"""Pure commercial-rate tests. The live validate hook is not connected."""
+"""Pure commercial-rate reference tests. The live validate hook is not connected.
+
+The classifier is retained in test support only; it is not part of the
+production application package.
+"""
 
 from __future__ import annotations
 
@@ -18,7 +22,7 @@ except ImportError:
 	HAS_HYPOTHESIS = False
 
 from smartprocess_erpnext_accounting import hooks
-from smartprocess_erpnext_accounting.smartprocess_accounting.invoice_rate_guard import (
+from smartprocess_erpnext_accounting.smartprocess_accounting.tests.invoice_rate_reference import (
 	INVALID,
 	NEEDS_RATE,
 	OK,
@@ -144,6 +148,8 @@ class TestInvoiceRateGuard(unittest.TestCase):
 		events = hooks.doc_events["Sales Invoice"]
 		self.assertNotIn("invoice_rate_guard", str(events))
 		self.assertNotIn("invoice_rate_guard", Path(hooks.__file__).read_text(encoding="utf-8"))
+		self.assertFalse((Path(__file__).with_name("invoice_rate_guard.py")).exists())
+		self.assertTrue((Path(__file__).with_name("tests") / "invoice_rate_reference.py").is_file())
 		self.assertEqual(
 			events["validate"],
 			"smartprocess_erpnext_accounting.smartprocess_accounting.invoice_conversion_rate.validate_conversion_rate",

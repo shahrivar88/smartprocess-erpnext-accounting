@@ -125,6 +125,15 @@ The app aligns the automatic Common Party Journal Entry when both party accounts
 See `docs/ACCOUNTING_INTEGRITY.md` for the rules, field scope, limits and
 non-repair policy.
 
+## Cleanup and simplification (1.3.0)
+
+- Removed obsolete runtime prototypes/utilities: `party_currency_rules.py`, the test-only invoice-rate classifier moved to `tests/invoice_rate_reference.py`, the operator-only `repair_draft_conversion_amounts.py`, the lab-only `lab_standard_writer_guard.py`, the lab hybrid lock modules `company_deletion_lock.py`/`company_deletion_lock_rules.py`, the `docs/phase6-isolated-lab/` overlay, and old list scripts of retired DocTypes.
+- Active company deletion guards, uninstall guards, account master guard, posting guard, health check and accounting history protections remain in place; the experimental lab lock was never active on production sites.
+- Receipt/Payment/Transfer row editor now uses explicit Debit/Credit sections; flow forms show only the active side under «اطلاعات حساب و مبلغ», removing the empty «بدهکار» heading while preserving the generic two-sided historical Payment display.
+- Base-currency header exchange rate and duplicate base-amount grid column are omitted by default; saved user column preferences still apply. Settlement controls stay hidden while the native settlement feature is disabled and historical settlement data remains visible. Optional banking/reference details and payment fees count as user content for placeholder handling and operation switching.
+- Reserved Settings fields (`enable_templates`, `base_currency_rounding_tolerance`, `monetary_display_precision`, `exchange_rate_display_precision`) remain in metadata but are hidden; `enable_multi_currency_party_compatibility` remains hidden/read-only and inert. No compatibility flag can bypass currency validation.
+- Retired `SmartProcess Party Currency Account` and `SmartProcess Currency Conversion` tables and read-only controllers stay for history; their legacy list UI scripts were removed. See `docs/CLEANUP_REGISTER.md`.
+
 ## Accounting rules
 
 - ERPNext GL is the only ledger.
@@ -137,10 +146,11 @@ non-repair policy.
 
 - `SmartProcess Currency Conversion` and `SmartProcess Conversion Row`
 - `SmartProcess Party Currency Account`
-- Hidden setting `enable_multi_currency_party_compatibility`
+- Hidden inert setting `enable_multi_currency_party_compatibility` and hidden reserved Settings fields (`enable_templates`, `base_currency_rounding_tolerance`, `monetary_display_precision`, `exchange_rate_display_precision`)
 - Executed patches and legacy contract tests
+- Legacy pair field `receipt_payer_exchange_rate` on the child table (hidden, deprecated; flow canonicalization clears it)
 
-These paths reject new writes. Their tables stay in place.
+These paths reject new writes. Their tables and stored values stay in place. The abandoned multi-currency-per-account/party architecture has no active runtime code, query, API, list UI or compatibility flag path; historical rows and retired DocType metadata remain readable.
 
 ## Documents
 
@@ -153,6 +163,7 @@ These paths reject new writes. Their tables stay in place.
 | `docs/ROLLBACK.md` | Uninstall and restore |
 | `docs/v2/MIGRATION_AND_ROLLBACK.md` | Migration policy |
 | `docs/MIGRATION_REGISTRY.md` | Migration/source-transfer audit registry (1.2.2) |
+| `docs/CLEANUP_REGISTER.md` | v1.3.0 cleanup register, removed/retained items and evidence |
 | `docs/cross-app-impact-standard.md` | Cross-app settings contract |
 
-For the next agent: start at `docs/handoff/NEXT_AGENT_INSTRUCTIONS.md`. Balance UI OPEN items in `docs/handoff/UI_DESIGN_AND_BUGS.md` override older PASS claims.
+For current work start with this file and `README.md`; `docs/handoff/` is a historical handoff pack and its old UI notes do not override current contracts. The current product version is **1.3.0**.

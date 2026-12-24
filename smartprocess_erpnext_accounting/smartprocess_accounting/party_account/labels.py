@@ -86,10 +86,6 @@ def voucher_label(doctype, is_return=False, operation_type=None):
 	return label
 
 
-def invoice_kind_label(doctype, is_return):
-	return voucher_label(doctype, is_return) or doctype
-
-
 def docstatus_label(docstatus):
 	try:
 		return DOCSTATUS_LABELS[int(docstatus)]

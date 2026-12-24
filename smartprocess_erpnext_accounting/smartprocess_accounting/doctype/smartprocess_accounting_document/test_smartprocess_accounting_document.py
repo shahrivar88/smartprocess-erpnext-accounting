@@ -63,7 +63,8 @@ class TestSmartProcessAccountingDocument(AccountingFixtureTestCase):
 		self.assertEqual(meta.get_field("operational_pairs").options, "SmartProcess Accounting Pair")
 		pair_meta = frappe.get_meta("SmartProcess Accounting Pair")
 		self.assertTrue(pair_meta.istable)
-		self.assertEqual(pair_meta.get_field("credit_column").fieldtype, "Column Break")
+		self.assertEqual(pair_meta.get_field("credit_section").fieldtype, "Section Break")
+		self.assertIsNone(pair_meta.get_field("credit_column"))
 
 	def test_party_uses_dynamic_link(self):
 		meta = frappe.get_meta("SmartProcess Accounting Pair")

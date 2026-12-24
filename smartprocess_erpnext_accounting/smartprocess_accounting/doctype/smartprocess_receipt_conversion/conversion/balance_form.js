@@ -582,10 +582,6 @@ const spBalanceForm = {
 		this.refreshTotals(frm);
 	},
 
-	refreshConversionValue(frm, fieldname) {
-		frm.fields_dict[fieldname]?.refresh?.();
-	},
-
 	offBalanceChanged(frm) {
 		if (!Number(frm.doc.off_balance_conversion) && frm.doc.off_balance_side) {
 			frm.doc.off_balance_side = "";

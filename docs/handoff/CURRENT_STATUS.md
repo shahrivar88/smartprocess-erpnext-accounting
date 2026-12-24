@@ -1,3 +1,5 @@
+> Historical handoff (v0.5.0, 2026-11-10) — superseded by `docs/CURRENT.md` and v1.3.0. Do not treat as current.
+
 # Current Status — 2026-11-10 verification
 
 ## Code state

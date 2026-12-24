@@ -17,7 +17,6 @@ from .semantics import (
 	LEDGER_TYPES,
 	PLE,
 	canonical_ple_amount,
-	company_precision,
 	currency_precision,
 	decimal_value,
 	is_immutable_ledger_enabled,

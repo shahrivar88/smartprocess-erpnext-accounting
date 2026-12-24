@@ -23,6 +23,14 @@ const spReceiptConfig = {
 		Shareholder: "Payable",
 	},
 	NON_GENERIC_ACCOUNT_TYPES: ["Bank", "Cash", "Receivable", "Payable"],
+	// Optional, non-posting banking/reference details on a Pair row. They count as
+	// user content so a populated row is never dropped or switched away silently.
+	ROW_DETAIL_FIELDS: [
+		"tracking_number", "transfer_reference", "cheque_number", "depositor_name",
+		"receipt_date", "source_account_no", "source_account_holder", "source_bank",
+		"cheque_date", "bank_reference", "deposit_identifier", "bank_name",
+		"target_account_no", "target_account_holder", "target_bank", "details_note",
+	],
 	// Display labels only; stored values stay the native Party Type names.
 	RECEIVER_KIND_LABELS: {
 		Customer: "مشتری",
@@ -139,10 +147,6 @@ const spReceiptConfig = {
 	// The header currency is the Receiver currency.
 	isBaseCurrency(doc) {
 		return this.isBase(doc.receipt_payer_currency, doc.company_currency);
-	},
-
-	isForeignCurrency(doc) {
-		return this.isForeign(doc.receipt_payer_currency, doc.company_currency);
 	},
 
 	// Every row uses the one header Payer Currency.

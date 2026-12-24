@@ -4,15 +4,23 @@ const spReceiptGuardedGrids = new WeakSet();
 
 const spReceiptValidation = {
 	// A row with only the default type (and its mirrored currency) is an
-	// untouched placeholder; only the row side counts as user input.
+	// untouched placeholder. Row accounting values, a payment fee and optional
+	// banking/reference details all count as user input.
 	rowHasUserContent(row, doc = null) {
 		const field = (name) => spReceiptConfig.rowField(doc, name);
-		return Boolean(
+		if (
 			row?.receipt_recipient
 			|| row?.[field("account")]
 			|| Number(row?.[field("amount")])
-			|| row?.[field("description")],
-		);
+			|| row?.[field("description")]
+			|| Number(row?.payment_fee)
+		) {
+			return true;
+		}
+		return spReceiptConfig.ROW_DETAIL_FIELDS.some((name) => {
+			const value = row?.[name];
+			return value !== null && value !== undefined && String(value).trim() !== "" && Number(value) !== 0;
+		});
 	},
 
 	rowIssues(preview, number) {
