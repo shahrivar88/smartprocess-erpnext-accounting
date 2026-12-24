@@ -143,35 +143,41 @@ Standard Account metadata supplies account categories where possible. Categories
 
 ## Financial Intermediary model
 
-Financial Intermediary is a real counterparty with independent multi-currency balances and a ledger.
+Financial Intermediary is a real counterparty with native GL and PLE history.
 
 A dedicated custom Party DocType is compatible with native Dynamic Link, GL,
-PLE, and Frappe permissions. The isolated ERPNext 16.35 proof posted one
-Financial Intermediary identity in three Account currencies through a gated
-`extend_doctype_class` compatibility layer.
+PLE, and Frappe permissions. `SmartProcess Financial Intermediary` uses
+`account_type = Receivable` and standard `Party Account` rows per Company.
 
 The production model is:
 
 1. A dedicated Financial Intermediary Party DocType.
-2. A Party-Currency Account mapping with no balance fields.
-3. Native GL as the only balance source.
-4. A gated compatibility layer while ERPNext keeps its historical one-currency
-   Party validation.
+2. Standard `Party Account` rows per Company, with an Account whose
+   `account_currency` matches the Party's accounting currency.
+3. Independent Receivable current accounts per currency; one Party record has
+   one accounting currency in a Company, so another currency uses another
+   Party record.
+4. Native GL as the only balance source and native ERPNext currency validation.
+5. No compatibility layer or Party-Currency Account runtime mapping.
 
-The proof and its upgrade limits are archived in
-`docs/archive/MULTI_CURRENCY_PARTY_PROOF.md`. That Party-currency model is retired.
+The retired multi-currency-per-Party spike is archived in
+`docs/archive/MULTI_CURRENCY_PARTY_PROOF.md` for historical reference only.
 
 The rejected options are:
 
 1. Reusing Customer or Supplier, because the business identity is false.
-2. Duplicating a Party per currency, because it fragments one real identity.
+2. Allowing one Party record to hold several accounting currencies through a
+   compatibility bypass, because core validation must not be weakened.
 3. Account-only posting, because it loses Party GL, PLE, and permissions.
 
 ## Conversion and reclassification
 
 Currency Conversion can reclassify a balance. It does not require physical Bank or Cash movement.
 
-It supports the same Party across two currencies. It also supports different counterparties, such as Customer and Financial Intermediary.
+It supports a separate target Party record in the target currency (or an
+account-ledger target where the account type allows it) and different
+counterparties, such as Customer and Financial Intermediary. It never assigns
+two accounting currencies to one Party in a Company.
 
 Partial conversion is valid. Over-conversion is also valid and can reverse balance nature. Current balance is information, not a posting ceiling.
 

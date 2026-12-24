@@ -39,10 +39,6 @@ def dock():
 	return _load(DOCK_JSON)
 
 
-def dock_items():
-	return dock()["items"]
-
-
 # The module sidebar links, in order: (label, link_type, link_to, icon).
 SIDEBAR_ITEMS = tuple(
 	(row["label"], row["link_type"], row["link_to"], row["icon"])

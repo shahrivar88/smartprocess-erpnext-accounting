@@ -69,7 +69,6 @@ class SmartProcessAccountingDocument(AccountsController):
 		if self.docstatus == 0 and self.get("settlement_payment_entry"):
 			frappe.throw(_("ارتباط پرداخت فقط هنگام ثبت نهایی ساخته می‌شود."))
 		assert_unused_deleted_name(self)
-		self._guard_lab_writer()
 		self._validate_accounting()
 		apply_display_totals(self)
 
@@ -212,20 +211,6 @@ class SmartProcessAccountingDocument(AccountsController):
 		reason = submit_block_reason(self.operation_type)
 		if reason:
 			frappe.throw(_(reason))
-
-	def _guard_lab_writer(self):
-		from smartprocess_erpnext_accounting.smartprocess_accounting.company_deletion_lock import (
-			acquire_lab_writer_lock,
-		)
-
-		acquire_lab_writer_lock(self)
-
-	def _release_lab_writer_lock(self):
-		from smartprocess_erpnext_accounting.smartprocess_accounting.company_deletion_lock import (
-			release_lab_writer_lock,
-		)
-
-		release_lab_writer_lock(self)
 
 	def _validate_accounting(self, *, lock_netting=False):
 		canonicalize_netting(self, lock=lock_netting)

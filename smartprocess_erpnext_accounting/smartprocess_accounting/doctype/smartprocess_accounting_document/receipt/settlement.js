@@ -1,5 +1,26 @@
 const spReceiptSettlement = {
+	hasData(doc) {
+		return Boolean(
+			doc?.settlement_payment_entry
+			|| (doc?.settlement_allocations || []).length
+			|| (doc?.docstatus > 0 && doc?.settlement_mode && doc.settlement_mode !== "Open"),
+		);
+	},
+
+	configure(frm, isFlow = spReceiptConfig.isFlow(frm.doc)) {
+		if (!frm?.fields_dict?.settlement_section) {
+			return;
+		}
+		const show = Boolean((isFlow || this.hasData(frm.doc)) && (this.enabled() || this.hasData(frm.doc)));
+		frm.set_df_property("settlement_section", "hidden", show ? 0 : 1);
+		frm.set_df_property("settlement_summary", "hidden", show ? 0 : 1);
+		if (!show) {
+			frm.fields_dict.settlement_summary?.$wrapper?.empty();
+		}
+	},
+
 	refresh(frm) {
+		this.configure(frm);
 		if (!spReceiptConfig.isFlow(frm.doc) || frm.doc.docstatus) {
 			return;
 		}

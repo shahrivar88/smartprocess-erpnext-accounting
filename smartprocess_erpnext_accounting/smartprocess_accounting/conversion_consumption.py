@@ -22,7 +22,6 @@ from smartprocess_erpnext_accounting.smartprocess_accounting.decimal_utils impor
 from smartprocess_erpnext_accounting.smartprocess_accounting.receipt_conversion_source import (
 	CONVERSION_DOCTYPE,
 	LEG_DOCTYPE,
-	POSTING_DOCTYPE,
 	SourceLeg,
 )
 from smartprocess_erpnext_accounting.smartprocess_accounting.native_backend.links import (

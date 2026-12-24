@@ -114,16 +114,23 @@ The report must sum native debit and credit in account currency for that key.
 
 It must not convert another currency's balance to manufacture this balance.
 
-## Party-currency account mapping
+## Account and Party currency model
 
-1. Standard Party Account remains the Company base-currency default.
-2. Each extra Party currency needs an explicit Party-Currency Account mapping.
-3. The mapping identity is Party Type, Party, Company, and Currency.
-4. The mapped Account must have the same Company and Account currency.
-5. The mapping stores no amount or balance.
-6. A compatibility layer can skip only ERPNext's historical one-currency Party check.
-7. Disabling the compatibility gate must restore native ERPNext behavior.
-8. Every other Account, Party, period, balance, lifecycle, and permission check remains active.
+1. One Account accepts only its own `Account.account_currency`; Account records
+   cannot accept an incompatible posted currency.
+2. Separate currencies use separate ledger Accounts with their own currency.
+3. Standard Party Account rows remain native ERPNext mappings per Company. The
+   explicit mapping account must belong to the same Company and have the same
+   `Account.account_currency`.
+4. One Party record has one accounting currency per Company. A second currency
+   requires a separate Party record, not a second currency on the same Party.
+5. Native ERPNext one-currency-per-Party validation remains active. The
+   abandoned compatibility layer and `enable_multi_currency_party_compatibility`
+   flag are retired and must never bypass currency validation.
+6. The mapping tables `SmartProcess Party Currency Account` and the compatibility
+   overrides are not active runtime paths; historical rows remain read-only.
+7. Every Account, Party, period, balance, lifecycle, and permission check
+   remains active.
 
 ## Server authority
 

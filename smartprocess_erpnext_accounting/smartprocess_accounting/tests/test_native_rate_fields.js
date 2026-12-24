@@ -180,9 +180,10 @@ test("7 SmartProcess forms keep their own rate locks; only UI code reads the set
 		assert.ok(!fs.readFileSync(file, "utf-8").includes("allow_exchange_rate_editing"), file);
 	}
 	const hooks = fs.readFileSync(path.join(APP_DIR, "hooks.py"), "utf-8");
-	for (const doctype of Object.keys(native.DISPLAY_RATE_FIELDS)) {
-		assert.match(hooks, new RegExp(`"${doctype}": (?:\\[[^\\]]*|[^\\n]*)native_rate_fields\\.js`), doctype);
-	}
+	// One global, fingerprinted registration covers every DocType; per-DocType
+	// copies would only evaluate the same idempotent file again.
+	assert.match(hooks, /app_asset_url\("js\/native_rate_fields\.js"\)/);
+	assert.doesNotMatch(hooks, /doctype_js\s*=\s*\{[^}]*native_rate_fields\.js/s);
 	const source = fs.readFileSync(path.join(APP_DIR, "public", "js", "native_rate_fields.js"), "utf-8");
 	for (const forbidden of ["prototype", "eval(", "set_value(", "innerHTML", ".html("]) {
 		assert.ok(!source.includes(forbidden), forbidden);
@@ -190,7 +191,6 @@ test("7 SmartProcess forms keep their own rate locks; only UI code reads the set
 	assert.match(source, /typeof root\?\.frappe\?\.ui\?\.form\?\.on === "function"/);
 	assert.match(source, /!root\?\.document/);
 	assert.ok(source.includes(";(function (root, factory)"), "defensive semicolon before IIFE");
-	assert.match(hooks, /app_asset_url\("js\/native_rate_fields\.js"\)/);
 });
 
 test("10 a prior form.on closing plus this IIFE does not throw after concatenation", () => {

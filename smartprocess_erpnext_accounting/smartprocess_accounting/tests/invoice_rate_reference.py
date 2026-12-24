@@ -1,17 +1,16 @@
 # Copyright (c) 2026, Smart Process and contributors
 # For license information, please see license.txt
 
-"""Commercial invoice-rate classification. Pure: no Frappe imports.
+"""Test-only reference: commercial invoice-rate classification. Pure: no Frappe imports.
 
-ERPNext accepts any conversion_rate > 0. A foreign rate of 1 is only a warning
-there. This module distinguishes that legal rate from a commercially odd one.
+The production application does not import or wire this classifier. ERPNext
+accepts any conversion_rate > 0. A foreign rate of 1 is only a warning there.
 
 Without a valid reference rate, a positive foreign rate is never rejected. Rates
 1 and 75 are therefore not proof of an error by themselves.
 
-Not wired to validate or before_submit. Connecting it needs a separate approval
-because existing submitted invoices (IN-260017, IN-260022) would be blocked on
-amend if the hook threw.
+Do not activate this logic without a separate approval: existing submitted
+invoices would be blocked on amend if a hook threw.
 """
 
 from __future__ import annotations

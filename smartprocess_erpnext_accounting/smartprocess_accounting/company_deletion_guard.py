@@ -15,10 +15,6 @@ from __future__ import annotations
 import frappe
 from frappe import _
 
-from smartprocess_erpnext_accounting.smartprocess_accounting.company_deletion_lock import (
-	LabHybridLockProvider,
-	lab_locks_enabled,
-)
 from smartprocess_erpnext_accounting.smartprocess_accounting.company_deletion_rules import (
 	collect_company_blockers,
 	format_company_block_message,
@@ -37,42 +33,20 @@ def assert_company_safe_for_deletion(doc):
 		frappe.throw(_(format_company_block_message(blockers)))
 
 
-def _hold_lab_deletion_lock(company):
-	from contextlib import nullcontext
-
-	if not lab_locks_enabled():
-		return nullcontext()
-	return LabHybridLockProvider().hold(
-		frappe.local.site,
-		company,
-		timeout=5,
-		role="deletion",
-	)
-
-
 class SmartProcessTransactionDeletionGuard:
 	"""Mixin applied by extend_doctype_class. Must call super() after the check."""
 
 	def start_deletion_tasks(self):
-		with _hold_lab_deletion_lock(self.company):
-			assert_company_safe_for_deletion(self)
-			return super().start_deletion_tasks()
+		assert_company_safe_for_deletion(self)
+		return super().start_deletion_tasks()
 
 	def execute_task(self, task_to_execute=None):
-		with _hold_lab_deletion_lock(self.company):
-			assert_company_safe_for_deletion(self)
-			return super().execute_task(task_to_execute=task_to_execute)
+		assert_company_safe_for_deletion(self)
+		return super().execute_task(task_to_execute=task_to_execute)
 
 	def delete_company_transactions(self):
-		if not lab_locks_enabled():
-			assert_company_safe_for_deletion(self)
-			return super().delete_company_transactions()
-		provider = LabHybridLockProvider()
-		with provider.hold(frappe.local.site, self.company, timeout=5, role="deletion") as token:
-			provider.assert_owned(frappe.local.site, self.company, token)
-			assert_company_safe_for_deletion(self)
-			provider.assert_owned(frappe.local.site, self.company, token)
-			return super().delete_company_transactions()
+		assert_company_safe_for_deletion(self)
+		return super().delete_company_transactions()
 
 
 class CompanyLookups:

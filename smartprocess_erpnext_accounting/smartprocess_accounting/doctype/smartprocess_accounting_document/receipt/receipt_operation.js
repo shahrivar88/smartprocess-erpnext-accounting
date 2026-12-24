@@ -36,10 +36,9 @@ const spReceiptOperation = {
 		if (spReceiptHeader.hasReceiptData(previous)) {
 			return true;
 		}
-		const side = spReceiptConfig.ROW_SIDES[operationType];
-		return Boolean(side && (frm.doc[spReceiptConfig.TABLE] || []).some((row) =>
-			row[`${side}_account`] || Number(row[`${side}_amount`]) || row[`${side}_description`],
-		));
+		return (frm.doc[spReceiptConfig.TABLE] || []).some((row) =>
+			spReceiptValidation.rowHasUserContent(row, previous),
+		);
 	},
 
 	confirm(previous, current, escape = (value) => frappe.utils.escape_html(value)) {

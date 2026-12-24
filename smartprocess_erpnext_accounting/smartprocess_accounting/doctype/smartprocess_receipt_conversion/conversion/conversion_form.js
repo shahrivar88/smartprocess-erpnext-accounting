@@ -197,10 +197,6 @@ const spConversionForm = {
 		return this.TABLES.find((grid) => grid.side === side);
 	},
 
-	gridForRow(row) {
-		return this.TABLES.find((grid) => (grid.table === row.parentfield) || (grid.side === row.source_side));
-	},
-
 	prepareNewDoc(frm) {
 		for (const grid of this.TABLES) {
 			const rows = frm.doc[grid.table] || [];

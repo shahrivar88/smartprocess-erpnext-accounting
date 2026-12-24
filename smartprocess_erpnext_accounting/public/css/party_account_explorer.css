@@ -100,12 +100,6 @@
 	font-weight: 400;
 }
 
-.sp-party-explorer .sp-party-id {
-	color: var(--text-muted, #6c7680);
-	font-size: 0.75rem;
-	font-weight: normal;
-}
-
 .sp-party-explorer .sp-num {
 	direction: ltr;
 	unicode-bidi: isolate;
@@ -341,12 +335,6 @@ body.sp-col-resizing {
 
 .sp-party-explorer .sp-detail-line .sp-detail-btn {
 	flex: 0 0 auto;
-}
-
-.sp-party-explorer .sp-kpi-currency {
-	color: var(--text-muted, #6c7680);
-	font-size: 0.75rem;
-	font-weight: 400;
 }
 
 .sp-party-explorer .sp-voucher-detail {

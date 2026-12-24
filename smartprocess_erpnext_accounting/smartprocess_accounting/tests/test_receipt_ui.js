@@ -12,6 +12,7 @@ const MODULES = {
 	spReceiptNumbers: "receipt_numbers.js",
 	spReceiptForm: "receipt_form.js",
 	spReceiptGridPreferences: "receipt_grid_preferences.js",
+	spReceiptGridLayout: "receipt_grid_layout.js",
 	spReceiptPartyTitles: "receipt_party_titles.js",
 	spReceiptOperation: "receipt_operation.js",
 	spReceiptHeader: "receipt_header.js",
@@ -687,8 +688,10 @@ test("18 Payment rows edit the debit side; the Receipt grid stays on the credit 
 	const payment = { operation_type: "Payment", company_currency: "IRR", receipt_credit_currency: "IRR" };
 	assert.deepEqual(
 		["debit_account", "debit_amount", "debit_company_amount"].map((field) => gridProperty(field, "in_list_view", payment)),
-		[1, 1, 1],
+		[1, 1, 0],
+		"base-currency Base Amount duplicates Amount and stays out of the default grid",
 	);
+	assert.equal(gridProperty("debit_company_amount", "in_list_view", { ...payment, receipt_credit_currency: "USD" }), 1);
 	assert.deepEqual([gridProperty("debit_account", "reqd", payment), gridProperty("debit_amount", "reqd", payment)], [1, 1]);
 	assert.deepEqual(
 		["debit_account", "debit_amount", "debit_company_amount"].map((field) => gridProperty(field, "hidden", payment)),
@@ -1265,6 +1268,120 @@ test("placeholder row never reaches preview payload and seeding happens only for
 		add_child() { throw new Error("must not add a row to a table-less Netting form"); },
 	};
 	spReceiptRowEvents.ensureInitialRow(netting, false);
+});
+
+test("header exchange rate is hidden for the base receiver currency", () => {
+	const rate = docField("receipt_payer_exchange_rate");
+	const foreign = { operation_type: "Receipt", receipt_payer_currency: "USD", company_currency: "IRR" };
+	assert.equal(Boolean(evalDepends(rate.depends_on, foreign)), true);
+	assert.equal(Boolean(evalDepends(rate.depends_on, { ...foreign, receipt_payer_currency: "IRR" })), false);
+	assert.equal(Boolean(evalDepends(rate.mandatory_depends_on, foreign)), true);
+	assert.equal(Boolean(evalDepends(rate.mandatory_depends_on, { ...foreign, receipt_payer_currency: "IRR" })), false);
+	for (const operation_type of ["Receipt", "Transfer", "Payment"]) {
+		assert.equal(Boolean(evalDepends(rate.depends_on, { ...foreign, operation_type })), true, operation_type);
+	}
+});
+
+test("row editor shows only the active side section, without an empty counter-side heading", () => {
+	const docs = (operation_type) => ({ operation_type, company_currency: "IRR", receipt_credit_currency: "IRR" });
+	const property = (doc, field, prop) => spReceiptForm.receiptGridProperties(doc)
+		.filter(([fieldname, name]) => fieldname === field && name === prop).pop()?.[2];
+	for (const operation_type of ["Receipt", "Transfer"]) {
+		const doc = docs(operation_type);
+		assert.equal(property(doc, "credit_section", "hidden"), 0);
+		assert.equal(property(doc, "debit_section", "hidden"), 1);
+		assert.ok(property(doc, "credit_section", "label"));
+	}
+	const payment = docs("Payment");
+	assert.equal(property(payment, "debit_section", "hidden"), 0);
+	assert.equal(property(payment, "credit_section", "hidden"), 1);
+	assert.ok(property(payment, "debit_section", "label"));
+});
+
+test("base-currency Base Amount stays out of default grid but saved preferences keep it", () => {
+	const doc = { operation_type: "Receipt", company_currency: "IRR", receipt_credit_currency: "IRR" };
+	assert.equal(gridProperty("credit_company_amount", "in_list_view", doc), 0);
+	assert.equal(gridProperty("credit_company_amount", "in_list_view", { ...doc, receipt_credit_currency: "USD" }), 1);
+	const saved = [{ fieldname: "credit_company_amount", hidden: 0, width: 150 }];
+	const fields = {
+		credit_amount: { fieldname: "credit_amount", hidden: 0 },
+		credit_company_amount: { fieldname: "credit_company_amount", hidden: 0, in_list_view: 0 },
+	};
+	const grid = { frm: { doc }, fields_map: fields, user_defined_columns: saved };
+	assert.deepEqual(
+		spReceiptGridPreferences.visible(grid).map((df) => df.fieldname),
+		["credit_company_amount"],
+	);
+	assert.equal(grid.user_defined_columns[0].width, 150);
+});
+
+test("optional row details and payment fee count as user content and are never dropped as placeholders", () => {
+	for (const field of [...spReceiptConfig.ROW_DETAIL_FIELDS, "payment_fee"]) {
+		const value = field === "payment_fee" ? 5 : field.includes("_date") || field === "receipt_date" ? "2026-10-05" : "detail-value";
+		const populated = row(`detail-${field}`, { [field]: value });
+		assert.equal(spReceiptValidation.rowHasUserContent(populated, { operation_type: "Receipt" }), true, field);
+	}
+	const placeholder = row("detail-placeholder", {
+		receipt_recipient_type: "Customer", receipt_currency: "IRR", receipt_posting_date: "2026-10-05", credit_exchange_rate: 1,
+	});
+	const keeper = row("detail-keeper", { details_note: "only a note" });
+	const frm = form({ operation_type: "Receipt", receipt_credit_currency: "IRR" }, [placeholder, keeper]);
+	assert.equal(spReceiptValidation.rowHasUserContent(placeholder, frm.doc), false);
+	spReceiptValidation.dropPlaceholderRows(frm);
+	assert.deepEqual(frm.doc.operational_pairs.map((entry) => entry.name), [keeper.name]);
+});
+
+test("switching operations prompts when a row carries only optional details or a fee", () => {
+	for (const values of [{ bank_reference: "REF-1" }, { details_note: "note" }, { payment_fee: 12 }]) {
+		reset();
+		const only = row(`switch-${Object.keys(values)[0]}`, values);
+		const frm = form({ operation_type: "Receipt", receipt_credit_currency: "IRR" }, [only]);
+		spReceiptForm.state(frm).operationType = "Receipt";
+		assert.equal(spReceiptOperation.hasEnteredValues(frm, "Receipt"), true, JSON.stringify(values));
+	}
+});
+
+test("switching away from optional-only data can be cancelled without losing it", async () => {
+	reset();
+	const only = row("switch-cancel-2", { bank_reference: "KEEP-ME" });
+	const frm = form({ operation_type: "Receipt", receipt_credit_currency: "IRR" }, [only]);
+	spReceiptForm.state(frm).operationType = "Receipt";
+	confirmAnswer = false;
+	frm.doc.operation_type = "Payment";
+	await spReceiptOperation.changed(frm);
+	assert.equal(calls.confirm.length, 1);
+	assert.equal(frm.doc.operation_type, "Receipt");
+	assert.equal(only.bank_reference, "KEEP-ME");
+});
+
+test("settlement controls hide when disabled and stay visible for historical settlement data", () => {
+	const previous = globalThis.frappe.boot;
+	try {
+		globalThis.frappe.boot = { smartprocess_accounting: { payment_entry_settlement: 0 } };
+		const frm = form({ operation_type: "Receipt", settlement_payment_entry: null, settlement_allocations: [] });
+		frm.fields_dict.settlement_section = { df: {} };
+		frm.fields_dict.settlement_summary = { df: {}, $wrapper: { empty() {} } };
+		const calls = [];
+		frm.set_df_property = (field, property, value) => calls.push([field, property, value]);
+		spReceiptSettlement.configure(frm, true);
+		assert.deepEqual(calls.filter(([field]) => field === "settlement_section").map(([, , value]) => value), [1]);
+		calls.length = 0;
+		globalThis.frappe.boot = { smartprocess_accounting: { payment_entry_settlement: 1 } };
+		spReceiptSettlement.configure(frm, true);
+		assert.deepEqual(calls.filter(([field]) => field === "settlement_section").map(([, , value]) => value), [0]);
+		calls.length = 0;
+		globalThis.frappe.boot = { smartprocess_accounting: { payment_entry_settlement: 0 } };
+		frm.doc.settlement_payment_entry = "PE-1";
+		spReceiptSettlement.configure(frm, true);
+		assert.deepEqual(calls.filter(([field]) => field === "settlement_section").map(([, , value]) => value), [0]);
+		calls.length = 0;
+		frm.doc.settlement_payment_entry = null;
+		frm.doc.operation_type = "Netting";
+		spReceiptSettlement.configure(frm, false);
+		assert.deepEqual(calls.filter(([field]) => field === "settlement_section").map(([, , value]) => value), [1]);
+	} finally {
+		globalThis.frappe.boot = previous;
+	}
 });
 
 test("modules stay small and are included by the form", () => {

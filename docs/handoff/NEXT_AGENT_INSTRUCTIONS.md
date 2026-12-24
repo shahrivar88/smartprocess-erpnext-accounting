@@ -1,3 +1,5 @@
+> Historical handoff (v0.5.0, 2026-11-10) — superseded by `docs/CURRENT.md` and v1.3.0. This pack is not the current operating contract.
+
 # Next Agent Instructions
 
 You continue SmartProcess Accounting without this chat history. Read the handoff pack first.

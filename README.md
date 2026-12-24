@@ -1,6 +1,6 @@
 # SmartProcess_ERPNext_Accounting
 
-اپ Frappe/ERPNext برای رسید، پرداخت، انتقال، تبدیل ارز و گردش حساب روی GL استاندارد. نسخه: **1.2.2**.
+اپ Frappe/ERPNext برای رسید، پرداخت، انتقال، تبدیل ارز و گردش حساب روی GL استاندارد. نسخه: **1.3.0**.
 
 نیاز: Frappe `>=16,<17`، ERPNext `>=16,<17`، Python `>=3.10`.
 
@@ -29,8 +29,9 @@
 - **Transfer** موتور مستقل دارد (`transfer_api.py`، `transfer_builder.py`، `transfer_posting.py`) و در این نسخه دقیقاً مثل Receipt رفتار می‌کند: همان فرم، اعتبارسنجی، محاسبه، ثبت، تسویه، اصلاح و گزارش.
 - Currency Conversion روی سند حسابداری در Submit مسدود است و از انتخاب سند جدید مخفی است. Schema برای اسناد تاریخی می‌ماند.
 - هر Account فقط `account_currency` خودش را می‌پذیرد.
-- DocTypeهای بازنشسته فقط Read+Report دارند؛ کنترلر آن‌ها throw می‌کند.
-- Hybrid Lock در کد تولید خاموش است (`LIVE_LOCKS_ENABLED = False`).
+- DocTypeهای بازنشسته فقط Read+Report دارند؛ کنترلر آن‌ها throw می‌کند و رابط فهرست قدیمی آن‌ها حذف شده است.
+- مدل چندارزی تک‌طرف‌حساب/تک‌رکورد متروک است: یک حساب فقط یک ارز حسابداری دارد و برای ارز دیگر رکورد طرف‌حساب و حساب جداگانه لازم است. پرچم منسوخ `enable_multi_currency_party_compatibility` فقط به‌صورت پنهان و بی‌اثر برای سازگاری نگه داشته می‌شود و نمی‌تواند اعتبارسنجی ارز را دور بزند.
+- قفل آزمایشگاهی/لایهٔ سازگاری آزمایشی حذف شده است؛ محافظ‌های فعال حذف شرکت، حذف اپ و یکپارچگی حسابداری باقی می‌مانند.
 - `ignore_permissions` و `allow_guest` در کد تولید وجود ندارد.
 
 ## نصب روی Ubuntu / Bench موجود
@@ -50,7 +51,7 @@ bench --site <site> clear-website-cache
 
 4. دارایی‌ها: `bench build --app smartprocess_erpnext_accounting` در صورت نیاز.
 5. نقش‌ها: Accounts User / Accounts Manager / Auditor استاندارد ERPNext. Role سفارشی ساخته نمی‌شود.
-6. تنظیم `sp_lab_hybrid_lock` را روی سایت مشترک یا Ubuntu اصلی نگذارید.
+6. هیچ قفل یا overlay آزمایشگاهی روی سایت مشترک یا Ubuntu اصلی قرار نمی‌گیرد؛ قفل آزمایشگاهی در v1.3.0 حذف شده است.
 
 سایت توسعهٔ فعلی `SmartProcessERP` روی پورت `8080` تا migrate تأییدشده، فقط نمایش است.
 

@@ -12,9 +12,9 @@ import re
 
 import frappe
 from frappe import _
-from frappe.utils import flt, getdate
+from frappe.utils import getdate
 
-from .access import ACCOUNT_CURRENCY, GL, GLScope, assert_report_access
+from .access import GL, GLScope, assert_report_access
 from .excel_bytes import build_xlsx_bytes
 from .gl_period import Period, exact
 from .ledger import AccountLedger
@@ -32,17 +32,6 @@ META_KEYS = {
 	"period_credit_base": "period_credit_base",
 }
 TOTAL_KEYS = tuple(META_KEYS)
-
-
-def list_party_ledger_currencies(company, party_type, party):
-	"""Distinct currencies of the party's accounts — the same key `party_accounts` filters on."""
-	assert_report_access(company, party_type, party)
-	rows = GLScope(company, party_type, party=party).query(
-		f"distinct {ACCOUNT_CURRENCY} as currency",
-		f" and ifnull({ACCOUNT_CURRENCY}, '') != ''",
-		"order by currency",
-	)
-	return [row.currency for row in rows]
 
 
 def build_party_item_ledger_xlsx(company, party_type, party, from_date=None, to_date=None, currency=None, account=None):

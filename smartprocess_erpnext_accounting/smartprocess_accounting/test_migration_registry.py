@@ -409,7 +409,7 @@ frappe.destroy()
 MIGRATION_WORKER_PREAMBLE = """
 import json, os, sys, time
 import frappe
-frappe.init(site="erp.local", sites_path="sites")
+frappe.init(site=os.environ.get("SP_TEST_SITE", "erp.local"), sites_path="sites")
 frappe.connect()
 frappe.flags.in_test = True
 frappe.set_user("Administrator")

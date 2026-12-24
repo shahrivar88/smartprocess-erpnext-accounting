@@ -14,7 +14,6 @@ from .semantics import (
 	LEDGER_TYPES,
 	PLE,
 	PERIOD_CLOSING_VOUCHER,
-	canonical_gl_amount,
 	canonical_ple_amount,
 	company_currency,
 	currency_precision,

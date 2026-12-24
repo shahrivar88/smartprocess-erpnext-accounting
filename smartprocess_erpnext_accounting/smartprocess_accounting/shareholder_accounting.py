@@ -97,12 +97,6 @@ def suggested_current_account(company, currency):
 	return get_default_account(company, currency, CURRENT_PURPOSE)
 
 
-def suggested_currency(party):
-	if not party or not frappe.get_meta(PARTY_TYPE).has_field(CURRENCY_FIELD):
-		return None
-	return frappe.db.get_value(PARTY_TYPE, party, CURRENCY_FIELD)
-
-
 def validate_shareholder(doc, method=None):
 	"""Preference field only. Posted GL is never rewritten from this form."""
 	currency = doc.get(CURRENCY_FIELD)

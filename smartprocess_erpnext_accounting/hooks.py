@@ -80,20 +80,14 @@ extend_bootinfo = [
 doctype_js = {
 	"Sales Invoice": [
 		"public/js/manual_invoice_conversion_rate.js",
-		"public/js/native_rate_fields.js",
 		"public/js/invoice_default_account.js",
 		"public/js/sales_invoice_default_account.js",
 	],
 	"Purchase Invoice": [
 		"public/js/manual_invoice_conversion_rate.js",
-		"public/js/native_rate_fields.js",
 		"public/js/invoice_default_account.js",
 		"public/js/purchase_invoice_default_account.js",
 	],
-	"Payment Entry": "public/js/native_rate_fields.js",
-	"Quotation": "public/js/native_rate_fields.js",
-	"Sales Order": "public/js/native_rate_fields.js",
-	"Purchase Order": "public/js/native_rate_fields.js",
 	"Shareholder": "public/js/shareholder.js",
 }
 

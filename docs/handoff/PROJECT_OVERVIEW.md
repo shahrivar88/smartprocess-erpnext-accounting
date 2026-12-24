@@ -1,6 +1,8 @@
 # Project Overview — SmartProcess ERPNext Accounting
 
-Handoff date: 2026-11-03. Module version: **0.5.0**.
+> Historical handoff (v0.5.0, 2026-11-03) — superseded by `docs/CURRENT.md` and v1.3.0.
+
+Handoff date: 2026-11-03. Module version: **0.5.0** (historical).
 
 ## Business goal
 
@@ -35,9 +37,8 @@ smartprocess-erpnext-accounting/
   CHANGELOG.md
   docs/CURRENT.md                 # product map
   docs/v2/                        # design contracts
-  docs/handoff/                   # this package (agent transfer)
-  docs/phase6-isolated-lab/       # optional isolated lab notes
-  tools/                          # read-only lab SQL helpers (no secrets)
+  docs/handoff/                   # historical agent transfer package
+  tools/                          # read-only helper SQL (no secrets)
   smartprocess_erpnext_accounting/
     hooks.py
     smartprocess_accounting/

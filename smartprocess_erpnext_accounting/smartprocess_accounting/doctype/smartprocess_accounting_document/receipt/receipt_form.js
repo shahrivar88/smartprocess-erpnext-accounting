@@ -15,7 +15,6 @@ const SP_RECEIPT_LIST_COLUMNS = [
 	["receipt_recipient", 4],
 	["account", 3],
 	["amount", 2],
-	["company_amount", 2],
 ];
 const SP_RECEIPT_RATE_COLUMNS = 2;
 const SP_ROW_SIDE_LABELS = {
@@ -44,6 +43,7 @@ const SP_RECEIPT_ROW_LABELS = {
 	target_account_holder: "نام صاحب حساب مقصد",
 	source_bank: "بانک مبدأ",
 	target_bank: "بانک مقصد",
+	bank_name: "نام بانک",
 	details_note: "شرح",
 	payment_fee: "کارمزد",
 };
@@ -109,6 +109,7 @@ const spReceiptForm = {
 		}
 		spReceiptHeader.configure(frm, isFlow);
 		this.configureGrid(frm, isFlow);
+		spReceiptSettlement.configure(frm, isFlow);
 		spReceiptRowEvents.ensureInitialRow(frm, isFlow);
 		await spReceiptTableType.initialize(frm);
 		if (!isFlow) {
@@ -150,7 +151,7 @@ const spReceiptForm = {
 		const latest = new Map(properties.map(([fieldname, property, value]) => [`${fieldname}:${property}`, [fieldname, property, value]]));
 		let changed = false;
 		for (const [fieldname, property, value] of latest.values()) {
-			changed = this.setGridProperty(frm, grid, fieldname, property, value) || changed;
+			changed = spReceiptGridLayout.setProperty(frm, grid, fieldname, property, value) || changed;
 		}
 		if (changed) {
 			grid.visible_columns = [];
@@ -168,7 +169,8 @@ const spReceiptForm = {
 		const headerSide = side === "credit" ? "debit" : "credit";
 		const row = (name) => `${side}_${name}`;
 		const text = spFlowText.of(doc);
-		const properties = [];
+		const foreignPayer = spReceiptConfig.isForeignPayer(doc);
+		const properties = [...spReceiptGridLayout.sectionProperties(doc)];
 		for (const name of SP_PAIR_SIDE_FIELDS) {
 			properties.push(
 				[`${headerSide}_${name}`, "hidden", 1],
@@ -179,7 +181,7 @@ const spReceiptForm = {
 		for (const name of SP_ROW_SIDE_VISIBLE_FIELDS) {
 			properties.push([row(name), "hidden", 0]);
 		}
-		for (const fieldname of ["credit_column", "receipt_payer_exchange_rate", ...SP_ROW_SIDE_HIDDEN_FIELDS.map(row)]) {
+		for (const fieldname of ["receipt_payer_exchange_rate", ...SP_ROW_SIDE_HIDDEN_FIELDS.map(row)]) {
 			properties.push([fieldname, "hidden", 1], [fieldname, "in_list_view", 0]);
 		}
 		for (const fieldname of SP_RECEIPT_GRID_FIELDS) {
@@ -212,11 +214,13 @@ const spReceiptForm = {
 			["payment_fee", "columns", 2],
 			["receipt_currency", "read_only", 1],
 			[row("exchange_rate"), "hidden", 0],
-			[row("exchange_rate"), "in_list_view", spReceiptConfig.isForeignPayer(doc) ? 1 : 0],
+			[row("exchange_rate"), "in_list_view", foreignPayer ? 1 : 0],
 			[row("exchange_rate"), "columns", SP_RECEIPT_RATE_COLUMNS],
 			[row("exchange_rate"), "read_only", 0],
 			[row("exchange_rate"), "read_only_depends_on", spReceiptConfig.ROW_BASE_RATE],
 			[row("company_amount"), "hidden", 0],
+			[row("company_amount"), "in_list_view", foreignPayer ? 1 : 0],
+			[row("company_amount"), "columns", spReceiptGridLayout.COMPANY_AMOUNT_COLUMNS],
 			[row("company_amount"), "read_only", 1],
 		);
 		for (const fieldname of spReceiptNumbers.GRID_FIELDS) {
@@ -240,39 +244,9 @@ const spReceiptForm = {
 			["receipt_payer_exchange_rate", "hidden", 1],
 			["debit_exchange_rate", "in_list_view", 0],
 			["debit_company_amount", "in_list_view", 0],
+			["credit_company_amount", "in_list_view", 0],
 		];
 		return [...restored, ...generic];
-	},
-
-	// Meta copies, grid.docfields, fields_map and every grid_row copy stay in
-	// sync. Frappe Grid only shows !hidden && in_list_view columns.
-	setGridProperty(frm, grid, fieldname, property, value) {
-		let changed = false;
-		const apply = (docfield) => {
-			if (!docfield || (docfield[property] ?? null) === (value ?? null)) {
-				return;
-			}
-			docfield[property] = value;
-			changed = true;
-		};
-		const names = [frm.docname, ...(frm.doc[spReceiptConfig.TABLE] || []).map((row) => row.name)];
-		for (const name of names) {
-			apply(frappe.meta.get_docfield(grid.doctype, fieldname, name));
-		}
-		for (const docfield of grid.docfields || []) {
-			if (docfield.fieldname === fieldname) {
-				apply(docfield);
-			}
-		}
-		apply(grid.fields_map?.[fieldname]);
-		for (const gridRow of grid.grid_rows || []) {
-			for (const docfield of gridRow.docfields || []) {
-				if (docfield.fieldname === fieldname) {
-					apply(docfield);
-				}
-			}
-		}
-		return changed;
 	},
 
 	// GridView column settings are stored per child DocType, but this child

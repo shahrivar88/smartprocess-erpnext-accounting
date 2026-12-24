@@ -139,13 +139,6 @@ def unreconcile_selection(selections: list[dict]) -> None:
 	frappe.db.release_savepoint(point)
 
 
-def source_document_of(payment_name: str | None) -> str | None:
-	if not payment_name:
-		return None
-	owners = frappe.get_list("SmartProcess Accounting Document", filters={"settlement_payment_entry": payment_name, "docstatus": 1}, pluck="name", limit_page_length=2)
-	return owners[0] if len(owners) == 1 else None
-
-
 def parse_source_document(remarks: str | None) -> str | None:
 	marker = f"{REMARK_PREFIX} SmartProcess Accounting Document/"
 	text = remarks or ""

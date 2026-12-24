@@ -32,7 +32,6 @@ from smartprocess_erpnext_accounting.smartprocess_accounting.receipt_conversion_
 	BALANCE_MODE,
 	LEG_DOCTYPE,
 	PAYER,
-	POSTING_DOCTYPE,
 	RECEIVER,
 	SourceLeg,
 	load_source_leg,

@@ -49,34 +49,6 @@ const spConversionLegs = {
 		return new Set((legs || []).map((leg) => this.key(leg)));
 	},
 
-	// Only missing Receipt sides that still have convertible remaining. Fully
-	// converted sides stay on the form if the user already loaded them.
-	restorable(existing, fresh) {
-		const present = this.keys(existing);
-		return (fresh || []).filter((leg) => {
-			if (!leg.source_pair || !this.SIDE_LABELS[leg.source_side] || present.has(this.key(leg))) {
-				return false;
-			}
-			return Number(leg.remaining_amount) > 0;
-		});
-	},
-
-	// Fresh server legs for the selected currency. Every existing row keeps its
-	// own Conversion Amount, so one source side may stay split across rows; the
-	// targets start again because they belong to the new currency.
-	mergeLegs(existing, fresh, targetCurrency) {
-		if (!existing?.length) {
-			return (fresh || []).map((leg) => this.rowFrom(leg, targetCurrency, 0));
-		}
-		const sources = new Map((fresh || []).map((leg) => [this.key(leg), leg]));
-		return existing
-			.map((current) => {
-				const source = sources.get(this.key(current));
-				return source ? this.rowFrom(source, targetCurrency, current.conversion_amount) : null;
-			})
-			.filter(Boolean);
-	},
-
 	rowFrom(source, targetCurrency, conversionAmount) {
 		const row = { target_currency: targetCurrency || "", conversion_amount: conversionAmount || 0 };
 		for (const fieldname of [...this.SOURCE_FIELDS, ...this.SUGGESTION_FIELDS]) {
@@ -108,10 +80,6 @@ const spConversionLegs = {
 			filters.account_type = accountType;
 		}
 		return filters;
-	},
-
-	isPartyAccountType(accountType) {
-		return ["Receivable", "Payable"].includes(accountType);
 	},
 
 	previewPayload(legs) {

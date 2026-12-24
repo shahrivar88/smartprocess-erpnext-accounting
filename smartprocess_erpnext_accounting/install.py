@@ -24,15 +24,6 @@ def after_migrate():
 	ensure_custom_fields()
 
 
-def reload_number_display_settings():
-	"""Sync only the Settings Single metadata and missing display defaults."""
-	if not frappe.db.exists("DocType", "SmartProcess Accounting Settings"):
-		return
-	frappe.reload_doc("smartprocess_accounting", "doctype", "smartprocess_accounting_settings", force=True)
-	_ensure_number_separator_defaults()
-	frappe.clear_cache()
-
-
 PARTY_LINK_TITLE_DOCTYPES = (
 	"Customer",
 	"Supplier",
