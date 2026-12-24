@@ -88,6 +88,11 @@ doctype_js = {
 		"public/js/invoice_default_account.js",
 		"public/js/purchase_invoice_default_account.js",
 	],
+	# Frappe concatenates doctype_js files without a statement separator. Our
+	# app sits between CRM (whose Quotation script ends without a semicolon) and
+	# SmartProcess Logistics (whose Quotation script starts with an IIFE). Keep
+	# an explicit statement boundary so the two never chain into form.on(...)(...).
+	"Quotation": "public/js/doctype_script_boundary.js",
 	"Shareholder": "public/js/shareholder.js",
 }
 

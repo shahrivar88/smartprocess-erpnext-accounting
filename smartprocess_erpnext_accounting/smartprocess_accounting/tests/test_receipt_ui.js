@@ -1384,6 +1384,217 @@ test("settlement controls hide when disabled and stay visible for historical set
 	}
 });
 
+test("37 field-type-aware content detection covers zero-only text, empty text and numeric zero for Receipt, Payment and Transfer", () => {
+	const operations = ["Receipt", "Payment", "Transfer"];
+	const sideFor = (operation_type) => (operation_type === "Payment" ? "debit" : "credit");
+	const docFor = (operation_type, extra = {}) => ({
+		operation_type, company_currency: "IRR", receipt_payer_currency: "IRR", receipt_credit_currency: "IRR", ...extra,
+	});
+	let seq = 0;
+	const candidate = (values) => row(`content-${++seq}`, values);
+	const empties = [null, undefined, "", "   ", "\t\n", "\u00a0"];
+	const zeroTexts = ["0", "0000", "0.0", "۰", "۰۰۰", "٠", "٠٠٠"];
+	for (const operation_type of operations) {
+		const side = sideFor(operation_type);
+		const doc = docFor(operation_type);
+		// Untouched automatic defaults are not user content.
+		const auto = candidate({
+			receipt_recipient_type: "Customer", receipt_currency: "IRR", receipt_posting_date: "2026-10-05",
+			[`${side}_exchange_rate`]: 1, [`${side}_company_amount`]: 0,
+			[`${side}_account_currency`]: "IRR", [`${side}_suggested_account`]: "Debtors",
+		});
+		assert.equal(spReceiptValidation.rowHasUserContent(auto, doc), false, `${operation_type} automatic defaults`);
+		const sameDoc = docFor(operation_type, {
+			receipt_payer_currency: "USD", receipt_credit_currency: "USD", receipt_payer_exchange_rate: 1200,
+		});
+		const sameAuto = candidate({ [`${side}_exchange_rate`]: 1200 });
+		assert.equal(spReceiptValidation.rowHasUserContent(sameAuto, sameDoc), false, `${operation_type} header auto rate`);
+		assert.equal(spReceiptValidation.rowHasUserContent({ [`${side}_exchange_rate`]: 1300 }, sameDoc), true, `${operation_type} typed rate`);
+		assert.equal(spReceiptValidation.rowHasUserContent({ [`${side}_exchange_rate`]: "0" }, doc), false, `${operation_type} zero rate`);
+
+		for (const name of ["receipt_recipient", `${side}_account`, `${side}_description`]) {
+			for (const empty of empties) {
+				assert.equal(spReceiptValidation.rowHasUserContent(candidate({ [name]: empty }), doc), false, `${operation_type} ${name} empty ${JSON.stringify(empty)}`);
+			}
+			for (const value of zeroTexts) {
+				assert.equal(spReceiptValidation.rowHasUserContent(candidate({ [name]: value }), doc), true, `${operation_type} ${name} ${value}`);
+			}
+		}
+		for (const name of spReceiptConfig.ROW_DETAIL_FIELDS) {
+			for (const empty of empties) {
+				assert.equal(spReceiptValidation.rowHasUserContent(candidate({ [name]: empty }), doc), false, `${operation_type} ${name} empty ${JSON.stringify(empty)}`);
+			}
+			for (const value of zeroTexts) {
+				assert.equal(spReceiptValidation.rowHasUserContent(candidate({ [name]: value }), doc), true, `${operation_type} ${name} ${value}`);
+			}
+		}
+		for (const [name, values] of Object.entries({
+			tracking_number: ["0", "0000"], bank_reference: ["0", "0000"], cheque_number: ["0000"],
+			source_account_no: ["000123", "0000"], target_account_no: ["000456", "0000"], details_note: ["0"],
+		})) {
+			for (const value of values) {
+				assert.equal(spReceiptValidation.rowHasUserContent(candidate({ [name]: value }), doc), true, `${operation_type} ${name}=${value}`);
+			}
+		}
+		for (const name of [`${side}_amount`, "payment_fee"]) {
+			for (const value of [0, "0", "0000", "0.0", "", "   ", null, undefined]) {
+				assert.equal(spReceiptValidation.rowHasUserContent(candidate({ [name]: value }), doc), false, `${operation_type} ${name}=${JSON.stringify(value)}`);
+			}
+			for (const value of [1, "1", 5, "12.5"]) {
+				assert.equal(spReceiptValidation.rowHasUserContent(candidate({ [name]: value }), doc), true, `${operation_type} ${name}=${value}`);
+			}
+		}
+		const initial = {
+			doc: { operation_type, docstatus: 0, __islocal: 1, operational_pairs: [] },
+			is_new: () => true,
+			add_child(table, values) { this.doc[table].push({ doctype: "SmartProcess Accounting Pair", name: `seed-${operation_type}`, ...values }); },
+			refresh_field() {},
+		};
+		spReceiptRowEvents.ensureInitialRow(initial, true);
+		assert.equal(initial.doc.operational_pairs.length, 1);
+		assert.equal(spReceiptValidation.rowHasUserContent(initial.doc.operational_pairs[0], initial.doc), false, `${operation_type} initial row`);
+	}
+});
+
+test("38 optional-details-only rows after a populated row survive cleanup, preview payload and save validation for all operations", async () => {
+	const operations = ["Receipt", "Payment", "Transfer"];
+	const previewKeys = { Receipt: "preview_receipt", Payment: "preview_payment", Transfer: "preview_transfer" };
+	for (const operation_type of operations) {
+		reset();
+		const side = operation_type === "Payment" ? "debit" : "credit";
+		const doc = { operation_type, company_currency: "IRR", receipt_payer_currency: "IRR", receipt_credit_currency: "IRR" };
+		const populated = row(`${operation_type}-populated`, {
+			receipt_recipient: "C1", [`${side}_account`]: "Debtors - SP", [`${side}_amount`]: 10,
+		});
+		const placeholder = row(`${operation_type}-placeholder`, {
+			receipt_recipient_type: "Customer", receipt_currency: "IRR", receipt_posting_date: "2026-10-05",
+			[`${side}_exchange_rate`]: 1, [`${side}_company_amount`]: 0,
+		});
+		const details = {
+			tracking_number: "0000", bank_reference: "0", cheque_number: "0000",
+			source_account_no: "000123", target_account_no: "000456", details_note: "0",
+		};
+		const detailsOnly = row(`${operation_type}-details`, details);
+		const frm = form(doc, [populated, placeholder, detailsOnly]);
+		const payload = spReceiptSummary.payload(frm.doc);
+		assert.deepEqual(payload.operational_pairs.map((entry) => entry.name), [populated.name, detailsOnly.name], `${operation_type} payload keeps details-only row`);
+		assert.equal(spReceiptSummary.isUntouchedRow(detailsOnly, frm.doc), false, `${operation_type} details row is not untouched`);
+		spReceiptValidation.dropPlaceholderRows(frm);
+		assert.deepEqual(frm.doc.operational_pairs.map((entry) => entry.name), [populated.name, detailsOnly.name], `${operation_type} cleanup keeps details-only row`);
+		for (const [field, value] of Object.entries(details)) {
+			assert.equal(detailsOnly[field], value, `${operation_type} ${field} preserved`);
+		}
+		responses[previewKeys[operation_type]] = {
+			ready: false, issues: [{ row: 2, field: "tracking_number", message: "row is incomplete" }],
+		};
+		frappe.validated = true;
+		await spReceiptValidation.validateSave(frm);
+		assert.equal(frappe.validated, false, `${operation_type} save blocked`);
+		assert.equal(calls.msgprint.length, 1, `${operation_type} one validation message`);
+		assert.ok(String(calls.msgprint[0].message).includes("2"), `${operation_type} row number shown`);
+		assert.ok(calls.xcall.at(-1).method.endsWith(previewKeys[operation_type]), `${operation_type} preview method`);
+		assert.deepEqual(frm.doc.operational_pairs.map((entry) => entry.name), [populated.name, detailsOnly.name], `${operation_type} save keeps details-only row`);
+		for (const [field, value] of Object.entries(details)) {
+			assert.equal(detailsOnly[field], value, `${operation_type} ${field} preserved after save validation`);
+		}
+		reset();
+		const alone = row(`${operation_type}-alone`, { tracking_number: "0000", bank_reference: "0" });
+		const aloneFrm = form(doc, [alone]);
+		assert.deepEqual(spReceiptSummary.payload(aloneFrm.doc).operational_pairs.map((entry) => entry.name), [alone.name], `${operation_type} sole details row reaches preview`);
+		responses[previewKeys[operation_type]] = {
+			ready: false, issues: [{ row: 1, field: "tracking_number", message: "row is incomplete" }],
+		};
+		frappe.validated = true;
+		await spReceiptValidation.validateSave(aloneFrm);
+		assert.equal(frappe.validated, false, `${operation_type} sole details save blocked`);
+		assert.deepEqual(aloneFrm.doc.operational_pairs.map((entry) => entry.name), [alone.name], `${operation_type} sole details row kept`);
+		assert.deepEqual([alone.tracking_number, alone.bank_reference], ["0000", "0"], `${operation_type} sole details preserved`);
+		spReceiptValidation.dropPlaceholderRows(aloneFrm);
+		assert.deepEqual(aloneFrm.doc.operational_pairs.map((entry) => entry.name), [alone.name], `${operation_type} sole details row kept after cleanup`);
+		const onlyPlaceholderFrm = form(doc, [row(`${operation_type}-only-placeholder`, placeholder)]);
+		spReceiptValidation.dropPlaceholderRows(onlyPlaceholderFrm);
+		assert.equal(onlyPlaceholderFrm.doc.operational_pairs.length, 1, `${operation_type} sole placeholder stays editable`);
+	}
+});
+
+test("39 payment fee without accounting inputs is preserved and validated for all operations", async () => {
+	const operations = ["Receipt", "Payment", "Transfer"];
+	const previewKeys = { Receipt: "preview_receipt", Payment: "preview_payment", Transfer: "preview_transfer" };
+	for (const operation_type of operations) {
+		reset();
+		const side = operation_type === "Payment" ? "debit" : "credit";
+		const doc = { operation_type, company_currency: "IRR", receipt_payer_currency: "IRR", receipt_credit_currency: "IRR" };
+		const feeOnly = row(`${operation_type}-fee`, { payment_fee: 25 });
+		const placeholder = row(`${operation_type}-fee-placeholder`, {
+			receipt_recipient_type: "Customer", receipt_currency: "IRR", receipt_posting_date: "2026-10-05",
+			[`${side}_exchange_rate`]: 1,
+		});
+		const frm = form(doc, [placeholder, feeOnly]);
+		assert.equal(spReceiptValidation.rowHasUserContent(feeOnly, frm.doc), true, `${operation_type} fee-only content`);
+		assert.deepEqual(spReceiptSummary.payload(frm.doc).operational_pairs.map((entry) => entry.name), [feeOnly.name], `${operation_type} fee-only preview payload`);
+		assert.equal(spReceiptOperation.hasEnteredValues(frm, operation_type), true, `${operation_type} fee prompts operation switch`);
+		spReceiptValidation.dropPlaceholderRows(frm);
+		assert.deepEqual(frm.doc.operational_pairs.map((entry) => entry.name), [feeOnly.name], `${operation_type} fee-only kept`);
+		responses[previewKeys[operation_type]] = {
+			ready: false, issues: [{ row: 1, field: "payment_fee", message: "fee requires an account" }],
+		};
+		frappe.validated = true;
+		await spReceiptValidation.validateSave(frm);
+		assert.equal(frappe.validated, false, `${operation_type} fee save blocked`);
+		assert.equal(feeOnly.payment_fee, 25);
+		assert.deepEqual(frm.doc.operational_pairs.map((entry) => entry.name), [feeOnly.name]);
+	}
+});
+
+test("40 zero-only optional details prompt on operation change and cancelling preserves them for all operations", async () => {
+	const operations = ["Receipt", "Payment", "Transfer"];
+	const targets = { Receipt: "Payment", Payment: "Receipt", Transfer: "Receipt" };
+	for (const operation_type of operations) {
+		reset();
+		const details = {
+			tracking_number: "0", transfer_reference: "0000", source_account_no: "000123",
+			target_account_no: "000456", details_note: "0",
+		};
+		const only = row(`${operation_type}-switch-details`, details);
+		const frm = form({
+			operation_type, company_currency: "IRR", receipt_payer_currency: "IRR", receipt_credit_currency: "IRR",
+		}, [only]);
+		spReceiptForm.state(frm).operationType = operation_type;
+		assert.equal(spReceiptOperation.hasEnteredValues(frm, operation_type), true, `${operation_type} details prompt`);
+		confirmAnswer = false;
+		frm.doc.operation_type = targets[operation_type];
+		await spReceiptOperation.changed(frm);
+		assert.equal(calls.confirm.length, 1, `${operation_type} one confirmation`);
+		assert.equal(frm.doc.operation_type, operation_type, `${operation_type} operation restored`);
+		assert.equal(spReceiptForm.state(frm).operationType, operation_type);
+		assert.deepEqual(frm.doc.operational_pairs.map((entry) => entry.name), [only.name]);
+		for (const [field, value] of Object.entries(details)) {
+			assert.equal(only[field], value, `${operation_type} ${field} kept after cancel`);
+		}
+	}
+});
+
+test("41 row event date handling treats zero-only optional details as user content for all operations", async () => {
+	for (const operation_type of ["Receipt", "Payment", "Transfer"]) {
+		reset();
+		const side = operation_type === "Payment" ? "debit" : "credit";
+		const doc = { operation_type, company_currency: "IRR", receipt_payer_currency: "IRR", receipt_credit_currency: "IRR" };
+		const detailsOnly = row(`${operation_type}-date-details`, {
+			receipt_posting_date: "2026-10-05", tracking_number: "0000", details_note: "0",
+		});
+		const placeholder = row(`${operation_type}-date-placeholder`, {
+			receipt_posting_date: "2026-10-05", receipt_recipient_type: "Customer", receipt_currency: "IRR",
+			[`${side}_exchange_rate`]: 1,
+		});
+		const frm = form(doc, [detailsOnly, placeholder]);
+		frm.doc.posting_date = "2026-10-07";
+		const kept = await spReceiptRowEvents.postingDateChanged(frm, "2026-10-05");
+		assert.deepEqual(kept.map((entry) => entry.name), [detailsOnly.name], `${operation_type} details date kept`);
+		assert.equal(detailsOnly.receipt_posting_date, "2026-10-05");
+		assert.equal(placeholder.receipt_posting_date, "2026-10-07", `${operation_type} placeholder follows document date`);
+	}
+});
+
 test("modules stay small and are included by the form", () => {
 	for (const file of Object.values(MODULES)) {
 		const lines = read(path.join(RECEIPT_DIR, file)).split("\n").length;

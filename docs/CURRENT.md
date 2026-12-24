@@ -134,6 +134,13 @@ non-repair policy.
 - Reserved Settings fields (`enable_templates`, `base_currency_rounding_tolerance`, `monetary_display_precision`, `exchange_rate_display_precision`) remain in metadata but are hidden; `enable_multi_currency_party_compatibility` remains hidden/read-only and inert. No compatibility flag can bypass currency validation.
 - Retired `SmartProcess Party Currency Account` and `SmartProcess Currency Conversion` tables and read-only controllers stay for history; their legacy list UI scripts were removed. See `docs/CLEANUP_REGISTER.md`.
 
+## Corrective fix (1.3.1)
+
+- Receipt/Payment/Transfer row content detection in `receipt/receipt_validation_ui.js` is field-type-aware: any non-whitespace text in identifiers, references, account numbers, notes, dates and other optional text fields counts as user content, including zero-only strings (`"0"`, `"0000"`, `"0.0"`) and Persian/Arabic zero digits. Numeric fields keep zero as empty/default.
+- Untouched automatic row defaults (recipient type, mirrored currency, posting date, base/header exchange rate, zero amount/fee, suggested account/currency, company amount) are not user content; intentional non-default rates are. Preview payload filtering, placeholder cleanup, save validation, row events and operation switching share the same detection, so partially completed rows stay editable and block save with validation issues instead of being silently dropped.
+- Verified the v1.3.0 removal of duplicate `native_rate_fields.js` `doctype_js` registrations did not break Sales Invoice, Purchase Invoice, Payment Entry, Sales Order or Purchase Order. It did expose a Quotation-only script concatenation regression (CRM's Quotation script ends without `;`, SmartProcess Logistics' starts with an IIFE). `doctype_js["Quotation"]` now registers the semicolon-only `public/js/doctype_script_boundary.js`, restoring Quotation without re-adding duplicate `native_rate_fields.js` execution. Surviving company deletion, accounting integrity and uninstall guards remain active.
+- No schema, field, historical data or architecture changes.
+
 ## Accounting rules
 
 - ERPNext GL is the only ledger.
@@ -166,4 +173,4 @@ These paths reject new writes. Their tables and stored values stay in place. The
 | `docs/CLEANUP_REGISTER.md` | v1.3.0 cleanup register, removed/retained items and evidence |
 | `docs/cross-app-impact-standard.md` | Cross-app settings contract |
 
-For current work start with this file and `README.md`; `docs/handoff/` is a historical handoff pack and its old UI notes do not override current contracts. The current product version is **1.3.0**.
+For current work start with this file and `README.md`; `docs/handoff/` is a historical handoff pack and its old UI notes do not override current contracts. The current product version is **1.3.1**.
