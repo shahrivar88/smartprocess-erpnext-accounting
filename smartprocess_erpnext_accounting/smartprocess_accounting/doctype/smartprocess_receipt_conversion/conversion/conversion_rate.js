@@ -30,6 +30,7 @@ const spCommonRate = {
 		if ((frm.doc[this.FIELD] ?? null) !== rate) {
 			await frm.set_value(this.FIELD, rate);
 		}
+		this.lockRows(frm);
 		spConversionSides.refresh(frm);
 	},
 
@@ -37,8 +38,12 @@ const spCommonRate = {
 		return this.apply(frm);
 	},
 
-	async apply(frm) {
-		if (frm.doc.docstatus !== 0 || !this.isOn(frm.doc) || !this.hasRate(frm.doc)) {
+	async apply(frm, { schedule = true } = {}) {
+		if (frm.doc.docstatus !== 0) {
+			return;
+		}
+		if (!this.isOn(frm.doc) || !this.hasRate(frm.doc)) {
+			this.lockRows(frm);
 			return;
 		}
 		const rate = frm.doc[this.FIELD];
@@ -47,7 +52,10 @@ const spCommonRate = {
 				await frappe.model.set_value(row.doctype, row.name, this.RATE, rate);
 			}
 		}
-		spConversionForm.schedulePreview(frm);
+		this.lockRows(frm);
+		if (schedule) {
+			spConversionForm.schedulePreview(frm);
+		}
 	},
 
 	// A rate typed for the previous target currency is not a rate for the new one.
@@ -56,6 +64,7 @@ const spCommonRate = {
 			frm.doc[this.FIELD] = null;
 			frm.refresh_field(this.FIELD);
 		}
+		this.lockRows(frm);
 	},
 
 	// Row rates follow the header only while the option is on.

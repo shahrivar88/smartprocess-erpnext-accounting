@@ -41,13 +41,3 @@ def proposed_block_message(operation_type) -> str:
 def unknown_operation_message(operation_type) -> str:
 	label = operation_type or "نامشخص"
 	return f"نوع عملیات «{label}» معتبر نیست و نباید دفتر کل بسازد."
-
-
-def assert_operation_ready_to_post(operation_type) -> None:
-	reason = submit_block_reason(operation_type)
-	if reason:
-		raise IncompleteOperationBlocked(reason)
-
-
-class IncompleteOperationBlocked(Exception):
-	pass

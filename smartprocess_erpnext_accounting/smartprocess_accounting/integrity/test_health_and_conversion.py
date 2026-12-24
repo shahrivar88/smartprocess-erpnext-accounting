@@ -73,6 +73,22 @@ class TestHealthCheck(IntegrityTestCase):
 		finally:
 			frappe.db.set_single_value("Accounts Settings", "enable_immutable_ledger", 0)
 
+	def test_immutable_legitimate_foreign_cancellation_is_not_flagged(self):
+		account = self.new_account("Immutable FX Healthy", "Receivable", currency=FOREIGN)
+		customer = self.new_customer(account, currency=FOREIGN, label="Immutable FX")
+		invoice = self.submit_invoice(customer, account, 100, currency=FOREIGN)
+		frappe.db.set_single_value("Accounts Settings", "enable_immutable_ledger", 1)
+		try:
+			invoice.cancel()
+			self.assertEqual(frappe.db.get_value("Sales Invoice", invoice.name, "docstatus"), 2)
+			from smartprocess_erpnext_accounting.smartprocess_accounting.integrity.voucher_invariants import (
+				check_voucher,
+			)
+
+			self.assertEqual(check_voucher("Sales Invoice", invoice.name), [])
+		finally:
+			frappe.db.set_single_value("Accounts Settings", "enable_immutable_ledger", 0)
+
 	def test_health_check_permissions_and_company_restriction(self):
 		user = self.create_user(["Accounts Manager"], companies=(COMPANY,))
 		frappe.set_user(user)
@@ -106,6 +122,37 @@ class TestHealthCheck(IntegrityTestCase):
 		with patch.object(health, "run_accounting_health_check", return_value=report) as run:
 			self.assertEqual(health.run_scheduled_accounting_health_check()["status"], "not_due")
 			run.assert_not_called()
+
+	def test_periodic_log_minimizes_financial_details_and_keeps_counts(self):
+		frappe.db.set_single_value(SETTINGS, "enable_periodic_accounting_health_check", 1)
+		frappe.db.set_single_value(SETTINGS, "accounting_health_check_frequency", "Daily")
+		frappe.db.set_single_value(SETTINGS, "accounting_health_check_last_run", None)
+		report = {
+			"ok": False,
+			"checked_at": "now",
+			"summary": {"total": 2},
+			"findings": {
+				"active_ple_on_cancelled_vouchers": [
+					{"voucher_no": "SECRET-INV-1", "party": "CONFIDENTIAL", "amount": 123456},
+					{"voucher_no": "SECRET-INV-2", "party": "CONFIDENTIAL-2", "amount": 654321},
+				],
+				"gl_ple_mismatches": [{"voucher_no": "SECRET-JV-1"}],
+				"broken_native_posting_links": [],
+			},
+		}
+		with patch.object(health, "run_accounting_health_check", return_value=report), patch.object(
+			frappe, "log_error"
+		) as log:
+			result = health.run_scheduled_accounting_health_check()
+		self.assertEqual(result["status"], "ran")
+		log.assert_called_once()
+		message = log.call_args.kwargs.get("message") or log.call_args[0][1]
+		self.assertIn("finding_groups", message)
+		self.assertIn("active_ple_on_cancelled_vouchers", message)
+		self.assertIn("gl_ple_mismatches", message)
+		for secret in ("SECRET-INV-1", "SECRET-INV-2", "SECRET-JV-1", "CONFIDENTIAL", "123456", "654321"):
+			self.assertNotIn(secret, message)
+		self.assertIn("2", message)
 
 	def test_historical_currency_inconsistency_is_reported(self):
 		account = self.new_account("Currency History", "Receivable", currency=BASE)

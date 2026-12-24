@@ -17,7 +17,7 @@ from ..doctype.smartprocess_receipt_conversion.conversion_test_support import (
 )
 from .document_details import get_document_detail
 from .ledger import get_account_ledger
-from .ledger_xlsx import build_party_item_ledger_xlsx
+from .ledger_xlsx import build_party_item_ledger_xlsx, ledger_filename, ledger_subtitle
 from .overview import get_balance_overview
 
 FROM, TO = "1999-01-01", "1999-12-31"
@@ -377,6 +377,31 @@ class TestDrillDown(PartyAccountCase):
 		self.assertTrue(export["content"].startswith(b"PK"))
 		self.assertEqual(set(meta["accounts"]), {self.receivable, other})
 		self.assertEqual((meta["line_count"], meta["opening_account"], meta["closing_account"]), (2, 4, 11))
+
+	def test_telegram_xlsx_rejects_currency_mismatch_and_labels_one_sided_dates(self):
+		with self.assertRaisesRegex(frappe.ValidationError, "ارز|currency"):
+			build_party_item_ledger_xlsx(
+				self.company,
+				"Customer",
+				self.target_customer,
+				FROM,
+				TO,
+				currency=self.base,
+				account=self.target_receivable,
+			)
+		export = build_party_item_ledger_xlsx(
+			self.company, "Customer", self.target_customer, FROM, None, account=self.target_receivable
+		)
+		self.assertEqual(export["meta"]["currency"], self.target)
+		self.assertNotIn("همه تاریخ‌ها", ledger_subtitle(self.company, self.target, FROM, None))
+		self.assertIn("از", ledger_subtitle(self.company, self.target, FROM, None))
+		self.assertNotIn("همه تاریخ‌ها", ledger_subtitle(self.company, self.target, None, TO))
+		self.assertIn("تا", ledger_subtitle(self.company, self.target, None, TO))
+		self.assertEqual(ledger_subtitle(self.company, self.target, None, None).split("|")[-1].strip(), "دوره: همه تاریخ‌ها")
+		self.assertIn("از", ledger_filename("CUST-1", FROM, None, self.target))
+		self.assertIn(FROM, ledger_filename("CUST-1", FROM, None, self.target))
+		self.assertIn("تا", ledger_filename("CUST-1", None, TO, self.target))
+		self.assertIn(TO, ledger_filename("CUST-1", None, TO, self.target))
 
 	def conversion_line(self, conversion, party, account):
 		lines = self.ledger(party=party, account=account, from_date=nowdate(), to_date=nowdate())["rows"]

@@ -235,6 +235,43 @@ class TestSettlementSafety(V2IntegrationTestCase):
 			)
 		frappe.set_user("Administrator")
 
+	def test_restricted_accounts_user_and_auditor_stay_in_their_company(self):
+		for roles in (["Accounts User"], ["Auditor"]):
+			with self.subTest(roles=roles):
+				user = self.create_user(roles, companies=(COMPANY,))
+				frappe.set_user(user)
+				try:
+					access = self.workbench("require_settlement_access")()
+					self.assertEqual(access["company"], COMPANY)
+					with self.assertRaises(frappe.PermissionError):
+						self.workbench("load_entries")(
+							{
+								"company": OTHER_COMPANY,
+								"party_type": "Customer",
+								"party": OTHER_CUSTOMER,
+								"account": "NO-SUCH-ACCOUNT",
+								"currency": None,
+							}
+						)
+					with self.assertRaises(frappe.PermissionError):
+						self.workbench("load_links")(OTHER_COMPANY, "Payment Entry", "NO-SUCH-PE")
+				finally:
+					frappe.set_user("Administrator")
+
+	def test_load_links_requires_company_read_permission(self):
+		invoice, payment, _filters = self.open_pair()
+		allowed = frappe.has_permission
+
+		def deny_company(doctype, *args, **kwargs):
+			if doctype == "Company":
+				return False
+			return allowed(doctype, *args, **kwargs)
+
+		with patch.object(frappe, "has_permission", side_effect=deny_company):
+			with self.assertRaises(frappe.PermissionError):
+				self.workbench("load_links")(COMPANY, "Sales Invoice", invoice.name)
+		self.assertEqual(self.workbench("load_links")(COMPANY, "Payment Entry", payment.name), [])
+
 	def test_settlement_read_is_enforced_server_side(self):
 		allowed = frappe.has_permission
 

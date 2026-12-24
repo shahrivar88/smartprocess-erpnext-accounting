@@ -301,20 +301,6 @@ def ensure_single_currency_parties() -> None:
 	frappe.db.commit()
 
 
-def party_has_active_ledger_currency(party_type: str, party: str, currency: str) -> bool:
-	return bool(
-		frappe.db.exists(
-			"GL Entry",
-			{
-				"party_type": party_type,
-				"party": party,
-				"account_currency": currency,
-				"is_cancelled": 0,
-			},
-		)
-	)
-
-
 SETTINGS_DOCTYPE = "SmartProcess Accounting Settings"
 
 

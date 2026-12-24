@@ -29,6 +29,7 @@ from smartprocess_erpnext_accounting.smartprocess_accounting.receipt_conversion_
 	get_receipt_conversion_status,
 	get_target_suggestion,
 	make_receipt_conversion,
+	preview_conversion_sides,
 	preview_target_amounts,
 )
 from smartprocess_erpnext_accounting.smartprocess_accounting.receipt_conversion_source import SourceLeg, load_source_leg
@@ -230,11 +231,29 @@ class TestReceiptConversion(ConversionFixtures):
 		receipt = self.submitted_receipt()
 		doc = self.draft(receipt, receiver=HUNDRED_M, payer="45000000", receiver_rate="1", payer_rate="92000")
 		doc.update({"use_common_rate": 1, "common_target_rate": "90000"})
-		doc.insert().submit()
-		conversion = frappe.get_doc(CONVERSION, doc.name)
+		draft = doc.insert()
+		preview_rows = []
+		for leg in self.legs(draft):
+			row = leg.as_dict()
+			row["target_rate"] = "90000"
+			preview_rows.append(row)
+		preview = preview_conversion_sides(self.company, self.target, preview_rows)
+		self.assertEqual((preview["sides"]["Receiver"]["balanced"], preview["sides"]["Payer"]["balanced"]), (True, True))
+		self.assertEqual(
+			(preview["sides"]["Payer"]["base_total"], preview["sides"]["Payer"]["target_total"]),
+			("45000000", "500"),
+		)
+		self.assertEqual(
+			(preview["sides"]["Receiver"]["base_total"], preview["sides"]["Receiver"]["target_total"]),
+			(str(HUNDRED_M), "1111.11"),
+		)
+		draft.submit()
+		conversion = frappe.get_doc(CONVERSION, draft.name)
 		receiver, payer = self.legs(conversion)
 		self.assertEqual(Decimal(str(conversion.common_target_rate)), Decimal("90000"))
 		self.assertEqual({Decimal(str(leg.target_rate)) for leg in (receiver, payer)}, {Decimal("90000")})
+		for leg in (receiver, payer):
+			self.assertEqual(Decimal(str(leg.target_amount)), Decimal(str(preview["amounts"][leg.name])))
 		self.assertEqual(Decimal(str(receiver.posting_exchange_rate)), Decimal("90000.09000009"))
 		self.assertEqual(Decimal(str(payer.posting_exchange_rate)), Decimal("90000"))
 		self.assertEqual((Decimal(str(receiver.conversion_amount)), Decimal(str(payer.conversion_amount))), (HUNDRED_M, Decimal("45000000")))

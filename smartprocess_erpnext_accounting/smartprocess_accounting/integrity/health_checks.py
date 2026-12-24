@@ -14,6 +14,7 @@ from .semantics import (
 	LEDGER_TYPES,
 	PLE,
 	PERIOD_CLOSING_VOUCHER,
+	account_currency_precision,
 	canonical_ple_amount,
 	company_currency,
 	currency_precision,
@@ -69,8 +70,18 @@ def active_ple_on_cancelled_vouchers(companies) -> list[dict]:
 				continue
 			types = {row.account_type for row in group_rows}
 			total = sum((canonical_ple_amount(row.account_type, row.amount) or Decimal("0") for row in group_rows), Decimal("0"))
+			account_total = sum(
+				(canonical_ple_amount(row.account_type, row.amount_in_account_currency) or Decimal("0") for row in group_rows),
+				Decimal("0"),
+			)
 			places = currency_precision(company_currency(key[0]))
-			if len(types) != 1 or not types.issubset(set(LEDGER_TYPES)) or quantize(total, places) != 0:
+			account_places = account_currency_precision(key[4] or company_currency(key[0]))
+			if (
+				len(types) != 1
+				or not types.issubset(set(LEDGER_TYPES))
+				or quantize(total, places) != 0
+				or quantize(account_total, account_places) != 0
+			):
 				issues.append(_cancelled_issue(voucher_type, voucher_no, key, group_rows))
 	return issues
 
@@ -132,7 +143,7 @@ def gl_ple_mismatches(companies) -> list[dict]:
 		gl = gl_map.get(key)
 		company = key[2]
 		places = currency_precision(company_currency(company))
-		account_places = currency_precision(key[6] or company_currency(company))
+		account_places = account_currency_precision(key[6] or company_currency(company))
 		ple_amount = decimal_value(ple.ple_amount if ple else 0)
 		gl_amount = decimal_value(gl.gl_amount if gl else 0)
 		ple_account = decimal_value(ple.ple_account_amount if ple else 0)

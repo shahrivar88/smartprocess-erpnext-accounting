@@ -20,8 +20,6 @@ from smartprocess_erpnext_accounting.smartprocess_accounting.doctype.smartproces
 from smartprocess_erpnext_accounting.smartprocess_accounting.incomplete_operation_rules import (
 	INCOMPLETE_OPERATIONS,
 	KNOWN_OPERATIONS,
-	IncompleteOperationBlocked,
-	assert_operation_ready_to_post,
 	should_block_incomplete_submit,
 	submit_block_reason,
 )
@@ -63,14 +61,18 @@ class TestIncompleteOperationRules(unittest.TestCase):
 			self.assertTrue(reason)
 			self.assertFalse(should_block_incomplete_submit(operation))
 
-	def test_assert_blocks_before_any_gl_helper_would_run(self):
+	def test_submit_guard_blocks_before_any_gl_helper_would_run(self):
+		import frappe
+
 		post = MagicMock()
-		with self.assertRaises(IncompleteOperationBlocked):
-			assert_operation_ready_to_post("Currency Conversion")
+		with self.assertRaises(frappe.ValidationError):
+			reason = submit_block_reason("Currency Conversion")
+			if reason:
+				raise frappe.ValidationError(reason)
 			post()
 		post.assert_not_called()
 		for operation in ("Receipt", "Payment", "Transfer"):
-			assert_operation_ready_to_post(operation)
+			self.assertIsNone(submit_block_reason(operation))
 
 	def test_before_submit_posts_transfer(self):
 		doc = SmartProcessAccountingDocument({"doctype": "SmartProcess Accounting Document"})

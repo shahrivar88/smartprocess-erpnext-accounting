@@ -118,6 +118,8 @@ def linked_allocations(company: str, doctype: str, name: str) -> list[dict]:
 		get_linked_payments_for_doc,
 	)
 
+	if not frappe.has_permission("Company", "read", doc=company):
+		frappe.throw(_("You do not have permission to read this Company."), frappe.PermissionError)
 	frappe.has_permission(doctype, "read", doc=name, throw=True)
 	return get_linked_payments_for_doc(company=company, doctype=doctype, docname=name)
 

@@ -95,10 +95,6 @@ const spReceiptConfig = {
 		return [...this.ACTIVE_OPERATIONS, current];
 	},
 
-	operationTypeOptions(doc) {
-		return this.operationValues(doc).join("\n");
-	},
-
 	operationTypeChoices(doc) {
 		return this.operationValues(doc).map((value) => ({
 			value,

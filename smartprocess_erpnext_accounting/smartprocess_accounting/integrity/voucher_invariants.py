@@ -331,14 +331,29 @@ def _cancelled_voucher_issues(voucher_type, voucher_no, gl_rows, ple_rows):
 	for key, rows in _group_ple_rows(ple_rows).items():
 		stored_types = {row.account_type for row in rows}
 		ple_sum = sum((canonical_ple_amount(row.account_type, row.amount) or Decimal("0") for row in rows), Decimal("0"))
+		ple_account_sum = sum(
+			(canonical_ple_amount(row.account_type, row.amount_in_account_currency) or Decimal("0") for row in rows),
+			Decimal("0"),
+		)
 		gl_rows_for_key = gl_groups.get(key, [])
 		gl_sum = sum((canonical_gl_amount(row.debit, row.credit) for row in gl_rows_for_key), Decimal("0"))
+		gl_account_sum = sum(
+			(
+				canonical_gl_amount(row.debit_in_account_currency, row.credit_in_account_currency)
+				for row in gl_rows_for_key
+			),
+			Decimal("0"),
+		)
+		account_currency = key[4] or company_currency(key[0])
 		places = currency_precision(company_currency(key[0]))
+		account_places = account_currency_precision(account_currency)
 		legitimate = (
 			len(stored_types) == 1
 			and stored_types.issubset(set(LEDGER_TYPES))
 			and quantize(ple_sum, places) == 0
+			and quantize(ple_account_sum, account_places) == 0
 			and quantize(gl_sum, places) == 0
+			and quantize(gl_account_sum, account_places) == 0
 		)
 		if not legitimate:
 			issues.append(

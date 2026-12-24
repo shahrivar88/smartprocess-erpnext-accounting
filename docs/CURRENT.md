@@ -31,10 +31,6 @@ Shareholder is the native ERPNext Party Type (`account_type = Payable`). Capital
 - Path A (`enable_payment_entry_settlement=1`) remains Customer/Supplier only. Shareholder and intermediary flows post through native Journal Entries when the flag is on and keep their unchanged legacy posting path when it is off. The flag default remains `0` and Open Account stays the default settlement mode.
 - Historical documents, historical account types and historical PLE records are not converted, rewritten or repaired.
 
-## Migration and source-transfer registry (1.2.2)
-
-`SmartProcess Migration Mapping` and `SmartProcess Migration Target` provide an append-only, searchable source-identity registry with company-scoped idempotency, server-computed content hash, drift detection, one-to-many targets, outcome/error fields and read-only permissions. System-generated ledger/posting DocTypes are rejected as sources/targets. See `docs/MIGRATION_REGISTRY.md`. The registry never imports or converts documents and performs no PRE/Sepidar transfer.
-
 Operational keys live on **تنظیمات حسابداری هوشمند → تأثیرات بر سایر ماژول‌ها**. The master key and each child must both be on. Turning a key off does not delete the Custom Field, stored values, or GL.
 
 Schema sync is required before the Settings checks, the Shareholder currency field, and the Receipt `Shareholder` option appear on a site.
@@ -141,6 +137,16 @@ non-repair policy.
 - Verified the v1.3.0 removal of duplicate `native_rate_fields.js` `doctype_js` registrations did not break Sales Invoice, Purchase Invoice, Payment Entry, Sales Order or Purchase Order. It did expose a Quotation-only script concatenation regression (CRM's Quotation script ends without `;`, SmartProcess Logistics' starts with an IIFE). `doctype_js["Quotation"]` now registers the semicolon-only `public/js/doctype_script_boundary.js`, restoring Quotation without re-adding duplicate `native_rate_fields.js` execution. Surviving company deletion, accounting integrity and uninstall guards remain active.
 - No schema, field, historical data or architecture changes.
 
+## Corrective hardening (1.3.2)
+
+- Dedicated migration infrastructure from v1.2.2 was removed: the two migration DocTypes, registry APIs/helpers, tests and `docs/MIGRATION_REGISTRY.md`. Local verification before removal found both legacy tables present with 0 records; empty tables were left in place without DROP and no data was deleted. Environment migration is an external temporary process (OpenClaw) over standard ERPNext forms/APIs; no replacement registry exists in the app.
+- Receipt conversion common rate: `common_rate.lockRows()` now runs on real form refresh/toggle/apply paths and before preview; row rates are read-only while common rate is on, header rate is synchronized to rows before preview, and server submit remains authoritative.
+- `build_party_item_ledger_xlsx` rejects requested currency/account currency mismatches, validates all selected accounts share one currency, and labels one-sided date range in subtitle and filename instead of "all dates". Export limits apply to actual output rows (including split invoice components) and stop before building a complete oversized combined export.
+- Immutable-ledger cancellation checks in `conversion_guard`, `voucher_invariants` and health checks detect residual account-currency balances as well as company-currency residuals; health check distinguishes GL/PLE account amounts with `account_currency_precision`.
+- Scheduled health logs contain only timestamp, run id, summary and finding group counts (no document IDs, parties or amounts). Hardening AST checks any whitelist containing GET against an explicit allowlist. CI workflows pin actions to full SHAs, use read-only token permissions and install pinned Hypothesis for pure regression tests.
+- Removed demonstrably unused helpers/SOURCE_QUERY_PATH/operationTypeOptions/assert_operation_ready_to_post; Transfer source picker label is now «تهاتر با». `balances.py` and `ledger_xlsx.py` remain because they are documented reusable helpers pending external-consumer confirmation.
+- No database columns dropped, no historical data repaired/rewritten, no accounting settings or numbering changed.
+
 ## Accounting rules
 
 - ERPNext GL is the only ledger.
@@ -169,8 +175,7 @@ These paths reject new writes. Their tables and stored values stay in place. The
 | `docs/archive/` | Cancelled proofs and obsolete drafts |
 | `docs/ROLLBACK.md` | Uninstall and restore |
 | `docs/v2/MIGRATION_AND_ROLLBACK.md` | Migration policy |
-| `docs/MIGRATION_REGISTRY.md` | Migration/source-transfer audit registry (1.2.2) |
-| `docs/CLEANUP_REGISTER.md` | v1.3.0 cleanup register, removed/retained items and evidence |
+| `docs/CLEANUP_REGISTER.md` | v1.3.0 cleanup register and later removals/evidence |
 | `docs/cross-app-impact-standard.md` | Cross-app settings contract |
 
-For current work start with this file and `README.md`; `docs/handoff/` is a historical handoff pack and its old UI notes do not override current contracts. The current product version is **1.3.1**.
+For current work start with this file and `README.md`; `docs/handoff/` is a historical handoff pack and its old UI notes do not override current contracts. The current product version is **1.3.2**.

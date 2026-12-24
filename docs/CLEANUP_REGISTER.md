@@ -7,7 +7,7 @@ preserving accounting, history, permissions and auditability.
 
 This register records what was removed or consolidated, what was preserved and
 why, and the evidence used. Financial data, legacy posting, native backend,
-conversions, settlement, migration registry, health checks and permissions
+conversions, settlement, health checks and permissions
 were not changed.
 
 ## Removed code and artifacts
@@ -58,7 +58,7 @@ was kept where historical/external use could not be excluded.
 | Optional banking fields (`tracking_number`, `transfer_reference`, `cheque_number`, `cheque_date`, `depositor_name`, `receipt_date`, `source_account_no`, `source_account_holder`, `source_bank`, `bank_reference`, `deposit_identifier`, `bank_name`, `target_account_no`, `target_account_holder`, `target_bank`, `details_note`) | `KEEP` / `MOVE_TO_OPTIONAL_SECTION` (already collapsible) | Preserve historical/business information. `tracking_number`/`bank_reference` feed settlement eligibility; others render in historical details or remain available. `bank_name` and `source_bank` are distinct stored concepts (labels clarified as «نام بانک» and «بانک مبدأ»); values are never merged. Details count as user content. |
 | `SmartProcess Accounting Pair.company_amount` (`debit_company_amount`/`credit_company_amount`) | `KEEP`, default grid `SHOW_CONDITIONALLY` | Read-only base equivalent; default grid hides it when base currency duplicates Amount (saved user columns still respected); foreign rows keep it. |
 | Retired DocTypes `SmartProcess Party Currency Account`, `SmartProcess Currency Conversion`, `SmartProcess Conversion Row` | `KEEP` (read-only history) | Tables, fields and throwing controllers retained; no write permissions; list UI removed. |
-| All other document/pair/settings/conversion fields | `KEEP` | Active financial storage, calculations, technical helpers, reports, explorer, settlement, migration registry or historical compatibility. |
+| All other document/pair/settings/conversion fields | `KEEP` | Active financial storage, calculations, technical helpers, reports, explorer, settlement or historical compatibility. |
 
 ## UI simplification summary
 
@@ -78,11 +78,11 @@ was kept where historical/external use could not be excluded.
 ## Preserved and uncertain items
 
 - Legacy posting infrastructure, native backend, Path A/Path B, conversions,
-  settlement/Open Account, reports, Party Account Explorer, migration registry,
-  health checks, account master guard, posting/conversion guards, deletion and
-  uninstall guards remain active and were not weakened.
-- Public whitelisted APIs (including `get_foreign_side_count`, migration registry
-  APIs and settlement/workbench APIs) were retained because external callers
+  settlement/Open Account, reports, Party Account Explorer, health checks,
+  account master guard, posting/conversion guards, deletion and uninstall
+  guards remain active and were not weakened.
+- Public whitelisted APIs (including `get_foreign_side_count` and
+  settlement/workbench APIs) were retained because external callers
   cannot be excluded from repository evidence alone.
 - `config/desktop.py` and `config/docs.py` remain as standard Frappe app
   scaffolding.
@@ -113,6 +113,23 @@ was kept where historical/external use could not be excluded.
   retired flag, removed components and preserved retired read-only history; the
   full suite plus isolated clone/migrate fingerprint verifies upgrades preserve
   historical financial data.
+
+## v1.3.2 removal: dedicated migration infrastructure
+
+Removed because environment migration is a temporary external process (OpenClaw)
+over standard ERPNext forms and APIs, not a permanent feature of the accounting app:
+
+- DocType `SmartProcess Migration Mapping` (`smartprocess_migration_mapping/`)
+- DocType `SmartProcess Migration Target` (`smartprocess_migration_target/`)
+- `smartprocess_accounting/migration_registry.py` (`register_migration_source`,
+  `record_migration_outcome`, `get_migration_source`, helpers/constants)
+- `smartprocess_accounting/test_migration_registry.py`
+- `docs/MIGRATION_REGISTRY.md` and current documentation references
+
+Pre-removal Local check: both legacy tables existed and contained **0** rows; no
+Custom Field, Property Setter, Report, Workspace/Sidebar/Print/Notification or
+other metadata referenced them. Empty tables were not dropped; no financial or
+audit data was removed. No replacement structure was added.
 
 ## Validation evidence (isolated sites only; Local data untouched until final sync)
 

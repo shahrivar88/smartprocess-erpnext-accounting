@@ -37,9 +37,10 @@ def export_balance_overview(
 	period = Period(from_date, to_date)
 	company_currency = frappe.get_cached_value("Company", company, "default_currency")
 	if not party_type:
-		rows = sort_overview_rows(combined_rows(company, period, hide_zero, party, account, currency), sort_by, sort_order)
+		rows = combined_rows(company, period, hide_zero, party, account, currency, limit=MAX_EXPORT_LINES)
 		if len(rows) > MAX_EXPORT_LINES:
 			too_large()
+		rows = sort_overview_rows(rows, sort_by, sort_order)
 		headers, rows = overview_table(rows, combined_totals(rows), company_currency, mixed=True)
 		kind = ALL_LEDGERS_LABEL
 	else:

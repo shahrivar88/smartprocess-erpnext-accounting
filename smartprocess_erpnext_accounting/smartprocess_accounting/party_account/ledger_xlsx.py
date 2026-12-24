@@ -39,16 +39,32 @@ def build_party_item_ledger_xlsx(company, party_type, party, from_date=None, to_
 	assert_report_access(company, party_type, party, account)
 	if not currency and not account:
 		frappe.throw(_("برای خروجی ریزحساب، ارز یا حساب معین باید مشخص باشد تا ارزها مخلوط نشوند."))
+	account_currency = frappe.get_cached_value("Account", account, "account_currency") if account else None
+	if account and currency and currency != account_currency:
+		frappe.throw(
+			_("ارز درخواستی {0} با ارز حساب {1} ({2}) یکسان نیست.").format(
+				currency, account, account_currency
+			)
+		)
+	currency = currency or account_currency
 	accounts = [account] if account else party_accounts(company, party_type, party, currency, to_date)
+	for name in accounts:
+		actual = frappe.get_cached_value("Account", name, "account_currency")
+		if actual != currency:
+			frappe.throw(
+				_("حساب {0} ارز {1} دارد و با ارز درخواستی {2} یکسان نیست.").format(
+					name, actual, currency
+				)
+			)
 	company_currency = frappe.get_cached_value("Company", company, "default_currency")
-	currency = currency or frappe.get_cached_value("Account", account, "account_currency")
 	is_foreign = currency != company_currency
 	totals = dict.fromkeys(TOTAL_KEYS, 0.0)
-	rows, line_count = [], 0
+	rows, line_count, output_count = [], 0, 0
 	several = len(accounts) > 1
 	for name in accounts:
 		ledger = AccountLedger(company, party_type, party, name, from_date, to_date)
-		section, count = ledger_rows(ledger, budget=MAX_EXPORT_LINES - line_count)
+		section, count = ledger_rows(ledger, budget=MAX_EXPORT_LINES - output_count)
+		output_count += sum(1 for row in section if getattr(row, "kind", "line") == "line")
 		rows += [with_account(row, name) for row in section] if several else section
 		line_count += count
 		for key in TOTAL_KEYS:
@@ -95,7 +111,14 @@ def with_account(row, account):
 
 
 def ledger_subtitle(company, currency, from_date, to_date):
-	period = f"{getdate(from_date)} تا {getdate(to_date)}" if from_date and to_date else "همه تاریخ‌ها"
+	if from_date and to_date:
+		period = f"{getdate(from_date)} تا {getdate(to_date)}"
+	elif from_date:
+		period = f"از {getdate(from_date)}"
+	elif to_date:
+		period = f"تا {getdate(to_date)}"
+	else:
+		period = "همه تاریخ‌ها"
 	return f"شرکت: {company} | ارز حساب: {currency} | دوره: {period}"
 
 
@@ -104,6 +127,10 @@ def ledger_filename(party, from_date, to_date, currency):
 	bits = ["ریزحساب", party_part]
 	if from_date and to_date:
 		bits += [str(getdate(from_date)), "تا", str(getdate(to_date))]
+	elif from_date:
+		bits += ["از", str(getdate(from_date))]
+	elif to_date:
+		bits += ["تا", str(getdate(to_date))]
 	currency_part = re.sub(r"[^\w.-]+", "", str(currency or ""))
 	if currency_part:
 		bits.append(currency_part)

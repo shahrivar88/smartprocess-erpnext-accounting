@@ -202,8 +202,13 @@ def grouped_sql(scope, period, hide_zero):
 	return scope.sql(select, period.until, f"group by {scope.key_column}, {ACCOUNT_CURRENCY}{having}")
 
 
-def combined_rows(company, period, hide_zero, party=None, account=None, currency=None):
-	return list(iter_combined_rows(company, period, hide_zero, party, account, currency))
+def combined_rows(company, period, hide_zero, party=None, account=None, currency=None, limit=None):
+	rows = []
+	for row in iter_combined_rows(company, period, hide_zero, party, account, currency):
+		rows.append(row)
+		if limit is not None and len(rows) > limit:
+			break
+	return rows
 
 
 def iter_combined_rows(company, period, hide_zero, party=None, account=None, currency=None):
