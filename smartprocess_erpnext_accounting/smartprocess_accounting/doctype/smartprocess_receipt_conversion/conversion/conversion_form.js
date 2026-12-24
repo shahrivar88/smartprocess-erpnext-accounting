@@ -291,6 +291,7 @@ const spConversionForm = {
 			frm.refresh_field(grid.table);
 		}
 		frm.refresh_field(this.LEGACY_TABLE);
+		spCommonRate.lockRows(frm);
 	},
 
 	async loadReceiptNote(frm) {
@@ -758,6 +759,9 @@ const spConversionForm = {
 	async preview(frm) {
 		const state = this.state(frm);
 		const isCurrent = this.sourceIsCurrent(frm);
+		if (frm.doc.docstatus === 0 && spCommonRate.isOn(frm.doc) && spCommonRate.hasRate(frm.doc)) {
+			await spCommonRate.apply(frm, { schedule: false });
+		}
 		const rows = this.inputRows(frm);
 		if (frm.doc.docstatus !== 0 || !frm.doc.company || !frm.doc.target_currency || !rows.length) {
 			return;

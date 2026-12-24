@@ -90,8 +90,12 @@ def run_scheduled_accounting_health_check() -> dict:
 		message = json.dumps(
 			{
 				"checked_at": report["checked_at"],
+				"run_id": frappe.generate_hash(length=12),
 				"summary": report["summary"],
-				"findings": _bounded_findings(report["findings"]),
+				"finding_groups": {
+					key: len(rows) if isinstance(rows, list) else rows
+					for key, rows in (report.get("findings") or {}).items()
+				},
 			},
 			default=str,
 			ensure_ascii=False,
@@ -122,10 +126,3 @@ def _is_due(settings: dict) -> bool:
 def _frequency(value) -> str:
 	text = str(value or "Weekly").strip()
 	return FREQUENCY_ALIASES.get(text, FREQUENCY_ALIASES.get(text.lower(), "Weekly"))
-
-
-def _bounded_findings(findings: dict, limit: int = 50) -> dict:
-	return {
-		key: rows[:limit] if isinstance(rows, list) else rows
-		for key, rows in findings.items()
-	}

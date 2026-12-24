@@ -54,7 +54,7 @@ def overview_headers(company_currency, entity_label="طرف حساب", mixed=Fal
 
 def overview_table(rows, totals, company_currency, entity_label="طرف حساب", mixed=False):
 	"""Party (or account) rows, then one total row per account currency; currencies never add up together."""
-	if len(rows) > MAX_EXPORT_LINES:
+	if len(rows) + len(totals or []) > MAX_EXPORT_LINES:
 		too_large()
 	if mixed:
 		table = [
@@ -105,13 +105,15 @@ def ledger_rows(ledger, include_items=True, budget=MAX_EXPORT_LINES):
 	With a search/side filter only matching lines are listed; each keeps its real
 	chronological balance and the period figures stay those of the whole ledger."""
 	summary = ledger.summary
-	rows, count = [], 0
+	rows, count, output_count = [], 0, 0
 	for page in ledger.iter_lines():
-		if count + len(page["rows"]) > budget:
-			too_large()
 		for line in decorate_lines(page["rows"], include_items, ledger.context):
 			count += 1
-			rows += line_rows(line, count)
+			produced = line_rows(line, count)
+			if len(produced) > max(int(budget or 0) - output_count, 0):
+				too_large()
+			rows += produced
+			output_count += len(produced)
 	rows.append(balance_row("opening", "مانده اول دوره", ledger.period.from_date, summary["opening"], summary["opening_base"]))
 	rows.append(
 		totals_row(

@@ -12,9 +12,8 @@ from smartprocess_erpnext_accounting.smartprocess_accounting.receipt_conversion_
     RECEIPT_DOCTYPE, PAIR_DOCTYPE,
 )
 
-LABELS = {"Receipt": "دریافت از", "Payment": "پرداخت به", "Transfer": "انتقال به"}
+LABELS = {"Receipt": "دریافت از", "Payment": "پرداخت به", "Transfer": "تهاتر با"}
 CURRENCY_LABELS = {"IRR": "ریال", "USD": "دلار"}
-SOURCE_QUERY_PATH = "smartprocess_erpnext_accounting.smartprocess_accounting.source_document_query.source_document_query"
 FLOW_OPERATIONS = ("Receipt", "Payment", "Transfer", "Netting")
 LIST_LIMIT = 100
 
@@ -42,6 +41,19 @@ def describe(doc, rows, title):
         return value.rstrip("0").rstrip(".") if "." in value else value
     totals = " / ".join(f"{format_amount(value)} {CURRENCY_LABELS.get(currency, currency)}" for currency, value in amounts.items())
     return f"{LABELS[doc.operation_type]} {label}" + (f" - {totals}" if totals else ""), names
+
+
+def _unresolved_parties(rows, titles):
+    keys, seen = [], set()
+    for row in rows:
+        for side in ("credit", "debit"):
+            kind = row.get(f"{side}_party_type")
+            name = row.get(f"{side}_party")
+            key = (kind, name)
+            if kind and name and supported_party_type(kind) and key not in titles and key not in seen:
+                seen.add(key)
+                keys.append(key)
+    return keys
 
 
 @frappe.whitelist(methods=["GET", "POST"])
@@ -76,6 +88,13 @@ def source_document_query(doctype, txt, searchfield, start, page_len, filters):
         grouped = {}
         for row in pairs:
             grouped.setdefault(row.parent, []).append(row)
+        pending = _unresolved_parties(
+            [row for doc in docs for row in grouped.get(doc.name, [])], titles
+        )
+        if pending:
+            resolved = party_titles(pending)
+            for key in pending:
+                titles[key] = resolved.get(key, key[1])
         for doc in docs:
             description, names = describe(doc, grouped.get(doc.name, []), title)
             haystack = " ".join([doc.name, description, *names]).casefold()

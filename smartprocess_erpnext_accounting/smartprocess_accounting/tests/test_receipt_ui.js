@@ -1060,12 +1060,13 @@ test("32 new documents offer Transfer, Receipt, Payment and Netting in that orde
 	assert.deepEqual(spReceiptConfig.operationTypeChoices({ operation_type: "Currency Conversion" }).at(-1), {
 		value: "Currency Conversion", label: "تبدیل ارز",
 	});
-	assert.equal(spReceiptConfig.operationTypeOptions({}), "Transfer\nReceipt\nPayment\nNetting");
-	assert.equal(spReceiptConfig.operationTypeOptions({ operation_type: "Receipt" }), "Transfer\nReceipt\nPayment\nNetting");
-	assert.equal(spReceiptConfig.operationTypeOptions({ operation_type: "Payment" }), "Transfer\nReceipt\nPayment\nNetting");
-	assert.equal(spReceiptConfig.operationTypeOptions({ operation_type: "Transfer" }), "Transfer\nReceipt\nPayment\nNetting");
+	const optionValues = (doc) => spReceiptConfig.operationTypeChoices(doc).map(({ value }) => value).join("\n");
+	assert.equal(optionValues({}), "Transfer\nReceipt\nPayment\nNetting");
+	assert.equal(optionValues({ operation_type: "Receipt" }), "Transfer\nReceipt\nPayment\nNetting");
+	assert.equal(optionValues({ operation_type: "Payment" }), "Transfer\nReceipt\nPayment\nNetting");
+	assert.equal(optionValues({ operation_type: "Transfer" }), "Transfer\nReceipt\nPayment\nNetting");
 	assert.equal(
-		spReceiptConfig.operationTypeOptions({ operation_type: "Currency Conversion" }),
+		optionValues({ operation_type: "Currency Conversion" }),
 		"Transfer\nReceipt\nPayment\nNetting\nCurrency Conversion",
 	);
 	assert.equal(docField("operation_type").options, "Transfer\nReceipt\nPayment\nNetting\nCurrency Conversion");

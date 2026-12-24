@@ -815,6 +815,16 @@ class TestExports(unittest.TestCase):
 		with decorated(), self.assertRaises(frappe.ValidationError):
 			ledger_rows(export_ledger([export_line(), export_line()]), budget=1)
 
+	def test_export_budget_counts_actual_split_rows_not_only_gl_lines(self):
+		component = {
+			"kind": "item", "title": "I1", "description": "", "qty": 1, "rate": 5,
+			"rate_base": 5, "debit": 5, "credit": 0, "debit_base": 5, "credit_base": 0,
+			"balance": 15, "nature": "Debit", "balance_base": 15,
+		}
+		discount = {**component, "kind": "discount", "title": "D1"}
+		with decorated(components=[component, discount]), self.assertRaises(frappe.ValidationError):
+			ledger_rows(export_ledger([export_line()]), budget=1)
+
 	def test_pdf_and_xlsx_bytes(self):
 		html = build_pdf_html("گردش", "USD", ["عنوان"], [["فاکتور فروش"], SheetRow(["جمع دوره"], "total")])
 		self.assertIn('dir="rtl"', html)

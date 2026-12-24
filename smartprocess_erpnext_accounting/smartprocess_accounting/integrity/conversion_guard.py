@@ -16,6 +16,7 @@ import frappe
 from .semantics import (
 	LEDGER_TYPES,
 	PLE,
+	account_currency_precision,
 	canonical_ple_amount,
 	currency_precision,
 	decimal_value,
@@ -178,8 +179,19 @@ def cancelled_ple_issues(
 	for key, rows in grouped.items():
 		types = {row.account_type for row in rows}
 		total = sum((canonical_ple_amount(row.account_type, row.amount) or Decimal("0") for row in rows), Decimal("0"))
-		places = currency_precision(frappe.get_cached_value("Company", key[2], "default_currency"))
-		if len(types) != 1 or not types.issubset(set(LEDGER_TYPES)) or quantize(total, places) != 0:
+		account_total = sum(
+			(canonical_ple_amount(row.account_type, row.amount_in_account_currency) or Decimal("0") for row in rows),
+			Decimal("0"),
+		)
+		company_currency = frappe.get_cached_value("Company", key[2], "default_currency")
+		places = currency_precision(company_currency)
+		account_places = account_currency_precision(key[6] or company_currency)
+		if (
+			len(types) != 1
+			or not types.issubset(set(LEDGER_TYPES))
+			or quantize(total, places) != 0
+			or quantize(account_total, account_places) != 0
+		):
 			issues.append(
 				{
 					"code": "active_ple_on_cancelled_voucher",

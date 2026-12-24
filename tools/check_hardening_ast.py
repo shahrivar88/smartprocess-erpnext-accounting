@@ -19,6 +19,7 @@ GET_ALLOWLIST = {
 	"get_receipt_recipient_type_options",
 	"party_currency_query",
 	"receipt_recipient_type_query",
+	"source_document_query",
 }
 
 
@@ -74,7 +75,7 @@ def main() -> int:
 					continue
 				if not methods:
 					bare.append(f"{path.name}:{node.name}")
-				elif methods == ["GET"] and node.name not in GET_ALLOWLIST and not node.name.endswith("_query"):
+				elif "GET" in methods and node.name not in GET_ALLOWLIST:
 					unexpected_get.append(f"{path.name}:{node.name}")
 	errors = []
 	if ignore_permissions:

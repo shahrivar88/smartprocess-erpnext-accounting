@@ -53,6 +53,7 @@ class TestStoredLedgerSemantics(unittest.TestCase):
 				party="P",
 				account_currency="USD",
 				amount=100,
+				amount_in_account_currency=100,
 			)
 		]
 		with patch.object(voucher_invariants, "is_immutable_ledger_enabled", return_value=False):
@@ -60,17 +61,107 @@ class TestStoredLedgerSemantics(unittest.TestCase):
 			self.assertEqual([issue["code"] for issue in issues], ["active_ple_on_cancelled_voucher"])
 		reversal = frappe._dict(**ple_rows[0])
 		reversal.amount = -100
+		reversal.amount_in_account_currency = -100
 		with patch.object(voucher_invariants, "is_immutable_ledger_enabled", return_value=True), patch.object(
 			voucher_invariants, "currency_precision", return_value=2
+		), patch.object(
+			voucher_invariants, "account_currency_precision", return_value=2
 		), patch.object(voucher_invariants, "company_currency", return_value="USD"):
 			self.assertEqual(
 				voucher_invariants._cancelled_voucher_issues("Sales Invoice", "SI-1", gl_rows, [ple_rows[0], reversal]),
 				[],
 			)
+			residual = frappe._dict(**reversal)
+			residual.amount_in_account_currency = -99
+			issues = voucher_invariants._cancelled_voucher_issues(
+				"Sales Invoice", "SI-1", gl_rows, [ple_rows[0], residual]
+			)
+			self.assertEqual([issue["code"] for issue in issues], ["active_ple_on_cancelled_voucher"])
 			mixed = frappe._dict(**ple_rows[0])
 			mixed.account_type = "Payable"
 			issues = voucher_invariants._cancelled_voucher_issues("Sales Invoice", "SI-1", gl_rows, [ple_rows[0], mixed])
 			self.assertEqual([issue["code"] for issue in issues], ["active_ple_on_cancelled_voucher"])
+
+	def test_health_cancelled_immutable_detects_account_currency_residual(self):
+		base = frappe._dict(
+			name="PLE-1", company="C", voucher_type="Sales Invoice", voucher_no="SI-1", account="A",
+			account_type="Receivable", party_type="Customer", party="P", account_currency="USD",
+			amount=100, amount_in_account_currency=100,
+		)
+		reversal = frappe._dict(**base)
+		reversal.name = "PLE-2"
+		reversal.amount = -100
+		reversal.amount_in_account_currency = -99
+		with patch.object(health_checks.frappe.db, "sql", return_value=[base, reversal]), patch.object(
+			health_checks, "voucher_docstatus_map", return_value={("Sales Invoice", "SI-1"): 2}
+		), patch.object(health_checks, "is_immutable_ledger_enabled", return_value=True), patch.object(
+			health_checks, "company_currency", return_value="USD"
+		), patch.object(health_checks, "currency_precision", return_value=2), patch.object(
+			health_checks, "account_currency_precision", return_value=2
+		):
+			issues = health_checks.active_ple_on_cancelled_vouchers(["C"])
+		self.assertEqual([issue["voucher_no"] for issue in issues], ["SI-1"])
+		reversal.amount_in_account_currency = -100
+		with patch.object(health_checks.frappe.db, "sql", return_value=[base, reversal]), patch.object(
+			health_checks, "voucher_docstatus_map", return_value={("Sales Invoice", "SI-1"): 2}
+		), patch.object(health_checks, "is_immutable_ledger_enabled", return_value=True), patch.object(
+			health_checks, "company_currency", return_value="USD"
+		), patch.object(health_checks, "currency_precision", return_value=2), patch.object(
+			health_checks, "account_currency_precision", return_value=2
+		):
+			self.assertEqual(health_checks.active_ple_on_cancelled_vouchers(["C"]), [])
+
+	def test_health_gl_ple_mismatch_uses_account_currency_precision(self):
+		ple_rows = [
+			frappe._dict(
+				voucher_type="Journal Entry", voucher_no="JV-1", company="C", account="A",
+				party_type="", party="", account_currency="USD", ple_amount=Decimal("10.000"),
+				ple_account_amount=Decimal("10.000"), ple_rows=1,
+			)
+		]
+		gl_rows = [
+			frappe._dict(
+				voucher_type="Journal Entry", voucher_no="JV-1", company="C", account="A",
+				party_type="", party="", account_currency="USD", gl_amount=Decimal("10.000"),
+				gl_account_amount=Decimal("10.001"), gl_rows=1,
+			)
+		]
+		with patch.object(health_checks.frappe.db, "sql", side_effect=[ple_rows, gl_rows]), patch.object(
+			health_checks, "company_currency", return_value="USD"
+		), patch.object(health_checks, "currency_precision", return_value=2), patch.object(
+			health_checks, "account_currency_precision", return_value=3
+		):
+			issues = health_checks.gl_ple_mismatches(["C"])
+		self.assertEqual([issue["voucher_count"] for issue in issues], [1])
+
+	def test_conversion_guard_cancelled_immutable_detects_account_currency_residual(self):
+		base = frappe._dict(
+			name="PLE-1", company="C", voucher_type="Sales Invoice", voucher_no="SI-1", account="A",
+			account_type="Receivable", party_type="Customer", party="P", account_currency="USD",
+			amount=100, amount_in_account_currency=100,
+		)
+		reversal = frappe._dict(**base)
+		reversal.name = "PLE-2"
+		reversal.amount = -100
+		reversal.amount_in_account_currency = -99
+		with patch.object(conversion_guard.frappe.db, "sql", return_value=[base, reversal]), patch.object(
+			conversion_guard, "voucher_docstatus_map", return_value={("Sales Invoice", "SI-1"): 2}
+		), patch.object(conversion_guard, "is_immutable_ledger_enabled", return_value=True), patch.object(
+			conversion_guard.frappe, "get_cached_value", return_value="USD"
+		), patch.object(conversion_guard, "currency_precision", return_value=2), patch.object(
+			conversion_guard, "account_currency_precision", return_value=2
+		):
+			issues = conversion_guard.cancelled_ple_issues("C", "A")
+		self.assertEqual([issue["voucher_no"] for issue in issues], ["SI-1"])
+		reversal.amount_in_account_currency = -100
+		with patch.object(conversion_guard.frappe.db, "sql", return_value=[base, reversal]), patch.object(
+			conversion_guard, "voucher_docstatus_map", return_value={("Sales Invoice", "SI-1"): 2}
+		), patch.object(conversion_guard, "is_immutable_ledger_enabled", return_value=True), patch.object(
+			conversion_guard.frappe, "get_cached_value", return_value="USD"
+		), patch.object(conversion_guard, "currency_precision", return_value=2), patch.object(
+			conversion_guard, "account_currency_precision", return_value=2
+		):
+			self.assertEqual(conversion_guard.cancelled_ple_issues("C", "A"), [])
 
 	def test_orphan_reference_helper_detects_missing_or_partial_reference(self):
 		rows = [

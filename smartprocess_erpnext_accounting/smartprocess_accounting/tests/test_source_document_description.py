@@ -18,7 +18,7 @@ class TestDescription(unittest.TestCase):
                "debit_amount": "123345000000", "credit_party": "CU-2", "credit_party_type": "Customer",
                "credit_account_currency": "USD", "credit_amount": "714.1700"}
         title = lambda kind, name: {"CU-1": "امیر", "CU-2": "محمد"}[name]
-        for operation, expected in [("Transfer", "انتقال به امیر - 123,345,000,000 ریال"),
+        for operation, expected in [("Transfer", "تهاتر با امیر - 123,345,000,000 ریال"),
                                     ("Payment", "پرداخت به امیر - 123,345,000,000 ریال"),
                                     ("Receipt", "دریافت از محمد - 714.17 دلار")]:
             self.assertEqual(describe(SimpleNamespace(operation_type=operation), [row], title)[0], expected)
@@ -27,7 +27,7 @@ class TestDescription(unittest.TestCase):
         rows = [{"debit_party": name, "debit_party_type": "Customer", "debit_account_currency": currency,
                  "debit_amount": amount} for name, currency, amount in [("A", "IRR", "1000"), ("B", "USD", "2.50"), ("A", "IRR", "2000")]]
         text, names = describe(SimpleNamespace(operation_type="Transfer"), rows, lambda kind, name: name)
-        self.assertEqual(text, "انتقال به A و 1 طرف دیگر - 3,000 ریال / 2.5 دلار")
+        self.assertEqual(text, "تهاتر با A و 1 طرف دیگر - 3,000 ریال / 2.5 دلار")
         self.assertEqual(names, ["A", "B"])
 
 if __name__ == "__main__":

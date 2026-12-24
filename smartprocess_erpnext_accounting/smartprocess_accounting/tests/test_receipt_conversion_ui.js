@@ -1275,6 +1275,34 @@ test("row rates are read-only only while the option is on; off keeps every rate"
 	assert.deepEqual(rates(frm), [15000, 17000]);
 });
 
+test("common rate locks row rates on toggle/refresh and preview uses the header rate", async () => {
+	reset();
+	const docfields = {};
+	const original = frappe.meta.get_docfield;
+	frappe.meta.get_docfield = (doctype, fieldname, name) => (docfields[`${fieldname}:${name}`] ||= { fieldname });
+	try {
+		const frm = await loadedForm({ use_common_rate: 1 });
+		await frm.set_value("common_target_rate", 15000);
+		const names = () => [frm.docname, ...frm.doc.legs.map((leg) => leg.name)];
+		assert.deepEqual(names().map((name) => docfields[`target_rate:${name}`].read_only), [1, 1, 1]);
+		frm.doc.legs[1].target_rate = 100;
+		calls.xcall = [];
+		await spConversionForm.preview(frm);
+		const preview = calls.xcall.find((call) => call.method.endsWith("preview_target_amounts"));
+		assert.deepEqual(preview.args.legs.map((leg) => leg.target_rate), [15000, 15000]);
+		assert.deepEqual(frm.doc.legs.map((leg) => leg.target_rate), [15000, 15000]);
+		const added = frm.add_child("payer_rows", { source_side: "Payer", target_party_type: "Customer", target_party: "CUST-1" });
+		await spConversionForm.rowAdded(frm, LEG, added.name, "payer_rows", "Payer");
+		assert.equal(docfields[`target_rate:${added.name}`].read_only, 1);
+		assert.equal(added.target_rate, 15000);
+		frm.doc.use_common_rate = 0;
+		await spCommonRate.toggled(frm);
+		assert.deepEqual(names().map((name) => docfields[`target_rate:${name}`].read_only), [0, 0, 0, 0]);
+	} finally {
+		frappe.meta.get_docfield = original;
+	}
+});
+
 test("a Balance Conversion never locks or fills row rates", async () => {
 	const frm = balanceForm();
 	frm.doc.use_common_rate = 1;
