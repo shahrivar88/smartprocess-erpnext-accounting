@@ -21,6 +21,7 @@ from frappe.utils import flt
 from .invoice_lines import plain_text
 from .invoice_presentation import amount_basis, both_currency_components, money_row, with_running_balance
 from .labels import ACCOUNTING_DOCUMENT, ACCOUNTING_POSTING, RECEIPT_CONVERSION, voucher_label
+from .native_sources import resolve_native_sources
 
 POSTING_ROW = "SmartProcess Accounting Posting Row"
 CONVERSION_LEG = "SmartProcess Receipt Conversion Leg"
@@ -162,10 +163,40 @@ def describe_invoice(voucher_type, lines, include_items, context=None):
 				split.add(key)
 
 
+def describe_native(voucher_type, lines, include_items, context=None):
+	"""Native Journal Entry / Payment Entry: keep the actual posting voucher as the
+	accounting link and use the persisted SmartProcess link for the business form.
+	Without a reliable unique link the native posting document stays the document."""
+	sources = resolve_native_sources(voucher_type, lines, context, readable=readable_rows)
+	readable_vouchers = set(readable_rows(voucher_type, voucher_numbers(lines)))
+	for line, source in zip(lines, sources):
+		voucher_readable = line["voucher_no"] in readable_vouchers
+		if voucher_readable:
+			line["voucher"] = own_voucher(line)
+		if source is None:
+			if voucher_readable:
+				line["document"] = own_voucher(line)
+			continue
+		if not source.get("readable"):
+			continue
+		if source["doctype"] == ACCOUNTING_DOCUMENT:
+			label = voucher_label(ACCOUNTING_DOCUMENT, operation_type=source.get("operation_type")) or line["voucher_label"]
+		else:
+			label = voucher_label(RECEIPT_CONVERSION) or line["voucher_label"]
+		line.update(
+			voucher_label=label,
+			document={"doctype": source["doctype"], "name": source["name"]},
+			document_number=source["name"],
+		)
+		if source.get("row"):
+			role = "کارمزد" if str(source.get("side") or "").lower() == "fee" else side_role(line)
+			line["detail_ref"] = row_reference(source.get("row_number"), role)
+
+
 def describe_payment_entry(voucher_type, lines, include_items, context=None):
 	"""The allocated invoices follow the GL line as text rows; they carry no amount."""
-	describe_generic(voucher_type, lines, include_items, context)
-	readable = list({line["voucher_no"] for line in lines if line["document"]})
+	describe_native(voucher_type, lines, include_items, context)
+	readable = list({line["voucher_no"] for line in lines if line.get("voucher")})
 	if not include_items or not context or not readable:
 		return
 	references = defaultdict(list)
@@ -306,6 +337,7 @@ RATE_SOURCES = {"Journal Entry": journal_entry_rates, "Payment Entry": payment_e
 DESCRIBERS = {
 	ACCOUNTING_POSTING: describe_posting,
 	RECEIPT_CONVERSION: describe_conversion,
+	"Journal Entry": describe_native,
 	"Payment Entry": describe_payment_entry,
 	**{doctype: describe_invoice for doctype in INVOICE_TYPES},
 }

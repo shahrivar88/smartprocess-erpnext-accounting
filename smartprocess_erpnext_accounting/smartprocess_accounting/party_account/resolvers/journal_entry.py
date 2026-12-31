@@ -8,6 +8,7 @@ from frappe.utils import flt
 from ..access import HIDDEN_PARTY_TYPES
 from ..labels import docstatus_label, voucher_label
 from .common import column, document, item, link, party_title, party_titles, payload, readable_doc, section
+from .linked_source import resolve_linked_source
 
 ACCOUNT_COLUMNS = [
 	column("account", "حساب"),
@@ -24,6 +25,9 @@ ACCOUNT_COLUMNS = [
 
 
 def resolve_journal_entry(gl, context):
+	linked = resolve_linked_source(gl, context)
+	if linked:
+		return linked
 	doc = readable_doc("Journal Entry", gl.voucher_no)
 	accounts = [row for row in (doc.get("accounts") or []) if row.get("party_type") not in HIDDEN_PARTY_TYPES]
 	current = matching_row(accounts, gl)

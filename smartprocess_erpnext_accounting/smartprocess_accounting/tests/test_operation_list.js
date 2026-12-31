@@ -23,6 +23,11 @@ const settings = context.frappe.listview_settings["SmartProcess Accounting Docum
 const fee = settings.formatters.payment_fee_total;
 const payerRate = settings.formatters.payer_exchange_rate;
 const receiverRate = settings.formatters.receiver_exchange_rate;
+const totalAmount = settings.formatters.payer_total_amount;
+assert.equal(totalAmount(0, { fieldtype: "Currency" }, { payer_is_mixed_currency: 0 }), "0");
+assert.equal(payerRate(0, { fieldtype: "Float" }, { payer_rate_is_weighted: 0 }), "0");
+assert.equal(settings.formatters.operation_type("Netting"), "انتقال");
+assert.equal(settings.formatters.payment_fee_total(0, { fieldtype: "Currency" }, { operation_type: "Payment" }), "0");
 
 assert.equal(fee(5, { fieldtype: "Currency" }, { operation_type: "Payment" }), "5");
 assert.equal(fee(0, { fieldtype: "Currency" }, { operation_type: "Payment" }), "0");

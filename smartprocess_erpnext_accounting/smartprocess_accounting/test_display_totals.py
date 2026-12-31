@@ -165,6 +165,26 @@ class TestDisplayTotals(unittest.TestCase):
 		self.assertEqual(doc["payer_total_amount"], "0")
 		self.assertEqual(doc["payment_fee_total"], "0")
 
+	def test_netting_follows_the_pair_sides_and_fee_stays_empty(self):
+		doc = Doc(
+			operation_type="Netting",
+			company_currency="XBS",
+			netting_currency="XBS",
+			operational_pairs=[
+				row(
+					debit_account="Target Ledger", debit_party="Target Party", debit_party_type="Customer",
+					debit_amount="100", debit_exchange_rate="1", debit_company_amount="100", debit_account_currency="XBS",
+					credit_account="Source Ledger", credit_party="Source Party", credit_party_type="Customer",
+					credit_amount="100", credit_exchange_rate="1", credit_company_amount="100", credit_account_currency="XBS",
+				)
+			],
+		)
+		apply_display_totals(doc)
+		self.assertEqual((doc["payer_party"], doc["payer_account"]), ("Source Party", "Source Ledger"))
+		self.assertEqual((doc["receiver_party"], doc["receiver_account"]), ("Target Party", "Target Ledger"))
+		self.assertEqual((doc["payer_total_amount"], doc["receiver_total_amount"], doc["payment_fee_total"]), ("100", "100", "0"))
+		self.assertEqual(doc["payer_exchange_rate"], "1")
+
 	def test_fee_column_exists_only_for_payment(self):
 		doc = Doc(
 			operation_type="Transfer",

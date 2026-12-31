@@ -144,6 +144,174 @@ async function with_title_batches(lengths, loader, check) {
 	}
 }
 
+// Curated banking-operation list columns: only approved fields, Persian labels,
+// and saved preferences filtered without losing valid order or widths.
+{
+	const policy = settings.column_policy;
+	const approved = [
+		["name", "شماره سند"], ["status_field", "وضعیت"], ["posting_date", "تاریخ ثبت"],
+		["operation_type", "نوع عملیات"], ["payer_party", "پرداخت‌کننده"],
+		["payer_account", "معین پرداخت‌کننده"], ["payer_total_amount", "مبلغ پرداخت‌کننده"],
+		["payer_currency", "ارز پرداخت‌کننده"], ["payer_exchange_rate", "نرخ ارز پرداخت‌کننده"],
+		["receiver_party", "دریافت‌کننده"], ["receiver_account", "معین دریافت‌کننده"],
+		["receiver_total_amount", "مبلغ دریافت‌کننده"], ["receiver_currency", "ارز دریافت‌کننده"],
+		["receiver_exchange_rate", "نرخ ارز دریافت‌کننده"], ["general_description", "شرح"],
+		["general_reference", "شماره مرجع"], ["company", "شرکت"], ["payment_fee_total", "کارمزد"],
+	];
+	assert.deepEqual(policy.allowed.map((column) => [column.fieldname, column.label]), approved);
+	assert.deepEqual(
+		policy.defaultFields().map((field) => field.fieldname),
+		["name", "status_field", "posting_date", "operation_type", "payer_party", "payer_account",
+			"payer_total_amount", "payer_currency", "payer_exchange_rate", "receiver_party",
+			"receiver_account", "receiver_total_amount", "receiver_currency", "receiver_exchange_rate",
+			"general_description"],
+		"company, general_reference and payment_fee_total stay optional",
+	);
+	const saved = [
+		{ fieldname: "name", label: "ID" }, { fieldname: "posting_date", label: "تاریخ ثبت", width: 84 },
+		{ fieldname: "status_field", label: "وضعیت", width: 117.7578 }, { fieldname: "operation_type", label: "نوع" },
+		{ fieldname: "receipt_payer", label: "دریافت‌کننده", width: 127.1875 },
+		{ fieldname: "receiver_currency", label: "ارز دریافت‌کننده" },
+		{ fieldname: "payer_total_amount", label: "جمع پرداخت‌کننده" },
+		{ fieldname: "receiver_total_amount", label: "جمع دریافت‌کننده" },
+		{ fieldname: "general_description", label: "شرح", width: 242 },
+		{ fieldname: "settlement_payment_entry", label: "سند دریافت یا پرداخت" },
+		{ fieldname: "general_reference", label: "مرجع", width: 88 },
+		{ fieldname: "receipt_payer_account", label: "معین دریافت‌کننده", width: 149 },
+		{ fieldname: "payer_exchange_rate", label: "نرخ ارز پرداخت‌کننده" },
+		{ fieldname: "receipt_receiver_kind", label: "نوع دریافت‌کننده" },
+		{ fieldname: "netting_amount", label: "مبلغ تهاتر" },
+		{ fieldname: "custom_column_break_qtm1t", label: "" },
+		{ fieldname: "company", label: "Company" },
+	];
+	const cleaned = policy.cleanFields(saved);
+	assert.deepEqual(
+		cleaned.map((field) => field.fieldname),
+		["name", "posting_date", "status_field", "operation_type", "receiver_currency",
+			"payer_total_amount", "receiver_total_amount", "general_description", "general_reference",
+			"payer_exchange_rate", "company"],
+		"only excluded/unknown selections are removed; valid order and optional custom choice are preserved",
+	);
+	assert.equal(cleaned.find((field) => field.fieldname === "posting_date").width, 84);
+	assert.equal(cleaned.find((field) => field.fieldname === "general_reference").width, 88);
+	assert.equal(cleaned.find((field) => field.fieldname === "payer_total_amount").label, "مبلغ پرداخت‌کننده");
+	assert.equal(cleaned.find((field) => field.fieldname === "general_description").label, "شرح");
+	assert.ok(!cleaned.some((field) => ["receipt_payer", "receipt_payer_account", "settlement_payment_entry", "receipt_receiver_kind", "netting_amount", "custom_column_break_qtm1t"].includes(field.fieldname)));
+	assert.deepEqual(policy.cleanFields("").map((field) => field.fieldname), policy.defaultFields().map((field) => field.fieldname));
+
+	// Runtime columns are rebuilt from the allowlist and never mutate shared meta.
+	const originalMeta = { title_field: null, fields: [
+		{ fieldname: "receipt_payer", label: "دریافت‌کننده", in_list_view: 1 },
+		{ fieldname: "posting_date", label: "OLD", in_list_view: 1 },
+		{ fieldname: "payer_party", label: "OLD", in_list_view: 1 },
+		{ fieldname: "company", label: "Company", in_list_view: 1 },
+		{ fieldname: "settlement_payment_entry", label: "سند", in_list_view: 1 },
+	] };
+	const originalSnapshot = JSON.stringify(originalMeta);
+	const calls = [];
+	const listview = {
+		doctype: "SmartProcess Accounting Document",
+		can_create: false,
+		meta: originalMeta,
+		list_view_settings: { fields: JSON.stringify(saved), show_tags: 1 },
+		columns: [],
+		filter_area: { get: () => [["SmartProcess Accounting Document", "docstatus", "!=", 2]] },
+		page: { wrapper: { addClass() {} } },
+		set_primary_action() {},
+		render_header() { calls.push("render"); },
+		setup_columns(fieldsOverride) {
+			this.columns = fieldsOverride.map((field) => {
+				if (field.fieldname === "status_field") return { type: "Status", df: { fieldname: "status_field", ...(field.width ? { width: field.width } : {}) } };
+				const df = { fieldname: field.fieldname, label: `META:${field.fieldname}` };
+				if (field.width) df.width = field.width;
+				return { type: field.fieldname === "name" ? "Subject" : "Field", df };
+			});
+			this.columns.splice(1, 0, { type: "Tag" });
+		},
+	};
+	const smartprocessBefore = globalThis.smartprocess;
+	globalThis.smartprocess = { operationList: { install() {}, installDocstatusViews() {} } };
+	try {
+		settings.onload(listview);
+		const columns = listview.columns.filter((column) => column.type !== "Tag");
+		assert.equal(columns[0].df.fieldname, "name");
+		assert.equal(columns[0].df.label, "شماره سند");
+		const statusColumn = columns.find((column) => column.type === "Status");
+		assert.equal(statusColumn.df.fieldname, "status_field");
+		assert.equal(statusColumn.df.label, "وضعیت");
+		assert.ok(columns.every((column) => policy.allowed.some((allowed) => allowed.fieldname === (column.df?.fieldname || "status_field"))));
+		assert.ok(!columns.some((column) => column.df?.fieldname === "receipt_payer"));
+		assert.equal(JSON.parse(listview.list_view_settings.fields).find((field) => field.fieldname === "posting_date").width, 84);
+		assert.equal(listview.list_view_settings.show_tags, 1);
+		assert.deepEqual(listview.filter_area.get(), [["SmartProcess Accounting Document", "docstatus", "!=", 2]]);
+		assert.equal(JSON.stringify(originalMeta), originalSnapshot, "shared DocType meta is not mutated");
+		assert.ok(listview.__spDocumentListColumns);
+	} finally {
+		if (smartprocessBefore === undefined) delete globalThis.smartprocess;
+		else globalThis.smartprocess = smartprocessBefore;
+	}
+
+	// Column chooser receives only allowed fields with approved labels and restores meta methods.
+	const dialogCalls = [];
+	const chooserMeta = {
+		fields: [
+			...approved.slice(2).map(([fieldname]) => ({ fieldname, label: "OLD", fieldtype: fieldname.endsWith("_date") ? "Date" : "Data" })),
+			{ fieldname: "receipt_payer", label: "OLD", fieldtype: "Dynamic Link" },
+			{ fieldname: "settlement_payment_entry", label: "OLD", fieldtype: "Link" },
+			{ fieldname: "operational_pairs", label: "OLD", fieldtype: "Table" },
+			{ fieldname: "netting_amount", label: "OLD", fieldtype: "Currency" },
+		],
+	};
+	const chooserSnapshot = JSON.stringify(chooserMeta);
+	const baselineGetMeta = (doctype) => (doctype === "SmartProcess Accounting Document" ? chooserMeta : { title_field: null, fields: [] });
+	const baselineGetDocfield = () => ({ label: "META", fieldname: "payer_party" });
+	frappe.get_meta = baselineGetMeta;
+	frappe.meta = { get_docfield: baselineGetDocfield };
+	frappe.model = { with_doctype: (_name, callback) => callback() };
+	const chooser = {
+		show_list_settings() {
+			dialogCalls.push({
+				fields: frappe.get_meta("SmartProcess Accounting Document").fields.map((field) => [field.fieldname, field.label]),
+				pair_label: frappe.meta.get_docfield("SmartProcess Accounting Document", "payer_party", null).label,
+				other_meta: frappe.get_meta("Another DocType"),
+			});
+		},
+	};
+	policy.installSettingsDialog(chooser);
+	chooser.show_list_settings();
+	assert.deepEqual(dialogCalls[0].fields, [
+		["posting_date", "تاریخ ثبت"], ["operation_type", "نوع عملیات"], ["payer_party", "پرداخت‌کننده"],
+		["payer_account", "معین پرداخت‌کننده"], ["payer_total_amount", "مبلغ پرداخت‌کننده"],
+		["payer_currency", "ارز پرداخت‌کننده"], ["payer_exchange_rate", "نرخ ارز پرداخت‌کننده"],
+		["receiver_party", "دریافت‌کننده"], ["receiver_account", "معین دریافت‌کننده"],
+		["receiver_total_amount", "مبلغ دریافت‌کننده"], ["receiver_currency", "ارز دریافت‌کننده"],
+		["receiver_exchange_rate", "نرخ ارز دریافت‌کننده"], ["general_description", "شرح"],
+		["general_reference", "شماره مرجع"], ["company", "شرکت"], ["payment_fee_total", "کارمزد"],
+	]);
+	assert.equal(dialogCalls[0].pair_label, "پرداخت‌کننده");
+	assert.deepEqual(dialogCalls[0].other_meta, { title_field: null, fields: [] }, "other DocTypes use unchanged meta");
+	assert.equal(JSON.stringify(chooserMeta), chooserSnapshot, "shared meta is never mutated");
+	assert.equal(frappe.get_meta, baselineGetMeta);
+	assert.equal(frappe.meta.get_docfield, baselineGetDocfield);
+	delete frappe.model;
+	delete frappe.meta;
+	frappe.get_meta = undefined;
+
+	// DocType source metadata also keeps only default allowlisted columns.
+	const metaJson = JSON.parse(fs.readFileSync(path.join(__dirname, "../doctype/smartprocess_accounting_document/smartprocess_accounting_document.json"), "utf8"));
+	const metaFields = metaJson.fields.filter((field) => field.in_list_view).map((field) => field.fieldname);
+	assert.deepEqual([...metaFields].sort(), [
+		"operation_type", "posting_date", "general_description", "payer_party", "payer_account",
+		"payer_total_amount", "payer_currency", "payer_exchange_rate", "receiver_party", "receiver_account",
+		"receiver_total_amount", "receiver_currency", "receiver_exchange_rate",
+	].sort());
+	const metaMap = Object.fromEntries(metaJson.fields.map((field) => [field.fieldname, field]));
+	for (const [fieldname, label] of approved.slice(2)) {
+		if (["general_reference", "company", "payment_fee_total"].includes(fieldname)) continue;
+		assert.equal(metaMap[fieldname].label, label, fieldname);
+	}
+}
+
 (async () => {
 	await with_title_batches([20, 100, 101, 500, 1000, 2500], null, (length, calls, listview, rows) => {
 		assert.equal(calls.length, Math.ceil(length / 100), `batch count for ${length}`);
