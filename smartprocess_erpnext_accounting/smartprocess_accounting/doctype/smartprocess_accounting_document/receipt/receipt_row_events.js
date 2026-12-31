@@ -160,7 +160,19 @@ const spReceiptRowEvents = {
 		return kept;
 	},
 
-	async rowAdded(frm, cdt, cdn) {
+	rowAdded(frm, cdt, cdn) {
+		const row = frappe.get_doc(cdt, cdn);
+		const ready = this.applyRowAdded(frm, cdt, cdn, row);
+		if (!row) return ready;
+		row.__sp_row_add_ready = ready.finally(() => {
+			if (row.__sp_auto_placeholder && !row.__sp_auto_baseline) {
+				row.__sp_auto_baseline = spReceiptValidation.autoPlaceholderBaseline(row, frm.doc);
+			}
+		});
+		return row.__sp_row_add_ready;
+	},
+
+	async applyRowAdded(frm, cdt, cdn, row) {
 		if (!spReceiptConfig.isFlow(frm.doc)) {
 			return;
 		}
@@ -168,7 +180,6 @@ const spReceiptRowEvents = {
 		const rows = this.rows(frm);
 		const index = rows.findIndex((candidate) => candidate.name === cdn);
 		const previous = index > 0 ? rows[index - 1] : null;
-		const row = frappe.get_doc(cdt, cdn);
 		await spReceiptTableType.rowAdded(frm, row);
 		const sameType = previous?.receipt_recipient_type === row.receipt_recipient_type;
 		const copied = (sameType ? SP_RECEIPT_COPIED_FIELDS : ["exchange_rate"]).map((name) => (name.startsWith("receipt_") ? name : spReceiptConfig.rowField(frm.doc, name)));

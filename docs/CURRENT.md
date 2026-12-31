@@ -147,6 +147,12 @@ non-repair policy.
 - Removed demonstrably unused helpers/SOURCE_QUERY_PATH/operationTypeOptions/assert_operation_ready_to_post; Transfer source picker label is now «تهاتر با». `balances.py` and `ledger_xlsx.py` remain because they are documented reusable helpers pending external-consumer confirmation.
 - No database columns dropped, no historical data repaired/rewritten, no accounting settings or numbering changed.
 
+## Keyboard amount entry (1.3.3)
+
+- Receipt, Payment and Transfer amount cells handle Enter through `public/js/accounting_grid_input.js` and `receipt/receipt_enter.js`. Enter commits the current amount through the existing Frappe field control, moves to the next existing row amount in an intermediate row, or adds one row through the existing guarded Add Row path for a valid positive amount in the last row. The existing `rowAdded` inheritance supplies party type, party, account, currency, date and rate; amount, description, fee and banking details are not copied.
+- Empty, zero and invalid amounts never add a row; repeated Enter events and asynchronous row rendering are guarded. The new amount field is focused after the inherited row is ready. Persian/Arabic digits are normalized for the Enter commit while RTL, Tab navigation, manual Add Row and read-only/submitted/cancelled documents are preserved.
+- Enter-generated trailing rows are marked as untouched placeholders against their inherited snapshot, so the existing pre-save `dropPlaceholderRows()` removes only that untouched row. Manually edited or partially completed rows remain user content and keep blocking save with validation issues. Operation switching rebases only untouched Enter placeholders. No schema, accounting, currency, GL/PLE, settlement or settings change.
+
 ## Accounting rules
 
 - ERPNext GL is the only ledger.
@@ -178,4 +184,4 @@ These paths reject new writes. Their tables and stored values stay in place. The
 | `docs/CLEANUP_REGISTER.md` | v1.3.0 cleanup register and later removals/evidence |
 | `docs/cross-app-impact-standard.md` | Cross-app settings contract |
 
-For current work start with this file and `README.md`; `docs/handoff/` is a historical handoff pack and its old UI notes do not override current contracts. The current product version is **1.3.2**.
+For current work start with this file and `README.md`; `docs/handoff/` is a historical handoff pack and its old UI notes do not override current contracts. The current product version is **1.3.3**.

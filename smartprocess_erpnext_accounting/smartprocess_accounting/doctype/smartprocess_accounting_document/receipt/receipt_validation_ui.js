@@ -43,8 +43,29 @@ const spReceiptValidation = {
 		return !(autoRate !== null && Number(value) === autoRate);
 	},
 
+	isAutoPlaceholderRow(row) {
+		const baseline = row?.__sp_auto_baseline;
+		if (!baseline) return false;
+		return Object.keys(baseline).every((name) => {
+			const current = row[name] ?? null;
+			const original = baseline[name] ?? null;
+			if (this.isNumericField(name)) return Number(current || 0) === Number(original || 0);
+			return String(current ?? "") === String(original ?? "");
+		});
+	},
+
+	autoPlaceholderBaseline(row, doc) {
+		const field = (name) => spReceiptConfig.rowField(doc, name);
+		const names = [
+			"receipt_recipient", field("account"), field("amount"), field("description"), "payment_fee",
+			field("exchange_rate"), ...spReceiptConfig.ROW_DETAIL_FIELDS,
+		];
+		return Object.fromEntries(names.map((name) => [name, row?.[name] ?? null]));
+	},
+
 	rowHasUserContent(row, doc = null) {
 		if (!row) return false;
+		if (this.isAutoPlaceholderRow(row)) return false;
 		const field = (name) => spReceiptConfig.rowField(doc, name);
 		if (
 			this.hasFieldContent("receipt_recipient", row.receipt_recipient)
@@ -101,12 +122,25 @@ const spReceiptValidation = {
 		grid.add_new_row = function (...args) {
 			const rows = this.frm.doc[spReceiptConfig.TABLE] || [];
 			const last = rows[rows.length - 1];
+			const state = spReceiptForm.state(this.frm);
+			const markEnterRow = (added) => {
+				if (state.nextRowAutoPlaceholder && added && typeof added === "object") {
+					added.__sp_auto_placeholder = true;
+					state.nextRowAutoPlaceholder = false;
+				}
+				return added;
+			};
 			if (!spReceiptConfig.isFlow(this.frm.doc) || !spReceiptValidation.rowHasUserContent(last, this.frm.doc)) {
-				return addNewRow.apply(this, args);
+				return markEnterRow(addNewRow.apply(this, args));
 			}
-			spReceiptValidation.addAfterCheck(this.frm, rows.length, () => {
-				addNewRow.apply(this, args);
-				this.set_focus_on_row?.();
+			return spReceiptValidation.addAfterCheck(this.frm, rows.length, () => {
+				const added = markEnterRow(addNewRow.apply(this, args));
+				if (state.skipAddRowFocus) {
+					state.skipAddRowFocus = false;
+				} else {
+					this.set_focus_on_row?.();
+				}
+				return added;
 			});
 		};
 	},
@@ -123,7 +157,7 @@ const spReceiptValidation = {
 				this.show(__("ردیف {0} کامل نیست", [number]), issues);
 				return;
 			}
-			addRow();
+			return addRow();
 		} finally {
 			state.addingRow = false;
 		}

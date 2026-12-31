@@ -21,6 +21,7 @@ const MODULES = {
 	spReceiptRowEvents: "receipt_row_events.js",
 	spReceiptTableType: "receipt_table_type.js",
 	spReceiptValidation: "receipt_validation_ui.js",
+	spReceiptEnter: "receipt_enter.js",
 	spReceiptSummary: "receipt_summary.js",
 	spReceiptSettlement: "settlement.js",
 	spReceiptConversionStatus: "receipt_conversion_status.js",

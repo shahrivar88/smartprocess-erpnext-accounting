@@ -61,10 +61,12 @@ const spReceiptOperation = {
 		}
 		await spReceiptForm.quietly(frm, async () => {
 			for (const row of spReceiptRowEvents.rows(frm)) {
+				const autoPlaceholder = spReceiptValidation.isAutoPlaceholderRow(row);
 				for (const name of SP_MOVED_SIDE_FIELDS) {
 					await spReceiptRowEvents.setRowValue(row, `${to}_${name}`, row[`${from}_${name}`] ?? null);
 					await spReceiptRowEvents.setRowValue(row, `${from}_${name}`, null);
 				}
+				if (autoPlaceholder) row.__sp_auto_baseline = spReceiptValidation.autoPlaceholderBaseline(row, frm.doc);
 			}
 		});
 	},

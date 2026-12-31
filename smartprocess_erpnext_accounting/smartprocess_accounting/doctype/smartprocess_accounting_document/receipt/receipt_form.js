@@ -109,6 +109,7 @@ const spReceiptForm = {
 		}
 		spReceiptHeader.configure(frm, isFlow);
 		this.configureGrid(frm, isFlow);
+		spReceiptEnter.install(frm);
 		spReceiptSettlement.configure(frm, isFlow);
 		spReceiptRowEvents.ensureInitialRow(frm, isFlow);
 		await spReceiptTableType.initialize(frm);

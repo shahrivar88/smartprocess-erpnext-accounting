@@ -51,6 +51,7 @@
 		const gridRow = root.jQuery?.(rowElement)?.data("grid_row");
 		if (!gridRow || gridRow.grid?.frm !== frm) return;
 		const expanded = input.closest(".grid-form");
+		if (typeof frm.__sp_amountEnter === "function" && frm.__sp_amountEnter(event, { input, rowElement, cell, gridRow, expanded })) return;
 		const scope = expanded || rowElement;
 		const existing = Array.from(scope.querySelectorAll("input, select, textarea")).filter(usable);
 		const index = existing.indexOf(input);
