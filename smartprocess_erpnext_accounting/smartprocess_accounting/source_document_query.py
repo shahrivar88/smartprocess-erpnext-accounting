@@ -165,6 +165,12 @@ def _list_candidates(doc, rows, field, *, header, side):
                 not typed_value or typed_value == value
             ):
                 candidates.add(recipient_kind)
+    if not candidates and doc.get("operation_type") == "Netting":
+        for side in ("source", "target"):
+            if doc.get(f"netting_{side}_party") == value:
+                kind = doc.get(f"netting_{side}_party_type")
+                if supported_party_type(kind):
+                    candidates.add(kind)
     return candidates
 
 
@@ -178,7 +184,8 @@ def get_operation_list_party_titles(document_names):
         return {}
     docs = frappe.get_list(RECEIPT_DOCTYPE, filters={"name": ["in", names]},
         fields=["name", "operation_type", "receipt_payer", "receipt_payer_type", "receipt_bank_account",
-            "payer_party", "receiver_party"],
+            "payer_party", "receiver_party", "netting_source_party", "netting_source_party_type",
+            "netting_target_party", "netting_target_party_type"],
         limit_page_length=len(names))
     if not docs:
         return {}

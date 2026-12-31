@@ -112,7 +112,176 @@ async function spLoadOperationPartyTitles(listview) {
 	}
 }
 
+// Curated operation-independent list columns. Applied only to this list's
+// presentation and column chooser; shared metadata and other lists stay untouched.
+const SP_DOCUMENT_LIST_DOCTYPE = "SmartProcess Accounting Document";
+const SP_DOCUMENT_LIST_COLUMNS = [
+	{ fieldname: "name", label: "شماره سند" },
+	{ fieldname: "status_field", label: "وضعیت" },
+	{ fieldname: "posting_date", label: "تاریخ ثبت" },
+	{ fieldname: "operation_type", label: "نوع عملیات" },
+	{ fieldname: "payer_party", label: "پرداخت‌کننده" },
+	{ fieldname: "payer_account", label: "معین پرداخت‌کننده" },
+	{ fieldname: "payer_total_amount", label: "مبلغ پرداخت‌کننده" },
+	{ fieldname: "payer_currency", label: "ارز پرداخت‌کننده" },
+	{ fieldname: "payer_exchange_rate", label: "نرخ ارز پرداخت‌کننده" },
+	{ fieldname: "receiver_party", label: "دریافت‌کننده" },
+	{ fieldname: "receiver_account", label: "معین دریافت‌کننده" },
+	{ fieldname: "receiver_total_amount", label: "مبلغ دریافت‌کننده" },
+	{ fieldname: "receiver_currency", label: "ارز دریافت‌کننده" },
+	{ fieldname: "receiver_exchange_rate", label: "نرخ ارز دریافت‌کننده" },
+	{ fieldname: "general_description", label: "شرح" },
+	{ fieldname: "general_reference", label: "شماره مرجع", optional: true },
+	{ fieldname: "company", label: "شرکت", optional: true },
+	{ fieldname: "payment_fee_total", label: "کارمزد", optional: true },
+];
+const SP_DOCUMENT_LIST_ALLOWED = Object.fromEntries(SP_DOCUMENT_LIST_COLUMNS.map((column) => [column.fieldname, column]));
+const SP_DOCUMENT_LIST_DEFAULT = SP_DOCUMENT_LIST_COLUMNS
+	.filter((column) => !column.optional)
+	.map((column) => ({ fieldname: column.fieldname, label: column.label }));
+
+const spDocumentListColumns = {
+	allowed: SP_DOCUMENT_LIST_COLUMNS,
+	defaultFields() {
+		return SP_DOCUMENT_LIST_DEFAULT.map((column) => ({ ...column }));
+	},
+
+	parseFields(value) {
+		if (Array.isArray(value)) return value;
+		if (typeof value !== "string" || !value) return [];
+		try {
+			const parsed = JSON.parse(value);
+			return Array.isArray(parsed) ? parsed : [];
+		} catch (_) {
+			return [];
+		}
+	},
+
+	cleanFields(fields) {
+		const cleaned = [];
+		const seen = new Set();
+		for (const field of this.parseFields(fields)) {
+			const fieldname = field?.fieldname;
+			const allowed = SP_DOCUMENT_LIST_ALLOWED[fieldname];
+			if (!allowed || seen.has(fieldname)) continue;
+			seen.add(fieldname);
+			const entry = { fieldname, label: allowed.label };
+			if (field.width !== undefined && field.width !== null && field.width !== "") entry.width = field.width;
+			if (field.type) entry.type = field.type;
+			cleaned.push(entry);
+		}
+		if (!cleaned.length) return this.defaultFields();
+		if (cleaned[0].fieldname !== "name") {
+			cleaned.unshift({ fieldname: "name", label: SP_DOCUMENT_LIST_ALLOWED.name.label });
+		}
+		return cleaned;
+	},
+
+	currentFields(listview) {
+		return this.cleanFields(listview.list_view_settings?.fields);
+	},
+
+	writeSettingsFields(listview, fields) {
+		listview.list_view_settings = {
+			...(listview.list_view_settings || {}),
+			fields: JSON.stringify(fields),
+		};
+	},
+
+	filteredMeta(meta) {
+		if (!meta) return meta;
+		const byName = new Map((meta.fields || []).map((field) => [field.fieldname, field]));
+		const fields = SP_DOCUMENT_LIST_COLUMNS
+			.filter((column) => !["name", "status_field"].includes(column.fieldname))
+			.map((column) => {
+				const field = byName.get(column.fieldname);
+				return field ? { ...field, label: column.label } : null;
+			})
+			.filter(Boolean);
+		return { ...meta, fields };
+	},
+
+	applyColumnLabels(listview) {
+		const columns = (listview.columns || []).filter((column) => {
+			if (column.type === "Tag") return true;
+			if (column.type === "Status") return true;
+			const fieldname = column.df?.fieldname;
+			return fieldname === "name" || Boolean(SP_DOCUMENT_LIST_ALLOWED[fieldname]);
+		});
+		for (const column of columns) {
+			if (column.type === "Tag") continue;
+			if (column.type === "Status" || column.df?.fieldname === "status_field") {
+				column.type = "Status";
+				column.df = { ...(column.df || {}), fieldname: "status_field", label: SP_DOCUMENT_LIST_ALLOWED.status_field.label };
+				continue;
+			}
+			const fieldname = column.df?.fieldname === "name" ? "name" : column.df?.fieldname;
+			const allowed = SP_DOCUMENT_LIST_ALLOWED[fieldname];
+			if (!allowed) continue;
+			column.df = { ...(column.df || {}), fieldname, label: allowed.label };
+			if (fieldname === "name") column.type = "Subject";
+		}
+		listview.columns = columns;
+	},
+
+	installSettingsDialog(listview) {
+		if (typeof listview.show_list_settings !== "function" || listview.__spDocumentListSettings) return;
+		const originalShow = listview.show_list_settings.bind(listview);
+		listview.__spDocumentListSettings = true;
+		listview.show_list_settings = (...args) => {
+			const open = () => {
+				const originalGetMeta = frappe.get_meta;
+				const originalGetDocfield = frappe.meta?.get_docfield;
+				const meta = spDocumentListColumns.filteredMeta(originalGetMeta.call(frappe, SP_DOCUMENT_LIST_DOCTYPE));
+				frappe.get_meta = function (doctype, ...rest) {
+					return doctype === SP_DOCUMENT_LIST_DOCTYPE ? meta : originalGetMeta.call(this, doctype, ...rest);
+				};
+				if (frappe.meta && originalGetDocfield) {
+					frappe.meta.get_docfield = function (doctype, fieldname, name) {
+						const allowed = doctype === SP_DOCUMENT_LIST_DOCTYPE && SP_DOCUMENT_LIST_ALLOWED[fieldname];
+						if (!allowed) return originalGetDocfield.call(this, doctype, fieldname, name);
+						const original = originalGetDocfield.call(this, doctype, fieldname, name);
+						return { ...(original || {}), fieldname, label: allowed.label, ...(fieldname === "name" ? { fieldtype: "Data" } : {}) };
+					};
+				}
+				try {
+					return originalShow(...args);
+				} finally {
+					frappe.get_meta = originalGetMeta;
+					if (frappe.meta && originalGetDocfield) frappe.meta.get_docfield = originalGetDocfield;
+				}
+			};
+			if (frappe.model?.with_doctype) frappe.model.with_doctype("List View Settings", open);
+			else open();
+		};
+	},
+
+	install(listview) {
+		if (!listview || listview.__spDocumentListColumns) return;
+		listview.__spDocumentListColumns = true;
+		const baseSetup = typeof listview.setup_columns === "function" ? listview.setup_columns.bind(listview) : null;
+		if (baseSetup) {
+			listview.setup_columns = (fieldsOverride = null) => {
+				const override = Array.isArray(fieldsOverride) && fieldsOverride.length ? fieldsOverride : null;
+				const fields = override ? this.cleanFields(override) : this.currentFields(listview);
+				this.writeSettingsFields(listview, fields);
+				const result = baseSetup(fields);
+				this.applyColumnLabels(listview);
+				this.writeSettingsFields(listview, fields);
+				return result;
+			};
+		}
+		this.installSettingsDialog(listview);
+		if (baseSetup) {
+			const pending = listview.setup_columns();
+			if (pending && typeof pending.catch === "function") pending.catch(() => {});
+			if (typeof listview.render_header === "function") listview.render_header(true);
+		}
+	},
+};
+
 frappe.listview_settings["SmartProcess Accounting Document"] = {
+	column_policy: spDocumentListColumns,
 	add_label: "افزودن رسید هوشمند",
 	// Active documents are the default list; cancelled documents stay reachable
 	// through the standard filters/views. Saved user filters keep priority in Frappe.
@@ -185,6 +354,7 @@ frappe.listview_settings["SmartProcess Accounting Document"] = {
 			smartprocess.operationList.install(listview);
 			smartprocess.operationList.installDocstatusViews(listview, "SmartProcess Accounting Document");
 		}
+		spDocumentListColumns.install(listview);
 		listview.page?.wrapper?.addClass?.("sp-operation-list");
 		spOperationList.addDocstatusSort(listview);
 		const set_primary_action = listview.set_primary_action.bind(listview);

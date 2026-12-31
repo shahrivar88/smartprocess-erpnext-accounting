@@ -410,9 +410,7 @@ const spBalanceForm = {
 			frappe.show_alert({ message: this.MESSAGES.partial, indicator: "orange" });
 		}
 		const base = offBalance ? balance : maximum;
-		if (offBalance && this.OFF_BALANCE_SIDE_LABELS[frm.doc.balance_side]) {
-			await frm.set_value("off_balance_side", frm.doc.balance_side);
-		}
+		if (offBalance) this.ensureOffBalanceSide(frm);
 		const rows = this.targetRows(frm);
 		const selected = frm.fields_dict[this.TARGET_TABLE]?.grid?.get_selected_children?.()[0] || rows[0];
 		if (!selected) {
@@ -582,10 +580,28 @@ const spBalanceForm = {
 		this.refreshTotals(frm);
 	},
 
+	// UI default only: Credit is proposed when the option is enabled on an editable
+	// Balance form; an explicit Debit (or Credit) choice is never overwritten.
+	ensureOffBalanceSide(frm) {
+		if (!this.isBalance(frm) || frm.doc.docstatus !== 0 || !Number(frm.doc.off_balance_conversion)) {
+			return false;
+		}
+		if (["Debit", "Credit"].includes(frm.doc.off_balance_side)) {
+			return false;
+		}
+		frm.doc.off_balance_side = "Credit";
+		frm.refresh_field("off_balance_side");
+		return true;
+	},
+
 	offBalanceChanged(frm) {
-		if (!Number(frm.doc.off_balance_conversion) && frm.doc.off_balance_side) {
-			frm.doc.off_balance_side = "";
-			frm.refresh_field("off_balance_side");
+		if (!Number(frm.doc.off_balance_conversion)) {
+			if (frm.doc.off_balance_side) {
+				frm.doc.off_balance_side = "";
+				frm.refresh_field("off_balance_side");
+			}
+		} else {
+			this.ensureOffBalanceSide(frm);
 		}
 		this.refreshTotals(frm);
 	},

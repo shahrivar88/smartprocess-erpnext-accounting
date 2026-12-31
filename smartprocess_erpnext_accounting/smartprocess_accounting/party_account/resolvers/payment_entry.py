@@ -5,6 +5,7 @@
 
 from ..labels import docstatus_label, payment_type_label, voucher_label
 from .common import column, document, item, link, party_title, party_titles, payload, readable_doc, section
+from .linked_source import resolve_linked_source
 
 REFERENCE_COLUMNS = [
 	column("reference_type", "نوع سند"),
@@ -16,6 +17,9 @@ REFERENCE_COLUMNS = [
 
 
 def resolve_payment_entry(gl, context):
+	linked = resolve_linked_source(gl, context)
+	if linked:
+		return linked
 	doc = readable_doc("Payment Entry", gl.voucher_no)
 	references = [row for row in doc.get("references") or [] if row.get("reference_doctype") and row.get("reference_name")]
 	titles = party_titles([doc])

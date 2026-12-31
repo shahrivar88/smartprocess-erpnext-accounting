@@ -1741,6 +1741,57 @@ test("saved balance targets display party titles without changing IDs or amounts
 	assert.equal(frm.doc.balance_targets.length, 1);
 });
 
+test("off-balance conversion defaults to Credit and keeps an explicit Debit through refresh and fillMax", async () => {
+	responses.get_balance_summary = { ...SUMMARY, suggestion: null };
+	responses.preview_target_amounts = { "target-1": 1111.11 };
+	const frm = balanceForm({ off_balance_conversion: 0, off_balance_side: "" });
+	frm.doc.balance_targets = [targetRow({ conversion_amount: 100000000, target_rate: 90000 })];
+
+	// Enabling the option on an editable Balance form proposes Credit.
+	frm.doc.off_balance_conversion = 1;
+	spBalanceForm.offBalanceChanged(frm);
+	assert.equal(frm.doc.off_balance_side, "Credit");
+
+	// An explicit Debit choice survives refresh, summary, preview and amount/rate changes.
+	frm.doc.off_balance_side = "Debit";
+	await spBalanceForm.refresh(frm);
+	assert.equal(frm.doc.off_balance_side, "Debit", "refresh keeps the explicit destination nature");
+	await spBalanceForm.loadSummary(frm);
+	assert.equal(frm.doc.off_balance_side, "Debit", "summary loading keeps the explicit destination nature");
+	await spBalanceForm.preview(frm);
+	assert.equal(frm.doc.off_balance_side, "Debit", "preview keeps the explicit destination nature");
+	spBalanceForm.targetAmountChanged(frm);
+	spBalanceForm.schedulePreview(frm);
+	spBalanceForm.scheduleSummary(frm);
+	assert.equal(frm.doc.off_balance_side, "Debit", "amount/rate scheduling keeps the explicit destination nature");
+	clearTimeout(spBalanceForm.state(frm).timer);
+	clearTimeout(spBalanceForm.state(frm).summaryTimer);
+
+	// fillMax must not copy balance_side over the user's destination nature.
+	frm.doc.as_of_balance = 150000000;
+	frm.doc.max_convertible = 0;
+	frm.doc.balance_side = "Credit";
+	frm.doc.balance_targets = [targetRow({ target_rate: 1500000, conversion_amount: 0, target_amount: 0 })];
+	responses.preview_target_amounts = { [frm.doc.balance_targets[0].name]: 1111.11 };
+	await spBalanceForm.fillMax(frm);
+	assert.equal(frm.doc.off_balance_side, "Debit", "fillMax never overwrites an explicit Debit");
+	assert.equal(Number(frm.doc.balance_targets[0].conversion_amount), 150000000);
+
+	// Disabling clears as before; enabling again proposes Credit.
+	frm.doc.off_balance_conversion = 0;
+	spBalanceForm.offBalanceChanged(frm);
+	assert.equal(frm.doc.off_balance_side, "");
+	frm.doc.off_balance_conversion = 1;
+	spBalanceForm.offBalanceChanged(frm);
+	assert.equal(frm.doc.off_balance_side, "Credit");
+
+	// Submitted documents are never changed by the UI default.
+	const submitted = balanceForm({ docstatus: 1, off_balance_conversion: 0, off_balance_side: "" });
+	submitted.doc.off_balance_conversion = 1;
+	spBalanceForm.offBalanceChanged(submitted);
+	assert.equal(submitted.doc.off_balance_side, "", "submitted document stays untouched");
+});
+
 (async () => {
 	for (const [name, run] of tests) {
 		reset();

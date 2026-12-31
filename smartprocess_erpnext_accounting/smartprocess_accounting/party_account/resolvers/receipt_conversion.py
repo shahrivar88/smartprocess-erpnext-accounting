@@ -52,6 +52,21 @@ def _source_doctype(leg):
 
 def resolve_receipt_conversion(gl, context):
 	doc = readable_doc(RECEIPT_CONVERSION, gl.voucher_no)
+	return conversion_detail(gl, doc, current_name=gl.voucher_detail_no)
+
+
+def resolve_linked_receipt_conversion(gl, context, source):
+	"""Drill-down of a native JE/PE linked to the original Conversion form."""
+	doc = readable_doc(RECEIPT_CONVERSION, source["name"])
+	return conversion_detail(
+		gl,
+		doc,
+		current_name=source.get("row") or gl.voucher_detail_no,
+		native_voucher=(gl.voucher_type, gl.voucher_no),
+	)
+
+
+def conversion_detail(gl, doc, *, current_name=None, native_voucher=None):
 	legs = [
 		leg
 		for leg in doc.legs
@@ -60,7 +75,19 @@ def resolve_receipt_conversion(gl, context):
 	]
 	titles = party_titles(legs, "source_party_type", "source_party")
 	titles.update(party_titles(legs, "target_party_type", "target_party"))
-	current = next((leg for leg in legs if leg.name == gl.voucher_detail_no), None)
+	current = next((leg for leg in legs if leg.name == current_name), None)
+	related = [
+		link(ACCOUNTING_DOCUMENT, doc.get("source_receipt"), "سند مبدأ"),
+		*source_links(current),
+	]
+	technical = [
+		item("ردیف دفتر کل", gl.name),
+		item("شناسه ردیف (voucher_detail_no)", gl.voucher_detail_no),
+		item("سند مقابل (against_voucher)", gl.against_voucher),
+	]
+	if native_voucher:
+		related.append(link(native_voucher[0], native_voucher[1], "سند حسابداری"))
+		technical.insert(0, item("سند حسابداری", f"{native_voucher[0]} {native_voucher[1]}"))
 	return payload(
 		"receipt_conversion",
 		"تبدیل ارز",
@@ -78,18 +105,11 @@ def resolve_receipt_conversion(gl, context):
 		],
 		focus=leg_items(gl, current, titles),
 		sections=[
-			section("ردیف‌های تبدیل", LEG_COLUMNS, [leg_row(leg, gl, titles) for leg in legs]),
+			section("ردیف‌های تبدیل", LEG_COLUMNS, [leg_row(leg, gl, titles, current_name) for leg in legs]),
 			gl_section(gl, voucher_lines(RECEIPT_CONVERSION, doc.name)),
 		],
-		related=[
-			link(ACCOUNTING_DOCUMENT, doc.get("source_receipt"), "سند مبدأ"),
-			*source_links(current),
-		],
-		technical=[
-			item("ردیف دفتر کل", gl.name),
-			item("شناسه ردیف (voucher_detail_no)", gl.voucher_detail_no),
-			item("سند مقابل (against_voucher)", gl.against_voucher),
-		],
+		related=related,
+		technical=technical,
 	)
 
 
@@ -116,8 +136,9 @@ def leg_items(gl, leg, titles):
 	]
 
 
-def leg_row(leg, gl, titles):
+def leg_row(leg, gl, titles, current_name=None):
 	source_doctype = _source_doctype(leg)
+	current_name = gl.voucher_detail_no if current_name is None else current_name
 	return {
 		"idx": leg.idx,
 		"side": SIDE_LABELS.get(leg.source_side, leg.source_side),
@@ -133,7 +154,7 @@ def leg_row(leg, gl, titles):
 		"target_account": leg.target_account,
 		"source_posting": leg.get("source_posting"),
 		"source_posting_doctype": source_doctype,
-		"is_current": leg.name == gl.voucher_detail_no,
+		"is_current": leg.name == current_name,
 	}
 
 

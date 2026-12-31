@@ -86,10 +86,10 @@ def resolve_accounting_posting(gl, context):
 	)
 
 
-def pair_items(gl, pair, numbers, titles):
+def pair_items(gl, pair, numbers, titles, side=None):
 	if not pair:
 		return []
-	side = line_side(gl)
+	side = side if side in ("debit", "credit") else line_side(gl)
 	party_type, party = pair.get(f"{side}_party_type"), pair.get(f"{side}_party")
 	if party_type in HIDDEN_PARTY_TYPES:
 		return []
@@ -130,6 +130,88 @@ def line_rows(gl, lines, pairs, numbers, titles):
 				"is_current": line.name == gl.name,
 			}
 		)
+	rows.sort(key=lambda row: (row["row"] or 0, row["nature"] != "بدهکار"))
+	return rows
+
+
+def resolve_linked_accounting_document(gl, context, source):
+	"""Drill-down of a native JE/PE linked to the original SmartProcess document."""
+	source_doc = readable_doc(ACCOUNTING_DOCUMENT, source["name"])
+	operation = OPERATION_LABELS.get(source_doc.operation_type, source_doc.operation_type)
+	pairs = list(source_doc.operational_pairs or [])
+	pair_map = {pair.name: pair for pair in pairs}
+	numbers = {pair.name: (pair.get("idx") or index) for index, pair in enumerate(pairs, start=1)}
+	focus = pair_map.get(source.get("row"))
+	side = source.get("side") if source.get("side") in ("debit", "credit") else None
+	titles = party_titles(pair_party_rows(pairs))
+	native = f"{gl.voucher_type} {gl.voucher_no}"
+	return payload(
+		"accounting_document",
+		operation,
+		document(ACCOUNTING_DOCUMENT, source_doc.name),
+		summary=[
+			item("شماره سند", source_doc.name, "link", ACCOUNTING_DOCUMENT),
+			item("نوع عملیات", operation),
+			item("تاریخ ثبت", source_doc.get("posting_date"), "date"),
+			item("شرکت", source_doc.get("company")),
+			item("وضعیت سند", docstatus_label(source_doc.docstatus)),
+			item("مرجع", source_doc.get("general_reference")),
+			item("شرح", source_doc.get("general_description")),
+		],
+		focus=pair_items(gl, focus, numbers, titles, side=side),
+		sections=[section("ردیف‌های سند", LINE_COLUMNS, source_pair_rows(gl, pairs, numbers, titles, focus, side, source_doc))],
+		related=[link(gl.voucher_type, gl.voucher_no, "سند حسابداری")],
+		technical=[
+			item("سند حسابداری", native),
+			item("ردیف دفتر کل", gl.name),
+			item("شناسه ردیف (voucher_detail_no)", gl.voucher_detail_no),
+			item("ردیف مبدأ", source.get("row")),
+		],
+	)
+
+
+def pair_party_rows(pairs):
+	rows = []
+	for pair in pairs:
+		for side in ("debit", "credit"):
+			party_type, party = pair.get(f"{side}_party_type"), pair.get(f"{side}_party")
+			if party_type and party:
+				rows.append({"party_type": party_type, "party": party})
+		if pair.get("receipt_recipient_type") and pair.get("receipt_recipient"):
+			rows.append({"party_type": pair.get("receipt_recipient_type"), "party": pair.get("receipt_recipient")})
+	return rows
+
+
+def source_pair_rows(gl, pairs, numbers, titles, focus=None, focus_side=None, source_doc=None):
+	current_side = focus_side or line_side(gl)
+	row_side = "debit" if getattr(source_doc, "operation_type", None) == "Payment" else "credit"
+	rows = []
+	for pair in pairs:
+		for side in ("debit", "credit"):
+			fields = [f"{side}_{name}" for name in ("account", "party", "party_type", "amount", "exchange_rate", "company_amount")]
+			if not any(pair.get(field) not in (None, "") for field in fields):
+				continue
+			party_type, party = pair.get(f"{side}_party_type"), pair.get(f"{side}_party")
+			if not party and side == row_side and pair.get("receipt_recipient"):
+				party = pair.get("receipt_recipient")
+				party_type = party_type or pair.get("receipt_recipient_type")
+			if party_type in HIDDEN_PARTY_TYPES:
+				continue
+			rows.append(
+				{
+					"row": numbers.get(pair.name),
+					"role": ROLES[side],
+					"nature": NATURE[side],
+					"account": pair.get(f"{side}_account") or "",
+					"party": party_title(titles, party_type, party),
+					"currency": pair.get(f"{side}_account_currency") or "",
+					"amount": pair.get(f"{side}_amount"),
+					"rate": pair.get(f"{side}_exchange_rate"),
+					"base_amount": pair.get(f"{side}_company_amount"),
+					"description": pair.get(f"{side}_description") or "",
+					"is_current": focus is not None and pair is focus and side == current_side,
+				}
+			)
 	rows.sort(key=lambda row: (row["row"] or 0, row["nature"] != "بدهکار"))
 	return rows
 
